@@ -127,6 +127,14 @@ services:
       KEYCLOAK_TELEMETRY_CLIENT_SECRET: ${KEYCLOAK_TELEMETRY_CLIENT_SECRET:?set KEYCLOAK_TELEMETRY_CLIENT_SECRET in .env}
       KEYCLOAK_DOCUMENT_CLIENT_SECRET: ${KEYCLOAK_DOCUMENT_CLIENT_SECRET:?set KEYCLOAK_DOCUMENT_CLIENT_SECRET in .env}
       KEYCLOAK_INSIGHTS_CLIENT_SECRET: ${KEYCLOAK_INSIGHTS_CLIENT_SECRET:?set KEYCLOAK_INSIGHTS_CLIENT_SECRET in .env}
+      KEYCLOAK_SMTP_HOST: ${KEYCLOAK_SMTP_HOST:?set KEYCLOAK_SMTP_HOST in .env}
+      KEYCLOAK_SMTP_PORT: ${KEYCLOAK_SMTP_PORT:?set KEYCLOAK_SMTP_PORT in .env}
+      KEYCLOAK_SMTP_SSL: ${KEYCLOAK_SMTP_SSL:?set KEYCLOAK_SMTP_SSL in .env}
+      KEYCLOAK_SMTP_AUTH: ${KEYCLOAK_SMTP_AUTH:?set KEYCLOAK_SMTP_AUTH in .env}
+      KEYCLOAK_SMTP_USER: ${KEYCLOAK_SMTP_USER?set KEYCLOAK_SMTP_USER in .env}
+      KEYCLOAK_SMTP_PASSWORD: ${KEYCLOAK_SMTP_PASSWORD?set KEYCLOAK_SMTP_PASSWORD in .env}
+      EMAIL_FROM_ADDRESS: ${EMAIL_FROM_ADDRESS:?set EMAIL_FROM_ADDRESS in .env}
+      EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:?set EMAIL_FROM_NAME in .env}
     depends_on:
       keycloak:
         condition: service_healthy
@@ -260,6 +268,11 @@ services:
       ConnectionStrings__RabbitMq: >-
         amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
       InviteLinks__SpaBaseUrl: ${HEALTHYFAC_SPA_URL:-https://app.healthyfac.test:4200}
+      # EMAIL_PROVIDER picks the sender (Smtp: Mailpit through docker/config/core.json; Resend: the Resend API).
+      Email__Provider: ${EMAIL_PROVIDER:?set EMAIL_PROVIDER in .env}
+      Email__FromAddress: ${EMAIL_FROM_ADDRESS:?set EMAIL_FROM_ADDRESS in .env}
+      Email__FromName: ${EMAIL_FROM_NAME:?set EMAIL_FROM_NAME in .env}
+      Resend__ApiToken: ${RESEND_API_KEY?set RESEND_API_KEY in .env}
       # The issuer is the public URL of the realm (the gateway). Core reads the metadata and the signing keys from
       # the internal address of Keycloak (docker/config/core.json).
       Jwt__Issuer: ${HEALTHYFAC_AUTH_URL:-https://auth.healthyfac.test}/realms/healthyfac
@@ -322,6 +335,10 @@ services:
       Services__Core__Redis__ConnectionString: redis:6379,password=${REDIS_PASSWORD}
       Services__Core__InviteTokens__Keys__0__Secret: ${InviteTokens__Keys__0__Secret:?set InviteTokens__Keys__0__Secret in .env}
       Services__Core__InviteLinks__SpaBaseUrl: ${HEALTHYFAC_SPA_URL:-https://app.healthyfac.test:4200}
+      Services__Core__Email__Provider: ${EMAIL_PROVIDER:?set EMAIL_PROVIDER in .env}
+      Services__Core__Email__FromAddress: ${EMAIL_FROM_ADDRESS:?set EMAIL_FROM_ADDRESS in .env}
+      Services__Core__Email__FromName: ${EMAIL_FROM_NAME:?set EMAIL_FROM_NAME in .env}
+      Services__Core__Resend__ApiToken: ${RESEND_API_KEY?set RESEND_API_KEY in .env}
       Services__Telemetry__ConnectionStrings__Database: >-
         Host=postgres;Port=5432;Database=healthyfac_telemetry;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
       Services__Telemetry__ConnectionStrings__RabbitMq: >-

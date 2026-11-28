@@ -27,6 +27,29 @@ public sealed class KeycloakTestServer : IAsyncDisposable
     /// </summary>
     public const string HostGatewayName = "host.docker.internal";
 
+    /// <summary>The sender address of the Keycloak email in <see cref="MailpitSmtpEnvironment"/>.</summary>
+    public const string MailpitFromAddress = "noreply@healthyfac.local";
+
+    /// <summary>The sender name of the Keycloak email in <see cref="MailpitSmtpEnvironment"/>.</summary>
+    public const string MailpitFromName = "HealthyFac";
+
+    /// <summary>
+    /// The values of the <c>smtpServer</c> placeholders of the realm file, pointing at Mailpit. The user and the
+    /// password are not blank, because <see cref="StartAsync"/> rejects a blank value, and Keycloak ignores both
+    /// while <c>auth</c> is <c>false</c>.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> MailpitSmtpEnvironment { get; } = new Dictionary<string, string>
+    {
+        ["KEYCLOAK_SMTP_HOST"] = "mailpit",
+        ["KEYCLOAK_SMTP_PORT"] = "1025",
+        ["KEYCLOAK_SMTP_SSL"] = "false",
+        ["KEYCLOAK_SMTP_AUTH"] = "false",
+        ["KEYCLOAK_SMTP_USER"] = "unused",
+        ["KEYCLOAK_SMTP_PASSWORD"] = "unused",
+        ["EMAIL_FROM_ADDRESS"] = MailpitFromAddress,
+        ["EMAIL_FROM_NAME"] = MailpitFromName,
+    };
+
     private const string HostGatewayAddress = "host-gateway";
     private const string AdminUsername = "admin";
     private const string AdminPassword = "test-admin-password";

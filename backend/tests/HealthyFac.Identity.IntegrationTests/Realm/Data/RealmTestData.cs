@@ -1,4 +1,5 @@
 using HealthyFac.Shared.Web.Authentication;
+using HealthyFac.Testing.Containers;
 
 namespace HealthyFac.Identity.IntegrationTests.Realm.Data;
 
@@ -46,7 +47,9 @@ public static class RealmTestData
     public static readonly Guid SupervisorEmployeeId = Guid.Parse(input: "0190f3a0-0000-7000-8000-000000000003");
     public static readonly Guid WorkerIdentityId = Guid.Parse(input: "0190f3a0-0000-7000-8000-000000000201");
 
-    public static IReadOnlyDictionary<string, string> Environment { get; } = new Dictionary<string, string>
+    public static IReadOnlyDictionary<string, string> Environment { get; } = new Dictionary<string, string>(
+        KeycloakTestServer.MailpitSmtpEnvironment
+    )
     {
         ["HEALTHYFAC_SPA_URL"] = SpaUrl,
         ["HEALTHYFAC_TEST_COMPANY_ID"] = CompanyId.ToString(),
