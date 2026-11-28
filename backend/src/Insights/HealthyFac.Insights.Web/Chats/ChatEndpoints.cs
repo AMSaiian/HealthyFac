@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using ApplicationCreateChatRequest = HealthyFac.Insights.Application.Chats.CreateChatRequest;
 using ApplicationGetChatMessagesRequest = HealthyFac.Insights.Application.Chats.GetChatMessagesRequest;
+using ApplicationRenameChatRequest = HealthyFac.Insights.Application.Chats.RenameChatRequest;
 using ApplicationSearchChatsRequest = HealthyFac.Insights.Application.Chats.SearchChatsRequest;
 using ApplicationSendChatMessageRequest = HealthyFac.Insights.Application.Chats.SendChatMessageRequest;
 
@@ -34,6 +35,7 @@ public static class ChatEndpoints
             group.MapPost(ChatRoutes.Root, CreateAsync).RequireAuthorization(InsightsPermissions.Chats.Write);
             group.MapPost(ChatRoutes.Messages, SendAsync).RequireAuthorization(InsightsPermissions.Chats.Write);
             group.MapDelete(ChatRoutes.ById, DeleteAsync).RequireAuthorization(InsightsPermissions.Chats.Write);
+            group.MapPut(ChatRoutes.Title, RenameAsync).RequireAuthorization(InsightsPermissions.Chats.Write);
 
             group.MapDelete(ChatRoutes.MessageById, DeleteMessageAsync)
                 .RequireAuthorization(InsightsPermissions.Chats.Write);
@@ -112,6 +114,22 @@ public static class ChatEndpoints
         SendChatMessageRequest request,
         ICurrentUserProvider currentUser,
         IRequestHandler<ApplicationSendChatMessageRequest, ChatTurnResponse> handler,
+        IIdEncryptor idEncryptor,
+        CancellationToken cancellationToken
+    )
+    {
+        var response = await handler.HandleAsync(
+            request.ToApplicationRequest(currentUser.GetCompanyId(), ChatRouteIds.DecryptChat(chatId, idEncryptor)),
+            cancellationToken);
+
+        return TypedResults.Ok(response);
+    }
+
+    private static async Task<Ok<ChatResponse>> RenameAsync(
+        [FromRoute(Name = ChatRoutes.ChatIdParameter)] string chatId,
+        RenameChatRequest request,
+        ICurrentUserProvider currentUser,
+        IRequestHandler<ApplicationRenameChatRequest, ChatResponse> handler,
         IIdEncryptor idEncryptor,
         CancellationToken cancellationToken
     )

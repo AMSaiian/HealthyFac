@@ -376,14 +376,15 @@
   font-style: normal;
 }
 
-/* The composer field is 3 text lines high; the Send and Stop button stands at its bottom-right corner. */
+/* The composer box (the wrapper) carries the field border; the text area is 3 text lines high and has no border. */
 hf-chat-composer .ql-container {
   height: auto;
+  border: 0;
 }
 
 hf-chat-composer .ql-editor {
+  background: transparent;
   box-sizing: content-box;
   height: calc(3 * 1.5em);
-  padding-inline-end: 3.5rem;
   overflow-y: auto;
 }

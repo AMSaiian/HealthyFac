@@ -1,0 +1,20 @@
+<input
+  #field
+  pInputText
+  pSize="small"
+  class="w-full"
+  autocomplete="off"
+  [attr.aria-label]="'CHAT.RENAME.FIELD' | translate"
+  [attr.data-hf-calm]="isShown() ? null : ''"
+  [formField]="renameForm.title"
+  (keydown.enter)="finish('enter')"
+  (keydown.escape)="cancel($event)"
+  (blur)="finish('blur')"
+/>
+@if (isShown()) {
+  @for (error of renameForm.title().errors(); track $index) {
+    <small class="absolute top-full left-0 z-10 rounded bg-surface-0 px-1 text-red-500 dark:bg-surface-900">{{
+      error.message | translate
+    }}</small>
+  }
+}

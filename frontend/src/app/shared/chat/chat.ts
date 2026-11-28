@@ -74,6 +74,11 @@ export interface Chat {
   readonly messageCount: number;
 }
 
+export interface ChatRename {
+  readonly chatId: string;
+  readonly title: string;
+}
+
 export interface ChatLink {
   readonly kind: ChatLinkKind;
   readonly entityId: string;

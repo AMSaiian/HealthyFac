@@ -1,4 +1,6 @@
-<div class="hf-chat-composer relative min-w-0">
+<div
+  class="hf-chat-composer relative flex min-w-0 flex-col rounded-(--p-form-field-border-radius) border border-(--p-form-field-border-color) bg-(--p-form-field-background) hover:border-(--p-form-field-hover-border-color) focus-within:border-(--p-form-field-focus-border-color)"
+>
   <p-editor
     [pt]="{ toolbar: { class: 'hidden' } }"
     [modules]="modules"
@@ -15,43 +17,43 @@
     #anchor
     class="pointer-events-none absolute w-0"
   ></span>
-  @if (canStop()) {
-    <button
-      pButton
-      class="absolute right-2 bottom-2"
-      [pTooltip]="'CHAT.COMPOSER.STOP_TOOLTIP' | translate"
-      tooltipPosition="bottom"
-      type="button"
-      iconOnly
-      severity="secondary"
-      [disabled]="isStopping()"
-      [attr.aria-label]="'CHAT.COMPOSER.STOP' | translate"
-      (click)="onStop($event)"
-    >
-      <i class="pi pi-stop-circle"></i>
-    </button>
-  } @else {
-    <span
-      class="absolute right-2 bottom-2"
-      [pTooltip]="disabledReason() ?? 'CHAT.COMPOSER.SEND_TOOLTIP' | translate"
-      tooltipPosition="bottom"
-      [tooltipDisabled]="disabledReason() === null"
-    >
+  <div class="flex flex-none items-center justify-end p-2">
+    @if (canStop()) {
       <button
         pButton
-        [pTooltip]="'CHAT.COMPOSER.SEND_TOOLTIP' | translate"
+        [pTooltip]="'CHAT.COMPOSER.STOP_TOOLTIP' | translate"
         tooltipPosition="bottom"
-        [tooltipDisabled]="disabledReason() !== null"
         type="button"
         iconOnly
-        [disabled]="disabledReason() !== null"
-        [attr.aria-label]="'CHAT.COMPOSER.SEND' | translate"
-        (click)="onSend()"
+        severity="secondary"
+        [disabled]="isStopping()"
+        [attr.aria-label]="'CHAT.COMPOSER.STOP' | translate"
+        (click)="onStop($event)"
       >
-        <i class="pi pi-send"></i>
+        <i class="pi pi-stop-circle"></i>
       </button>
-    </span>
-  }
+    } @else {
+      <span
+        [pTooltip]="disabledReason() ?? 'CHAT.COMPOSER.SEND_TOOLTIP' | translate"
+        tooltipPosition="bottom"
+        [tooltipDisabled]="disabledReason() === null"
+      >
+        <button
+          pButton
+          [pTooltip]="'CHAT.COMPOSER.SEND_TOOLTIP' | translate"
+          tooltipPosition="bottom"
+          [tooltipDisabled]="disabledReason() !== null"
+          type="button"
+          iconOnly
+          [disabled]="disabledReason() !== null"
+          [attr.aria-label]="'CHAT.COMPOSER.SEND' | translate"
+          (click)="onSend()"
+        >
+          <i class="pi pi-send"></i>
+        </button>
+      </span>
+    }
+  </div>
 </div>
 <hf-mention-picker
   [kinds]="mentionKinds()"

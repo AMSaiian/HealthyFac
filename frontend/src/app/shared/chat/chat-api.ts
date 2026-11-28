@@ -7,6 +7,7 @@ import type { Chat, ChatMessagesPage, ChatsPage, ChatTurn, SearchChatsBody, Send
 const CHATS_URL = '/api/insights/v1/chats';
 const SEARCH_URL = `${CHATS_URL}/search`;
 const MESSAGES_SEGMENT = 'messages';
+const TITLE_SEGMENT = 'title';
 
 interface RequestOptions {
   readonly context?: HttpContext;
@@ -43,6 +44,11 @@ export class ChatApi {
   messages(chatId: string, limit: number, before?: number, options?: RequestOptions): Observable<ChatMessagesPage> {
     const params: Record<string, number> = before === undefined ? { limit } : { limit, before };
     return this._http.get<ChatMessagesPage>(`${chatUrl(chatId)}/${MESSAGES_SEGMENT}`, { params, ...options });
+  }
+
+  /** Renames the chat. The chat keeps its place in the list. */
+  rename(chatId: string, title: string, options?: RequestOptions): Observable<Chat> {
+    return this._http.put<Chat>(`${chatUrl(chatId)}/${TITLE_SEGMENT}`, { title }, options);
   }
 
   delete(chatId: string, options?: RequestOptions): Observable<void> {

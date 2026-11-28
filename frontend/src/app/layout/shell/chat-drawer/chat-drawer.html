@@ -69,7 +69,8 @@
     (mentionSearchRequested)="chat.searchMentions($event.kind, $event.search)"
     (stopRequested)="chat.stop()"
     (deleteMessageRequested)="chat.requestDeleteMessage($event)"
-    (deleteChatRequested)="chat.requestDeleteChat()"
+    (renameRequested)="chat.renameChat($event.chatId, $event.title)"
+    (deleteRequested)="chat.requestDeleteChat($event)"
     (draftJumpRequested)="chat.jumpToDraft($event)"
   />
 </p-drawer>

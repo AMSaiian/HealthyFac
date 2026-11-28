@@ -1,4 +1,4 @@
-import { Component, input, viewChild } from '@angular/core';
+import { Component, input, output, viewChild } from '@angular/core';
 import type { MenuItem } from 'primeng/api';
 import { Menu } from 'primeng/menu';
 import { Tooltip } from 'primeng/tooltip';
@@ -12,6 +12,8 @@ import { Tooltip } from 'primeng/tooltip';
 })
 export class RowMenuPopup {
   readonly model = input.required<MenuItem[]>();
+  /** Fires when the menu closes, so a host can end a state that the open menu kept. */
+  readonly hidden = output();
 
   private readonly _menu = viewChild.required(Menu);
 

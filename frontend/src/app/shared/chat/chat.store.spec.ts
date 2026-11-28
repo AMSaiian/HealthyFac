@@ -343,12 +343,63 @@ describe('ChatStore', { tags: ['Chat'] }, () => {
     http.expectOne(`${CHATS}/c1`).flush({ id: 'c1', title: 'T', state: ChatStateValue.Open, messageCount: 0 });
     http.expectOne((request) => request.url === `${CHATS}/c1/messages`).flush({ items: [], nextBefore: null });
 
-    store.requestDeleteChat();
+    store.requestDeleteChat('c1');
     (confirm.mock.calls[0][0] as { accept: () => void }).accept();
     http.expectOne(`${CHATS}/c1`).flush(null);
 
-    expect(store.deletedChatId()).toBe('c1');
+    expect(store.deletedChat()).toEqual({ chatId: 'c1', wasOpen: true });
     expect(store.openChatId()).toBeNull();
+  });
+
+  it('requestDeleteChat_ForAnotherChat_KeepsTheOpenChat', () => {
+    const { store, http } = setup();
+    store.openChat('c1');
+    http.expectOne(`${CHATS}/c1`).flush({ id: 'c1', title: 'T', state: ChatStateValue.Open, messageCount: 0 });
+    http.expectOne((request) => request.url === `${CHATS}/c1/messages`).flush({ items: [], nextBefore: null });
+
+    store.requestDeleteChat('c2');
+    (confirm.mock.calls[0][0] as { accept: () => void }).accept();
+    http.expectOne(`${CHATS}/c2`).flush(null);
+
+    expect(store.deletedChat()).toEqual({ chatId: 'c2', wasOpen: false });
+    expect(store.openChatId()).toBe('c1');
+  });
+
+  it('renameChat_OfTheOpenChat_PatchesTheHeaderAndRaisesRenamedChat', () => {
+    const { store, http } = setup();
+    store.openChat('c1');
+    http.expectOne(`${CHATS}/c1`).flush({ id: 'c1', title: 'Old', state: ChatStateValue.Open, messageCount: 0 });
+    http.expectOne((request) => request.url === `${CHATS}/c1/messages`).flush({ items: [], nextBefore: null });
+
+    store.renameChat('c1', 'New');
+    const request = http.expectOne(`${CHATS}/c1/title`);
+    request.flush({ id: 'c1', title: 'New', state: ChatStateValue.Open, messageCount: 0 });
+
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ title: 'New' });
+    expect(store.chat()?.title).toBe('New');
+    expect(store.renamedChat()).toEqual({ chatId: 'c1', title: 'New' });
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ detail: 'CHAT.TOASTS.CHAT_RENAMED' }));
+  });
+
+  it('renameChat_WhileAnAnswerRuns_ToastsTheKeyAndChangesNothing', () => {
+    const { store, http } = setup();
+
+    store.renameChat('c1', 'New');
+    http.expectOne(`${CHATS}/c1/title`).flush(null, { status: 409, statusText: 'Conflict' });
+
+    expect(store.renamedChat()).toBeNull();
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ detail: 'CHAT.ERRORS.RENAME_TURN_IN_PROGRESS' }));
+  });
+
+  it('renameChat_OfAChatThatDoesNotExist_RaisesListStale', () => {
+    const { store, http } = setup();
+
+    store.renameChat('c1', 'New');
+    http.expectOne(`${CHATS}/c1/title`).flush(null, { status: 404, statusText: 'Not Found' });
+
+    expect(store.listStale()).toBe(1);
+    expect(store.renamedChat()).toBeNull();
   });
   it('send_WhenAnotherChatIsOpenedDuringTheSend_KeepsTheOtherChatUnchangedWhenTheAnswerArrives', async () => {
     const { store, http } = setup();

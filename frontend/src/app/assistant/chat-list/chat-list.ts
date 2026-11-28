@@ -6,28 +6,31 @@ import {
   effect,
   ElementRef,
   inject,
+  Injector,
   input,
   output,
+  signal,
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
 import { Scroller, type ScrollerLazyLoadEvent } from 'primeng/scroller';
 import { Skeleton } from 'primeng/skeleton';
 
 import { ASSISTANT_PATH } from '@assistant/assistant-paths';
-import { listSlots, needsNextPage } from '@assistant/chat-list/chat-list.utils';
-import type { ChatListItem } from '@shared/chat/chat';
+import { isMenuShown, listSlots, needsNextPage } from '@assistant/chat-list/chat-list.utils';
+import type { ChatListItem, ChatRename } from '@shared/chat/chat';
+import { ChatRowMenu } from '@shared/chat/chat-row-menu/chat-row-menu';
+import { ChatTitleEditor } from '@shared/chat/chat-title-editor/chat-title-editor';
+import { type ChatTitleEditEnd, restoresFocus } from '@shared/chat/chat-title-editor/chat-title-editor.utils';
 import { isEmptyResult } from '@shared/grid/table/grid-display';
 import { EmptyState } from '@shared/loading/empty-state/empty-state';
 import { delayedLoading } from '@shared/loading/delayed-loading';
-import { LocalDateTimePipe } from '@shared/time/local-date-time.pipe';
 
 /** The height of one row of the list in pixels. The lazy scroller needs a fixed size. */
-export const CHAT_ROW_HEIGHT = 64;
+export const CHAT_ROW_HEIGHT = 40;
 
 @Component({
-  imports: [EmptyState, LocalDateTimePipe, RouterLink, Scroller, Skeleton, TranslatePipe],
+  imports: [ChatRowMenu, ChatTitleEditor, EmptyState, RouterLink, Scroller, Skeleton],
   host: { class: 'flex h-full min-h-0 min-w-0 flex-1 flex-col' },
   selector: 'hf-chat-list',
   templateUrl: './chat-list.html',
@@ -40,9 +43,16 @@ export class ChatList {
   readonly hasLoaded = input.required<boolean>();
   readonly limit = input.required<number>();
   readonly selectedId = input<string | null>(null);
+  readonly canWrite = input(false);
   readonly nextPageRequested = output();
+  readonly renameRequested = output<ChatRename>();
+  readonly deleteRequested = output<string>();
 
   protected readonly rowHeight = CHAT_ROW_HEIGHT;
+  /** The row whose title the user edits. */
+  protected readonly editingId = signal<string | null>(null);
+  /** The row whose menu is open. */
+  protected readonly menuRowId = signal<string | null>(null);
   protected readonly assistantPath = ASSISTANT_PATH;
   protected readonly showSkeleton = delayedLoading(computed(() => this.isLoading() || this.isLoadingNext()));
   protected readonly slots = computed(() => listSlots(this.items(), this.hasMore(), this.isLoading(), this.limit()));
@@ -53,6 +63,7 @@ export class ChatList {
   private readonly _scroller = viewChild(Scroller);
   private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly _destroyRef = inject(DestroyRef);
+  private readonly _injector = inject(Injector);
 
   constructor() {
     effect(() => {
@@ -64,6 +75,29 @@ export class ChatList {
       observer.observe(this._host.nativeElement);
       this._destroyRef.onDestroy(() => observer.disconnect());
     });
+  }
+
+  protected isMenuShown(rowId: string): boolean {
+    return isMenuShown(rowId, this.selectedId(), this.menuRowId());
+  }
+
+  protected onSaved(chatId: string, title: string): void {
+    this.editingId.set(null);
+    this.renameRequested.emit({ chatId, title });
+  }
+
+  /** Gives the focus back to the link of the row after Enter or Escape. A blur keeps it where the user moved it. */
+  protected onEditEnded(chatId: string, end: ChatTitleEditEnd): void {
+    this.editingId.set(null);
+    if (!restoresFocus(end)) {
+      return;
+    }
+    afterNextRender(
+      () => {
+        this._host.nativeElement.querySelector<HTMLElement>(`[data-chat-row="${chatId}"] a`)?.focus();
+      },
+      { injector: this._injector },
+    );
   }
 
   protected onLazyLoad(event: ScrollerLazyLoadEvent): void {

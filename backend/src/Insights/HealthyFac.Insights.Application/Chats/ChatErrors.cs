@@ -1,3 +1,5 @@
+using HealthyFac.Insights.Domain.Chats;
+
 namespace HealthyFac.Insights.Application.Chats;
 
 /// <summary>
@@ -19,6 +21,9 @@ public static class ChatErrors
     public const string NotAUserMessage = "Only a message of the user can be deleted.";
     public const string ChatChanged = "The chat changed while the message was deleted. Try again.";
     public const string ChatDeleteChanged = "The chat changed while it was deleted. Try again.";
+    public const string ChatRenameChanged = "The chat changed while it was renamed. Try again.";
+    public const string TitleRequired = "The title is required.";
+    public static readonly string TitleTooLong = $"The title holds at most {Chat.TitleMaxLength} characters.";
     public const string TurnConflict = "The chat changed while the message was sent. Try again.";
     public static readonly string LinksTooMany = $"A message holds at most {ChatLimits.LinksMaxCount} links.";
     public const string LinkNotReadable = "The linked entity does not exist, or you may not read it.";

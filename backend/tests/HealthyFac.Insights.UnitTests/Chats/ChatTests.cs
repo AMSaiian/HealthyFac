@@ -88,6 +88,30 @@ public sealed class ChatTests
     }
 
     [Fact]
+    public void Rename_WithANewTitle_SetsTheTitleAndKeepsTheLastActivity()
+    {
+        var chat = CreateChat();
+        chat.AddTurn(ChatTestData.ShortText, [], ChatTestData.Now);
+
+        chat.Rename(title: "Pump plan");
+
+        chat.Title.Should().Be("Pump plan");
+        chat.LastActivityAt.Should().Be(ChatTestData.Now);
+    }
+
+    [Fact]
+    public void Rename_OfABlockedChat_SetsTheTitle()
+    {
+        var chat = CreateChat();
+        chat.AddTurn(ChatTestData.ShortText, [], ChatTestData.Now);
+        chat.Block();
+
+        chat.Rename(title: "Blocked name");
+
+        chat.Title.Should().Be("Blocked name");
+    }
+
+    [Fact]
     public void DeleteUserMessage_OfACompletedTurn_ReturnsTheMessageAndItsReply()
     {
         var chat = CreateChat();

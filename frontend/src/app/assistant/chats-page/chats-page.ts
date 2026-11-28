@@ -32,7 +32,7 @@ export class ChatsPage {
   protected readonly canWrite = inject(AuthStore).hasPermission(Permission.ChatsWrite);
 
   private readonly _router = inject(Router);
-  private readonly _shouldReloadList = createListReloadRule(this.chat.endedCount(), this.chat.deletedChatId());
+  private readonly _shouldReloadList = createListReloadRule(this.chat.endedCount(), this.chat.listStale());
 
   constructor() {
     effect(() => {
@@ -50,14 +50,28 @@ export class ChatsPage {
       }
     });
     effect(() => {
-      if (this.chat.deletedChatId() !== null) {
-        untracked(() => {
-          void this._router.navigate([ASSISTANT_PATH]);
-        });
+      const deleted = this.chat.deletedChat();
+      if (deleted === null) {
+        return;
       }
+      untracked(() => {
+        this.list.remove(deleted.chatId);
+        if (deleted.wasOpen) {
+          void this._router.navigate([ASSISTANT_PATH]);
+        }
+      });
     });
     effect(() => {
-      if (!this._shouldReloadList(this.chat.endedCount(), this.chat.deletedChatId())) {
+      const renamed = this.chat.renamedChat();
+      if (renamed === null) {
+        return;
+      }
+      untracked(() => {
+        this.list.applyRename(renamed.chatId, renamed.title);
+      });
+    });
+    effect(() => {
+      if (!this._shouldReloadList(this.chat.endedCount(), this.chat.listStale())) {
         return;
       }
       untracked(() => {

@@ -13,6 +13,7 @@ public static class ChatRoutes
     public const string Root = "/";
     public const string Search = "/search";
     public const string ById = "/{" + ChatIdParameter + "}";
+    public const string Title = ById + "/title";
     public const string Messages = ById + "/messages";
     public const string MessageById = Messages + "/{" + MessageIdParameter + "}";
 }

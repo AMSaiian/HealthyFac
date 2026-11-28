@@ -30,6 +30,7 @@ import {
   ChatLinkKind,
   type ChatMessage,
   ChatMessageState,
+  type ChatRename,
   type ChatTurn,
   type ChatTurnEnd,
   type ChatTurnUpdate,
@@ -84,8 +85,12 @@ interface ChatState {
   unsent: ChatComposerSend | null;
   /** The ID of a chat that a send created, so the page opens it. */
   createdChatId: string | null;
-  /** The ID of the chat that the user deleted, so the page leaves it. */
-  deletedChatId: string | null;
+  /** The chat that the user deleted, so the host drops its row and the page leaves it when it was open. */
+  deletedChat: { readonly chatId: string; readonly wasOpen: boolean } | null;
+  /** The chat that the user renamed, so the host changes its row. */
+  renamedChat: ChatRename | null;
+  /** Counts the cases where a list is out of date (a rename of a chat that does not exist), so a host reloads it. */
+  listStale: number;
   /** Counts the ended turns, so a list can reload its order. */
   endedCount: number;
   /** The entities that the last `@` search of one kind found. */
@@ -113,7 +118,9 @@ const INITIAL_STATE: ChatState = {
   sends: {},
   unsent: null,
   createdChatId: null,
-  deletedChatId: null,
+  deletedChat: null,
+  renamedChat: null,
+  listStale: 0,
   endedCount: 0,
   mentionOptions: [],
   isMentionLoading: false,
@@ -392,14 +399,42 @@ export const ChatStore = signalStore(
         exhaustMap((chatId) =>
           store._api.delete(chatId).pipe(
             tap(() => {
+              const wasOpen = store.openChatId() === chatId;
               patchState(store, {
-                ...INITIAL_STATE_CLOSED,
+                ...(wasOpen ? INITIAL_STATE_CLOSED : {}),
                 sends: withoutSend(store.sends(), chatId),
-                deletedChatId: chatId,
+                deletedChat: { chatId, wasOpen },
               });
               store._toastSuccess('CHAT.TOASTS.CHAT_DELETED');
             }),
             catchError(() => EMPTY),
+          ),
+        ),
+      ),
+    );
+    const renameChatCall = rxMethod<ChatRename>(
+      pipe(
+        mergeMap(({ chatId, title }) =>
+          store._api.rename(chatId, title, skipErrorToast()).pipe(
+            tap((renamed) => {
+              const openChat = store.chat();
+              patchState(store, {
+                chat: openChat !== null && openChat.id === chatId ? { ...openChat, title: renamed.title } : openChat,
+                renamedChat: { chatId, title: renamed.title },
+              });
+              store._toastSuccess('CHAT.TOASTS.CHAT_RENAMED');
+            }),
+            catchError((error: unknown) => {
+              if (isHttpStatus(error, HttpStatusCode.Conflict)) {
+                store._toastError('CHAT.ERRORS.RENAME_TURN_IN_PROGRESS');
+              } else {
+                store._toastError(httpErrorKey(error));
+                if (isHttpStatus(error, HttpStatusCode.NotFound)) {
+                  patchState(store, { listStale: store.listStale() + 1 });
+                }
+              }
+              return EMPTY;
+            }),
           ),
         ),
       ),
@@ -410,7 +445,7 @@ export const ChatStore = signalStore(
         if (chatId === store.openChatId()) {
           return;
         }
-        patchState(store, { createdChatId: null, deletedChatId: null, unsent: null });
+        patchState(store, { createdChatId: null, deletedChat: null, renamedChat: null, unsent: null });
         load(chatId);
       },
       /** Opens the review of a draft of the open chat: a route, or an action over the page. The drawer stays open. */
@@ -492,12 +527,12 @@ export const ChatStore = signalStore(
           },
         });
       },
-      /** Asks to delete the open chat. */
-      requestDeleteChat(): void {
-        const chatId = store.openChatId();
-        if (chatId === null) {
-          return;
-        }
+      /** Renames a chat. The row, the open header, and the toast follow the answer. */
+      renameChat(chatId: string, title: string): void {
+        renameChatCall({ chatId, title });
+      },
+      /** Asks to delete a chat of the user. The open chat closes only when it is the deleted one. */
+      requestDeleteChat(chatId: string): void {
         store._confirmDestructive({
           headerKey: 'CHAT.DELETE.CONFIRM_CHAT_HEADER',
           messageKey: 'CHAT.DELETE.CONFIRM_CHAT',

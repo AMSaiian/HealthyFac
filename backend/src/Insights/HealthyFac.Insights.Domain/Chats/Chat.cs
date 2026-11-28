@@ -136,6 +136,12 @@ public class Chat : IEntity, IAuditable, ISoftDeletable, IVersioned
     }
 
     /// <summary>
+    /// Renames the chat. The last activity stays, so the chat keeps its place in the list. A blocked chat renames too.
+    /// </summary>
+    /// <param name="title">The new title. The caller validates the length.</param>
+    public void Rename(string title) => Title = title;
+
+    /// <summary>
     /// Blocks the chat: it takes no new message.
     /// </summary>
     public void Block() => State = ChatState.Blocked;

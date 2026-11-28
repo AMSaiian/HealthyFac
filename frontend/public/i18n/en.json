@@ -1566,7 +1566,8 @@
       "COUNT": "{{count}} / {{max}}"
     },
     "ERRORS": {
-      "TURN_IN_PROGRESS": "The previous answer is still stopping"
+      "TURN_IN_PROGRESS": "The previous answer is still stopping",
+      "RENAME_TURN_IN_PROGRESS": "The chat cannot be renamed while an answer runs"
     },
     "BLOCKED_BANNER": "This chat is blocked because a message broke the rules. Start a new chat",
     "DELETE": {
@@ -1577,9 +1578,22 @@
       "CONFIRM_CHAT_HEADER": "Delete the chat",
       "CONFIRM_CHAT": "Delete this chat with all its messages?"
     },
+    "RENAME": {
+      "FIELD": "Chat name",
+      "LABEL": "Rename",
+      "TOOLTIP": "Change the name of the chat",
+      "ERRORS": {
+        "REQUIRED": "The title is required",
+        "TOO_LONG": "The title is too long"
+      }
+    },
+    "MENU": {
+      "TOOLTIP": "Chat actions"
+    },
     "TOASTS": {
       "MESSAGE_DELETED": "The message is deleted",
-      "CHAT_DELETED": "The chat is deleted"
+      "CHAT_DELETED": "The chat is deleted",
+      "CHAT_RENAMED": "The chat is renamed"
     },
     "DRAWER": {
       "OPEN": "Open the assistant",

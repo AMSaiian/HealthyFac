@@ -74,6 +74,19 @@ public static class ChatMessageMapping
 
     extension(Chat chat)
     {
+        /// <summary>
+        /// Maps the chat to its header. The chat holds its live messages, so the count is the message count.
+        /// </summary>
+        /// <returns>The header of the chat.</returns>
+        public ChatResponse ToResponse() =>
+            new()
+            {
+                Id = chat.Id,
+                Title = chat.Title,
+                State = chat.State,
+                MessageCount = chat.Messages.Count,
+            };
+
         public ChatTurnResponse ToTurnResponse(
             ChatMessage user,
             ChatMessage assistant,
@@ -81,13 +94,7 @@ public static class ChatMessageMapping
         ) =>
             new()
             {
-                Chat = new ChatResponse
-                {
-                    Id = chat.Id,
-                    Title = chat.Title,
-                    State = chat.State,
-                    MessageCount = chat.Messages.Count,
-                },
+                Chat = chat.ToResponse(),
                 User = user.ToResponse().WithHtml(renderer),
                 Assistant = assistant.ToResponse().WithHtml(renderer),
             };
