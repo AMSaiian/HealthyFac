@@ -33,6 +33,37 @@
     font-weight: 600;
   }
 
+  .hf-shimmer-text {
+    color: transparent;
+    background-image: linear-gradient(
+      90deg,
+      var(--p-text-muted-color) 0%,
+      var(--p-text-color) 50%,
+      var(--p-text-muted-color) 100%
+    );
+    background-size: 200% 100%;
+    background-clip: text;
+    animation: hf-shimmer 1.5s linear infinite;
+  }
+
+  @keyframes hf-shimmer {
+    from {
+      background-position: 200% 0;
+    }
+
+    to {
+      background-position: -200% 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hf-shimmer-text {
+      color: var(--p-text-muted-color);
+      background-image: none;
+      animation: none;
+    }
+  }
+
   .hf-field-text {
     display: block;
     min-width: 0;

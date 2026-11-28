@@ -42,6 +42,45 @@ export function isClamped(scrollHeight: number, clientHeight: number): boolean {
   return scrollHeight > clientHeight;
 }
 
+const ACTIVITY_ICONS: Readonly<Record<ChatActivity | 'reasoning', string>> = {
+  reasoning: 'pi pi-sparkles',
+  [ChatActivity.Machines]: 'pi pi-cog',
+  [ChatActivity.Signals]: 'pi pi-wave-pulse',
+  [ChatActivity.Cases]: 'pi pi-wrench',
+  [ChatActivity.WorkOrders]: 'pi pi-clipboard',
+  [ChatActivity.People]: 'pi pi-users',
+  [ChatActivity.Schedule]: 'pi pi-calendar-clock',
+  [ChatActivity.Manuals]: 'pi pi-book',
+  [ChatActivity.Files]: 'pi pi-folder',
+  [ChatActivity.Drafts]: 'pi pi-file-edit',
+  [ChatActivity.General]: 'pi pi-clock',
+};
+
+/** The translation key of the status line while the model reasons and no tool runs. */
+export const REASONING_KEY = 'CHAT.ACTIVITY.REASONING';
+
+/** The icon of the status line: sparkles for no activity, else the icon of the tool group. */
+export function activityIcon(activity: ChatActivity | null): string {
+  return ACTIVITY_ICONS[activity ?? 'reasoning'];
+}
+
+/** The status line of a running turn: its icon and translation key. */
+export interface TurnStatus {
+  readonly icon: string;
+  readonly key: string;
+}
+
+/**
+ * The status line of a message, or `null` for none. A running turn shows it while the HTML is empty (reasoning or a
+ * tool) and while a tool runs under the text. Text without an activity needs no line.
+ */
+export function turnStatus(isStreaming: boolean, html: string, activity: ChatActivity | null): TurnStatus | null {
+  if (!isStreaming || (html !== '' && activity === null)) {
+    return null;
+  }
+  return { icon: activityIcon(activity), key: activityKey(activity) ?? REASONING_KEY };
+}
+
 /** The translation key of the activity line, or `null` for no activity. */
 export function activityKey(activity: ChatActivity | null): string | null {
   return activity === null ? null : ACTIVITY_KEYS[activity];
@@ -76,6 +115,24 @@ const DRAFT_JUMPS: Readonly<Record<ChatDraftKind, (draft: ChatDraft, chatId: str
   [ChatDraftKind.Status]: (_draft, chatId) => machineDraftsOfChat(chatId),
   [ChatDraftKind.OperatingPhase]: (_draft, chatId) => machineDraftsOfChat(chatId),
 };
+
+const DRAFT_KIND_ICONS: Readonly<Record<ChatDraftKind, string>> = {
+  [ChatDraftKind.Machine]: 'pi pi-cog',
+  [ChatDraftKind.Metric]: 'pi pi-chart-line',
+  [ChatDraftKind.Status]: 'pi pi-flag',
+  [ChatDraftKind.OperatingPhase]: 'pi pi-sliders-h',
+  [ChatDraftKind.WorkOrder]: 'pi pi-clipboard',
+};
+
+/** The icon of a draft chip. */
+export function draftKindIcon(kind: ChatDraftKind): string {
+  return DRAFT_KIND_ICONS[kind];
+}
+
+/** Tells whether the footer (time and delete button) shows: a streaming reply has none until it ends. */
+export function isFooterShown(message: Pick<ChatMessage, 'state'>): boolean {
+  return message.state !== ChatMessageState.Streaming;
+}
 
 function machineDraftsOfChat(chatId: string): NotificationJump {
   return { type: 'action', action: { type: MachineActionType.Drafts, payload: { chatId } } };

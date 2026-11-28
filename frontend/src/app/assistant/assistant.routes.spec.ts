@@ -16,6 +16,8 @@ import { ChatStore } from '@shared/chat/chat.store';
 import { provideFakePlatformNavigation } from '@shared/history/fake-platform-navigation';
 import { provideFakeRealtimeConnection } from '@shared/realtime/testing/fake-realtime-connection';
 import { provideFakeAuthStore } from '@shared/security/testing/fake-auth-store';
+import { CLOCK } from '@shared/time/clock';
+import { Temporal } from '@shared/time/temporal';
 
 const CHATS = '/api/insights/v1/chats';
 const EMPTY_PAGE = { items: [], totalCount: 0, nextPosition: null };
@@ -36,6 +38,10 @@ function setup(): HttpTestingController {
       provideHttpClientTesting(),
       provideTranslateService(),
       provideFakeAuthStore({ permissions: [] }),
+      {
+        provide: CLOCK,
+        useValue: { now: () => Temporal.Instant.from('2026-01-01T00:00:00Z'), timeZoneId: () => 'Europe/Kyiv' },
+      },
       { provide: MessageService, useValue: { add: vi.fn() } },
       { provide: ConfirmationService, useValue: { confirm } },
     ],

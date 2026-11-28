@@ -1550,7 +1550,8 @@
       "MANUALS": "Reading manuals…",
       "FILES": "Reading files…",
       "DRAFTS": "Preparing drafts…",
-      "GENERAL": "Working…"
+      "GENERAL": "Working…",
+      "REASONING": "Reasoning…"
     },
     "COMPOSER": {
       "PLACEHOLDER": "Ask about your machines",

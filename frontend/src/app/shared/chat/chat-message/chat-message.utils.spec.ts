@@ -6,7 +6,16 @@ import {
   ChatMessageKind,
   ChatMessageState,
 } from '@shared/chat/chat';
-import { activityKey, chatDraftJumpOf, isClamped, messageNoteKey } from '@shared/chat/chat-message/chat-message.utils';
+import {
+  activityIcon,
+  activityKey,
+  chatDraftJumpOf,
+  draftKindIcon,
+  isClamped,
+  isFooterShown,
+  messageNoteKey,
+  turnStatus,
+} from '@shared/chat/chat-message/chat-message.utils';
 
 describe('chat-message.utils', { tags: ['Chat'] }, () => {
   it('isClamped_WithMoreContentThanBox_ReturnsTrue', () => {
@@ -106,5 +115,46 @@ describe('chat-message.utils', { tags: ['Chat'] }, () => {
     };
 
     expect(chatDraftJumpOf(draft, 'c1')).toBeNull();
+  });
+
+  it('activityIcon_ForEveryActivityAndNull_ReturnsAnIcon', () => {
+    const icons = [null, ...Object.values(ChatActivity)].map((activity) => activityIcon(activity));
+
+    expect(icons.every((icon) => icon.startsWith('pi pi-'))).toBe(true);
+  });
+
+  it('turnStatus_WhenNotStreaming_ReturnsNull', () => {
+    expect(turnStatus(false, '', null)).toBeNull();
+  });
+
+  it('turnStatus_WhenStreamingWithEmptyHtmlAndNoActivity_ReturnsReasoning', () => {
+    expect(turnStatus(true, '', null)).toEqual({ icon: 'pi pi-sparkles', key: 'CHAT.ACTIVITY.REASONING' });
+  });
+
+  it('turnStatus_WhenStreamingWithHtmlAndNoActivity_ReturnsNull', () => {
+    expect(turnStatus(true, '<p>a</p>', null)).toBeNull();
+  });
+
+  it('turnStatus_WhenStreamingWithHtmlAndTheScheduleActivity_ReturnsTheCalendarStatus', () => {
+    expect(turnStatus(true, '<p>a</p>', ChatActivity.Schedule)).toEqual({
+      icon: 'pi pi-calendar-clock',
+      key: 'CHAT.ACTIVITY.SCHEDULE',
+    });
+  });
+
+  it('isFooterShown_ForAStreamingMessage_ReturnsFalse', () => {
+    expect(isFooterShown({ state: ChatMessageState.Streaming })).toBe(false);
+  });
+
+  it('isFooterShown_ForCompletedCancelledAndFailedMessages_ReturnsTrue', () => {
+    const states = [ChatMessageState.Completed, ChatMessageState.Cancelled, ChatMessageState.Failed];
+
+    expect(states.every((state) => isFooterShown({ state }))).toBe(true);
+  });
+
+  it('draftKindIcon_ForEveryDraftKind_ReturnsAnIcon', () => {
+    const icons = Object.values(ChatDraftKind).map((kind) => draftKindIcon(kind));
+
+    expect(icons.every((icon) => icon.startsWith('pi pi-'))).toBe(true);
   });
 });
