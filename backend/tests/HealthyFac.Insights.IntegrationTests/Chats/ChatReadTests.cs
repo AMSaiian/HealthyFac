@@ -131,6 +131,27 @@ public sealed class ChatReadTests(InsightsFixture fixture)
     }
 
     [Fact]
+    public async Task GetChatMessages_ForAnAssistantMessageWithMarkdown_ReturnsTheHtmlAndTheStoredText()
+    {
+        var chat = await _fixture.SaveChatAsync(
+            ChatTestData.OwnerId, ChatTestData.CompanyId, turnCount: 1, answer: ChatTestData.MarkdownAnswer);
+
+        var response = await _fixture.GetChatMessagesUseCaseAsync(
+            ChatTestData.OwnerId, ChatTestData.CompanyId, chat.Id, ChatTestData.PageLimit);
+
+        var reply = response.Items.Single(item => item.Role == ChatMessageRole.Assistant);
+        var question = response.Items.Single(item => item.Role == ChatMessageRole.User);
+        var stored = await _fixture.LoadChatAsync(chat.Id);
+        reply.Html.Should().Be(ChatTestData.MarkdownAnswerHtml);
+        reply.Text.Should().Be(ChatTestData.MarkdownAnswer);
+        question.Html.Should().BeNull();
+
+        response.Items.Select(item => item.CreatedAt)
+            .Should()
+            .Equal(response.Items.Select(item => stored.Messages.Single(message => message.Id == item.Id).CreatedAt));
+    }
+
+    [Fact]
     public async Task GetChatMessages_AfterAMessageIsDeleted_LeavesItOut()
     {
         var chat = await _fixture.SaveChatAsync(ChatTestData.OwnerId, ChatTestData.CompanyId, turnCount: 1);

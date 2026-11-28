@@ -29,6 +29,7 @@ namespace HealthyFac.Insights.Application.Chats.Turns;
 /// <param name="model">Streams the answer.</param>
 /// <param name="prompts">Provides the system prompt and its version.</param>
 /// <param name="saves">Stores the final state.</param>
+/// <param name="renderer">Renders the Markdown text of a snapshot to HTML.</param>
 /// <param name="notifier">Pushes the snapshots and the end.</param>
 /// <param name="options">Holds the limits.</param>
 /// <param name="timeProvider">The clock of the limit and of the push interval.</param>
@@ -45,6 +46,7 @@ public sealed class ChatTurnRunner(
     IChatModel model,
     IAgentPrompts prompts,
     IChatTurnSaves saves,
+    IChatAnswerRenderer renderer,
     IRealtimeNotifier notifier,
     IOptions<ChatTurnOptions> options,
     TimeProvider timeProvider,
@@ -62,6 +64,7 @@ public sealed class ChatTurnRunner(
     private readonly IChatModel _model = model;
     private readonly IAgentPrompts _prompts = prompts;
     private readonly IChatTurnSaves _saves = saves;
+    private readonly IChatAnswerRenderer _renderer = renderer;
     private readonly IRealtimeNotifier _notifier = notifier;
     private readonly ChatTurnOptions _options = options.Value;
     private readonly TimeProvider _timeProvider = timeProvider;
@@ -100,6 +103,7 @@ public sealed class ChatTurnRunner(
         assistantMessage.AttachRun(run.Id);
 
         var throttle = new ChatSnapshotThrottle(
+            _renderer,
             _notifier,
             _timeProvider,
             TimeSpan.FromMilliseconds(_options.PushIntervalMilliseconds),

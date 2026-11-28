@@ -102,6 +102,10 @@ export interface ChatMessage {
   readonly kind: ChatMessageKind | null;
   readonly state: ChatMessageState;
   readonly text: string;
+  /** The rendered HTML of an assistant message, or `null` for a user message. */
+  readonly html: string | null;
+  /** The time the message was created (UTC, ISO 8601). */
+  readonly createdAt: string;
   readonly errorCode: ChatErrorCode | null;
   readonly links: readonly ChatLink[];
   readonly drafts: readonly ChatDraft[];
@@ -134,12 +138,12 @@ export enum ChatSortColumn {
 /** The chat list has no filter, so the filter is an empty object. */
 export type SearchChatsBody = KeysetGridRequestBody<Record<string, never>, ChatSortColumn>;
 
-/** The push of a running turn. A higher `sequence` replaces the text. */
+/** The push of a running turn. A higher `sequence` replaces the HTML. */
 export interface ChatTurnUpdate {
   readonly chatId: string;
   readonly messageId: string;
   readonly sequence: number;
-  readonly text: string;
+  readonly html: string;
   readonly activity: ChatActivity | null;
 }
 

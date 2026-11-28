@@ -213,7 +213,7 @@ describe('RealtimeConnection', { tags: ['Realtime'] }, () => {
     connection.chatUpdates$.subscribe((update) => updates.push(update));
     connection.chatEnds$.subscribe((end) => ends.push(end));
     await connection.start();
-    const update = { chatId: 'c1', messageId: 'm1', sequence: 2, text: 'Hi', activity: null };
+    const update = { chatId: 'c1', messageId: 'm1', sequence: 2, html: '<p>Hi</p>', activity: null };
     const end = { chatId: 'c1', messageId: 'm1', state: ChatMessageState.Completed };
 
     hubs[0].handlers.get('ChatTurnUpdated')?.(update);

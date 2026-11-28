@@ -166,7 +166,10 @@ export const ChatStore = signalStore(
           store.messages().some((message) => message.id === runningMessageId);
         return pending === null || isTurnLoaded
           ? store.messages()
-          : [...pendingMessages(store.messages(), pending, runningMessageId), ...store.messages()];
+          : [
+              ...pendingMessages(store.messages(), pending, runningMessageId, store._clock.now().toString()),
+              ...store.messages(),
+            ];
       }),
       /** Tells whether an answer is being made in the open chat: a send, a push, or a loaded streaming reply. */
       isRunning: computed(
@@ -518,7 +521,7 @@ export const ChatStore = signalStore(
             ...store.running(),
             [update.chatId]: {
               messageId: update.messageId,
-              text: update.text,
+              html: update.html,
               sequence: update.sequence,
               activity: update.activity,
             },

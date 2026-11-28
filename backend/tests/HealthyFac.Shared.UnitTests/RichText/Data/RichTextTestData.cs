@@ -91,4 +91,18 @@ public static class RichTextTestData
         { "<p><strong>ab</strong> <em>c</em></p>", 4 },
         { $"<p>ab<img data-file-id=\"{FileId}\"></p>", 2 },
     };
+
+    public static TheoryData<string, string> SanitizeCases => new()
+    {
+        {
+            "<p><strong>a</strong> <em>b</em></p><ul><li>c</li></ul><ol><li>d</li></ol><p>e<br>f</p>"
+            + "<p><a href=\"https://x.test\">g</a></p>",
+            "<p><strong>a</strong> <em>b</em></p><ul><li>c</li></ul><ol><li>d</li></ol><p>e<br>f</p>"
+            + "<p><a href=\"https://x.test\">g</a></p>"
+        },
+        { "<h2>Title</h2>", "Title" },
+        { "<code>x</code>", "x" },
+        { "<a href=\"javascript:alert(1)\">y</a>", "<a>y</a>" },
+        { "<p onclick=\"x\">z</p>", "<p>z</p>" },
+    };
 }

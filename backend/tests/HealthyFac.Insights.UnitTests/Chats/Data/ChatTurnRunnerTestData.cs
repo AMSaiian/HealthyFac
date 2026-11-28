@@ -145,6 +145,7 @@ public sealed class TurnRunnerFixture
                 new Microsoft.Extensions.Logging.Testing.FakeLogger<GeminiChatModel>()),
             new EmbeddedAgentPrompts(),
             Saves,
+            new FakeChatAnswerRenderer(),
             Notifier,
             Options.Create(new ChatTurnOptions { MaxToolCalls = maxToolCalls }),
             Time,

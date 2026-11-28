@@ -51,6 +51,8 @@ function message(id: string, sequence: number, role: ChatMessageRole): ChatMessa
     kind: null,
     state: ChatMessageState.Completed,
     text: id,
+    html: null,
+    createdAt: '2026-01-01T00:00:00Z',
     errorCode: null,
     links: [],
     drafts: [],

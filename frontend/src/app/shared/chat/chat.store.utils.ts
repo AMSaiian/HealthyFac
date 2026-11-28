@@ -36,7 +36,7 @@ export const CHAT_MESSAGES_PAGE_SIZE = 30;
 /** The turn of a chat that streams now, as the push shows it. */
 export interface RunningTurn {
   readonly messageId: string;
-  readonly text: string;
+  readonly html: string;
   readonly sequence: number;
   readonly activity: ChatActivity | null;
 }
@@ -79,6 +79,7 @@ export function pendingMessages(
   loaded: readonly ChatMessage[],
   pending: { readonly text: string; readonly links: readonly ChatLinkInput[] },
   runningMessageId: string | undefined,
+  createdAt: string,
 ): readonly ChatMessage[] {
   const nextSequence = (loaded[0]?.sequence ?? 0) + 1;
   return [
@@ -89,6 +90,8 @@ export function pendingMessages(
       kind: null,
       state: ChatMessageState.Streaming,
       text: '',
+      html: null,
+      createdAt,
       errorCode: null,
       links: [],
       drafts: [],
@@ -100,6 +103,8 @@ export function pendingMessages(
       kind: null,
       state: ChatMessageState.Completed,
       text: pending.text,
+      html: null,
+      createdAt,
       errorCode: null,
       links: pending.links.map((link) => ({ ...link, label: '' })),
       drafts: [],

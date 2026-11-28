@@ -17,13 +17,21 @@
         width="12rem"
         height="1rem"
       />
-    } @else if (text() !== '') {
+    } @else if (isUser()) {
       <p
         #paragraph
         class="min-w-0 whitespace-pre-wrap break-words"
         [class.line-clamp-3]="!isExpanded()"
-        [textContent]="text()"
+        [textContent]="message().text"
       ></p>
+    } @else if (html() !== '') {
+      <div
+        #paragraph
+        class="min-w-0 break-words"
+        [class]="isExpanded() ? '' : 'max-h-[calc(var(--p-form-field-font-size)*4.5)] overflow-hidden'"
+      >
+        <hf-rich-text-view [html]="html()" />
+      </div>
     }
     @if (isStreaming() && activityKey(); as key) {
       <span class="text-muted-color text-sm">{{ key | translate }}</span>

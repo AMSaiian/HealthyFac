@@ -21,6 +21,8 @@ public sealed class RecordingRichTextPolicy(bool isAllowed, int visibleLength) :
 
         return new RichTextInspection { IsAllowed = _isAllowed, VisibleLength = _visibleLength };
     }
+
+    public string Sanitize(string html) => html;
 }
 
 public sealed class RichTextRequestValidator : AbstractValidator<RichTextRequest>

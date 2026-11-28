@@ -4,11 +4,12 @@ using HealthyFac.Shared.Application.Realtime;
 namespace HealthyFac.Insights.Application.Chats.Turns;
 
 /// <summary>
-/// Collects the text of a running turn and pushes the full text to the chat owner at most once per interval. The
+/// Collects the text of a running turn and pushes its rendered HTML to the chat owner at most once per interval. The
 /// first piece goes out at once. <see cref="Flush"/> pushes the text that is still pending.
 /// </summary>
 public sealed class ChatSnapshotThrottle
 {
+    private readonly IChatAnswerRenderer _renderer;
     private readonly IRealtimeNotifier _notifier;
     private readonly TimeProvider _timeProvider;
     private readonly StringBuilder _text = new();
@@ -20,6 +21,7 @@ public sealed class ChatSnapshotThrottle
     /// <summary>
     /// Creates the throttle of one reply that streams.
     /// </summary>
+    /// <param name="renderer">Renders the Markdown text of the snapshot to HTML.</param>
     /// <param name="notifier">Pushes the snapshot.</param>
     /// <param name="timeProvider">The clock of the interval.</param>
     /// <param name="interval">The shortest time between 2 pushes.</param>
@@ -27,6 +29,7 @@ public sealed class ChatSnapshotThrottle
     /// <param name="chatId">The chat of the turn.</param>
     /// <param name="messageId">The reply that streams.</param>
     public ChatSnapshotThrottle(
+        IChatAnswerRenderer renderer,
         IRealtimeNotifier notifier,
         TimeProvider timeProvider,
         TimeSpan interval,
@@ -35,6 +38,7 @@ public sealed class ChatSnapshotThrottle
         Guid messageId
     )
     {
+        _renderer = renderer;
         _notifier = notifier;
         _timeProvider = timeProvider;
         _interval = interval;
@@ -48,7 +52,7 @@ public sealed class ChatSnapshotThrottle
     private bool _isPending;
     private string? _activity;
 
-    /// <summary>The full text that the throttle collected.</summary>
+    /// <summary>The full Markdown text that the throttle collected.</summary>
     public string Text => _text.ToString();
 
     /// <summary>
@@ -107,7 +111,7 @@ public sealed class ChatSnapshotThrottle
                 ChatId = _chatId,
                 MessageId = _messageId,
                 Sequence = _sequence,
-                Text = _text.ToString(),
+                Html = _renderer.ToHtml(_text.ToString()),
                 Activity = _activity,
             });
 

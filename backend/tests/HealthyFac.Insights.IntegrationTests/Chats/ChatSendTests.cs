@@ -33,6 +33,8 @@ public sealed class ChatSendTests(ChatTurnFixture fixture)
         response.User.Links.Should().ContainSingle().Which.EntityId.Should().Be(ChatTestData.MachineId);
         response.Assistant.State.Should().Be(ChatMessageState.Completed);
         response.Assistant.Text.Should().Be(ChatTestData.Answer);
+        response.Assistant.Html.Should().Be(ChatTestData.AnswerHtml);
+        response.User.Html.Should().BeNull();
         states.Should().Equal((1, ChatMessageState.Completed), (2, ChatMessageState.Completed));
     }
 

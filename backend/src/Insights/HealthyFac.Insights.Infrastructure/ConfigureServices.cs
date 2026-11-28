@@ -9,6 +9,7 @@ using HealthyFac.Insights.Application.Agents.Runs;
 using HealthyFac.Insights.Application.Agents.Tools;
 using HealthyFac.Insights.Application.Agents.Tools.Invocation;
 using HealthyFac.Insights.Application.Agents.Triage;
+using HealthyFac.Insights.Application.Chats;
 using HealthyFac.Insights.Application.Chats.Tools;
 using HealthyFac.Insights.Application.Chats.Turns;
 using HealthyFac.Insights.Application.Documents;
@@ -23,6 +24,7 @@ using HealthyFac.Insights.Infrastructure.Agents.Runs;
 using HealthyFac.Insights.Infrastructure.Agents.Tools;
 using HealthyFac.Insights.Infrastructure.Ai;
 using HealthyFac.Insights.Infrastructure.Caching;
+using HealthyFac.Insights.Infrastructure.Chats;
 using HealthyFac.Insights.Infrastructure.Chats.Models;
 using HealthyFac.Insights.Infrastructure.Chats.Reads;
 using HealthyFac.Insights.Infrastructure.Conversion;
@@ -188,6 +190,7 @@ public static class ConfigureServices
                 provider.GetRequiredService<IAgentPrompts>(),
                 provider.GetRequiredService<IAgentProviderCalls>()));
 
+            services.AddSingleton<IChatAnswerRenderer, MarkdigChatAnswerRenderer>();
             services.AddSingleton<IAgentJson, AgentJson>();
             services.AddSingleton<IToolCallIds, FunctionToolCallIds>();
             services.AddSingleton<IPlannerModel, AgentPlannerModel>();

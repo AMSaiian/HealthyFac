@@ -59,7 +59,7 @@
         <hf-chat-message
           [message]="message"
           [canDelete]="canDelete() && deletableIds().has(message.id)"
-          [streamingText]="running()?.messageId === message.id ? running()!.text : null"
+          [streamingHtml]="running()?.messageId === message.id ? running()!.html : null"
           [activity]="running()?.messageId === message.id ? running()!.activity : null"
           [chatId]="chatId()"
           (deleteRequested)="deleteRequested.emit($event)"

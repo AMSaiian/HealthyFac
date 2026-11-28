@@ -14,4 +14,11 @@ public interface IRichTextPolicy
     /// <param name="html">The HTML to inspect.</param>
     /// <returns>The allow-list verdict and the visible length.</returns>
     RichTextInspection Inspect(string html);
+
+    /// <summary>
+    /// Removes every tag, attribute, and URL scheme outside the editor allow-list. The text of a removed tag stays.
+    /// </summary>
+    /// <param name="html">The HTML to clean.</param>
+    /// <returns>The sanitized body HTML.</returns>
+    string Sanitize(string html);
 }

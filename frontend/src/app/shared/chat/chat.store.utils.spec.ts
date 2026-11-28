@@ -15,6 +15,8 @@ function message(id: string, sequence: number): ChatMessage {
     kind: null,
     state: ChatMessageState.Completed,
     text: id,
+    html: null,
+    createdAt: '2026-01-01T00:00:00Z',
     errorCode: null,
     links: [],
     drafts: [],
@@ -23,25 +25,25 @@ function message(id: string, sequence: number): ChatMessage {
 
 describe('chat.store.utils', { tags: ['Chat'] }, () => {
   it('isStaleUpdate_WithAnEqualSequenceOfTheSameReply_ReturnsTrue', () => {
-    const running = { messageId: 'm1', text: 'a', sequence: 5, activity: null };
+    const running = { messageId: 'm1', html: 'a', sequence: 5, activity: null };
 
-    const result = isStaleUpdate(running, { chatId: 'c1', messageId: 'm1', sequence: 5, text: 'b', activity: null });
+    const result = isStaleUpdate(running, { chatId: 'c1', messageId: 'm1', sequence: 5, html: 'b', activity: null });
 
     expect(result).toBe(true);
   });
 
   it('isStaleUpdate_WithALowerSequenceOfTheSameReply_ReturnsTrue', () => {
-    const running = { messageId: 'm1', text: 'a', sequence: 5, activity: null };
+    const running = { messageId: 'm1', html: 'a', sequence: 5, activity: null };
 
-    const result = isStaleUpdate(running, { chatId: 'c1', messageId: 'm1', sequence: 4, text: 'b', activity: null });
+    const result = isStaleUpdate(running, { chatId: 'c1', messageId: 'm1', sequence: 4, html: 'b', activity: null });
 
     expect(result).toBe(true);
   });
 
   it('isStaleUpdate_WithALowerSequenceOfAnotherReply_ReturnsFalse', () => {
-    const running = { messageId: 'm1', text: 'a', sequence: 5, activity: null };
+    const running = { messageId: 'm1', html: 'a', sequence: 5, activity: null };
 
-    const result = isStaleUpdate(running, { chatId: 'c1', messageId: 'm2', sequence: 1, text: 'b', activity: null });
+    const result = isStaleUpdate(running, { chatId: 'c1', messageId: 'm2', sequence: 1, html: 'b', activity: null });
 
     expect(result).toBe(false);
   });
@@ -74,7 +76,7 @@ describe('chat.store.utils', { tags: ['Chat'] }, () => {
   });
 
   it('pendingMessages_WithALoadedMessage_PutsTheEmptyReplyAndTheUserMessageOnTop', () => {
-    const result = pendingMessages([message('m2', 2)], { text: 'Hi', links: [] }, 'running-id');
+    const result = pendingMessages([message('m2', 2)], { text: 'Hi', links: [] }, 'running-id', '2026-01-01T00:00:00Z');
 
     expect(result.map((item) => [item.id, item.sequence, item.text])).toEqual([
       ['running-id', 4, ''],

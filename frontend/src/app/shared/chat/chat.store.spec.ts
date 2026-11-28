@@ -30,14 +30,16 @@ function message(sequence: number): ChatMessage {
     kind: null,
     state: ChatMessageState.Completed,
     text: `t${sequence}`,
+    html: null,
+    createdAt: '2026-01-01T00:00:00Z',
     errorCode: null,
     links: [],
     drafts: [],
   };
 }
 
-function update(sequence: number, text: string): ChatTurnUpdate {
-  return { chatId: 'c1', messageId: 'a1', sequence, text, activity: null };
+function update(sequence: number, html: string): ChatTurnUpdate {
+  return { chatId: 'c1', messageId: 'a1', sequence, html, activity: null };
 }
 
 describe('ChatStore', { tags: ['Chat'] }, () => {
@@ -77,7 +79,7 @@ describe('ChatStore', { tags: ['Chat'] }, () => {
 
     store.applyUpdate(update(2, 'old'));
 
-    expect(store.running()['c1'].text).toBe('new');
+    expect(store.running()['c1'].html).toBe('new');
   });
 
   it('applyUpdate_FromTheRealtimeConnection_StoresTheRunningTurn', () => {
@@ -85,7 +87,7 @@ describe('ChatStore', { tags: ['Chat'] }, () => {
 
     connection.chatUpdates$.next(update(1, 'Hi'));
 
-    expect(store.running()['c1'].text).toBe('Hi');
+    expect(store.running()['c1'].html).toBe('Hi');
   });
 
   it('applyEnd_ForAChat_ClearsItsRunningTurn', () => {
@@ -422,19 +424,19 @@ describe('ChatStore', { tags: ['Chat'] }, () => {
 
   it('send_ForANewChatWhileAnotherChatStreams_ShowsNoTextOfTheOtherChat', () => {
     const { store } = setup();
-    store.applyUpdate({ chatId: 'chat-a', messageId: 'a1', sequence: 1, text: 'Text of chat A', activity: null });
+    store.applyUpdate({ chatId: 'chat-a', messageId: 'a1', sequence: 1, html: 'Text of chat A', activity: null });
 
     store.send('Hello', []);
     const beforeOwnPush = store.runningTurn();
-    store.applyUpdate({ chatId: 'new-chat', messageId: 'n1', sequence: 1, text: 'Own text', activity: null });
+    store.applyUpdate({ chatId: 'new-chat', messageId: 'n1', sequence: 1, html: 'Own text', activity: null });
 
     expect(beforeOwnPush).toBeNull();
-    expect(store.runningTurn()?.text).toBe('Own text');
+    expect(store.runningTurn()?.html).toBe('Own text');
   });
 
   it('applyEnd_ForAnotherChatWhileANewChatSendStops_KeepsStoppingAndCreatesNoNavigation', () => {
     const { store } = setup();
-    store.applyUpdate({ chatId: 'chat-a', messageId: 'a1', sequence: 1, text: 'Text of chat A', activity: null });
+    store.applyUpdate({ chatId: 'chat-a', messageId: 'a1', sequence: 1, html: 'Text of chat A', activity: null });
     store.send('Hello', []);
     store.stop();
 
@@ -466,7 +468,7 @@ describe('ChatStore', { tags: ['Chat'] }, () => {
         ],
         nextBefore: null,
       });
-    store.applyUpdate({ chatId: 'c1', messageId: 'a2', sequence: 1, text: 'Part', activity: null });
+    store.applyUpdate({ chatId: 'c1', messageId: 'a2', sequence: 1, html: 'Part', activity: null });
 
     expect(store.viewMessages().map((item) => item.id)).toEqual(['a2', 'u1']);
   });

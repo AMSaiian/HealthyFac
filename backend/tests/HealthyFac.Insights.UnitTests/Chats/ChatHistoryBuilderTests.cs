@@ -127,6 +127,31 @@ public sealed class ChatHistoryBuilderTests
     }
 
     [Fact]
+    public async Task Build_WithAnEarlierMarkdownAnswer_SendsTheStoredMarkdown()
+    {
+        const string markdown = "**a**\n- b";
+        var small = new Chat(ChatTestData.OwnerId, ChatTestData.CompanyId, ChatTestData.Now);
+        small.AddTurn(text: "question", [], ChatTestData.Now).Assistant.Complete(ChatMessageKind.Answer, markdown);
+
+        var (messages, _) = await BuildAsync(small);
+
+        messages.Select(message => message.Text).Should().Equal("question", markdown, NewText);
+
+        var longChat = new Chat(ChatTestData.OwnerId, ChatTestData.CompanyId, ChatTestData.Now);
+        longChat.AddTurn(text: "first", [], ChatTestData.Now).Assistant.Complete(ChatMessageKind.Answer, markdown);
+
+        for (var turn = 2; turn <= 16; turn++)
+        {
+            longChat.AddTurn($"question {turn}", [], ChatTestData.Now)
+                .Assistant.Complete(ChatMessageKind.Answer, $"answer {turn}");
+        }
+
+        await BuildAsync(longChat);
+
+        _summaryModel.SentMessages.Select(message => message.Text).Should().Contain(markdown);
+    }
+
+    [Fact]
     public async Task BuildAsync_WithLinks_AppendsTheirContextBlocksToTheNewMessage()
     {
         var chat = new Chat(ChatTestData.OwnerId, ChatTestData.CompanyId, ChatTestData.Now);

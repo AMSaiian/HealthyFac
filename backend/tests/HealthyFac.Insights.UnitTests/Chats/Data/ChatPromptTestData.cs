@@ -19,7 +19,8 @@ public static class ChatPromptTestData
             "NamesNotIds",
             "Never show an ID. Name a machine, a work order, a case, a person, or a file by its name or title."
         },
-        { "PlainText", "Write plain text. Do not use Markdown." },
+        { "MarkdownFormats", "Format with Markdown" },
+        { "NoHeadingsTablesCodeImages", "Never use headings, tables, code blocks, or images" },
         { "UnavailableService", ChatToolErrors.ServiceUnavailable },
         { "NoAnswerTool", "report_no_answer" },
         { "ToolResultBlock", "<tool_result>" },

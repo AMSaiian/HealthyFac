@@ -77,7 +77,7 @@ export class ChatMessageList {
     });
     afterRenderEffect(() => {
       void this.ordered();
-      void this.running()?.text;
+      void this.running()?.html;
       void this.isLoadingOlder();
       const chatId = this.chatId();
       if (chatId !== this._lastChatId) {

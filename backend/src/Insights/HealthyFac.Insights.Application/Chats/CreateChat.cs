@@ -44,12 +44,14 @@ public sealed class CreateChatPreHandlerCheck(ICurrentUserProvider currentUser) 
 /// <param name="timeProvider">Provides the time of the turn.</param>
 /// <param name="runner">Runs the turn.</param>
 /// <param name="linkResolver">Resolves the links as the user before anything is stored.</param>
+/// <param name="renderer">Renders the HTML of the reply.</param>
 public sealed class CreateChatRequestHandler(
     IInsightsDbContext dbContext,
     ICurrentUserProvider currentUser,
     TimeProvider timeProvider,
     ChatTurnRunner runner,
-    ChatLinkResolver linkResolver
+    ChatLinkResolver linkResolver,
+    IChatAnswerRenderer renderer
 ) : IRequestHandler<CreateChatRequest, ChatTurnResponse>
 {
     private readonly IInsightsDbContext _dbContext = dbContext;
@@ -57,6 +59,7 @@ public sealed class CreateChatRequestHandler(
     private readonly TimeProvider _timeProvider = timeProvider;
     private readonly ChatTurnRunner _runner = runner;
     private readonly ChatLinkResolver _linkResolver = linkResolver;
+    private readonly IChatAnswerRenderer _renderer = renderer;
 
     public async Task<ChatTurnResponse> HandleAsync(
         CreateChatRequest request,
@@ -79,6 +82,6 @@ public sealed class CreateChatRequestHandler(
 
         await _runner.RunAsync(chat, user, assistant, links, cancellationToken);
 
-        return chat.ToTurnResponse(user, assistant);
+        return chat.ToTurnResponse(user, assistant, _renderer);
     }
 }

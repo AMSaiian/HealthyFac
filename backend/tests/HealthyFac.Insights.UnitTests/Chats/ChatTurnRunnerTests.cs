@@ -339,7 +339,7 @@ public sealed class ChatTurnRunnerTests
 
         fixture.Client.CallCount.Should().Be(expected: 1);
         fixture.Assistant.Kind.Should().Be(ChatMessageKind.Unanswerable);
-        fixture.Notifier.Updates.Should().NotContain(update => update.Text.Length > 0);
+        fixture.Notifier.Updates.Should().NotContain(update => update.Html.Length > 0);
     }
 
     [Fact]
