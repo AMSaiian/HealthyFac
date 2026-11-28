@@ -21,6 +21,18 @@ export const FILE_TYPE_TOKENS: Readonly<Record<string, string>> = {
 };
 
 /**
+ * The color token of each chat link kind (a mention chip in the composer and in a sent message). Each kind has one
+ * color, so the chips differ. The chip text is white, so each shade must reach a 4.5:1 contrast with white.
+ */
+export const CHAT_LINK_TOKENS: Readonly<Record<string, string>> = {
+  machine: '{sky.700}',
+  maintenanceCase: '{orange.700}',
+  file: '{teal.700}',
+  employee: '{violet.600}',
+  workOrder: '{green.700}',
+};
+
+/**
  * The shades of the grid header cells: normal and hovered. A sorted header takes the same hover shade, through the
  * global variable `--p-header-cell-hover-background` (`styles.css`). The hover differs from the normal shade and from the
  * hover of the column filter button (`button.text.secondary`), so the button shade stays visible on a header.
@@ -86,6 +98,7 @@ export const HealthyFacPreset = definePreset(Lara, {
   extend: {
     textSize: { xs: '0.6875rem' },
     fileType: FILE_TYPE_TOKENS,
+    chatLink: CHAT_LINK_TOKENS,
     headerCell: { hoverBackground: HEADER_CELL_SHADES.hoverBackground },
     scheduleBoard: {
       headerBackground: 'light-dark({surface.50}, {surface.800})',

@@ -23,13 +23,13 @@ public sealed class ChatSendTests(ChatTurnFixture fixture)
     {
         var response = await _fixture.CreateAsync(
             ChatTestData.OwnerId,
-            ChatTestData.Question,
+            ChatTestData.QuestionWithLinks(linkCount: 1),
             [ChatSendTestData.Link(ChatTestData.MachineId)],
             TestContext.Current.CancellationToken);
 
         var states = await _fixture.ListMessageStatesAsync(response.Chat.Id);
 
-        response.Chat.Title.Should().Be(ChatTestData.Question);
+        response.Chat.Title.Should().Be($"{ChatTestData.Question} @{ChatTestData.MachineName}");
         response.User.Links.Should().ContainSingle().Which.EntityId.Should().Be(ChatTestData.MachineId);
         response.Assistant.State.Should().Be(ChatMessageState.Completed);
         response.Assistant.Text.Should().Be(ChatTestData.Answer);
@@ -53,6 +53,41 @@ public sealed class ChatSendTests(ChatTurnFixture fixture)
         thrown.Which.Errors.Select(error => error.PropertyName).Distinct().Should().Equal(expectedProperty);
         var chatCount = await _fixture.CountChatsAsync();
         chatCount.Should().Be(expected: 0);
+    }
+
+    [Fact]
+    public async Task Send_AfterATextWithALink_GivesTheModelTheEarlierTextWithTheLabelAndNoPlaceholder()
+    {
+        var created = await _fixture.CreateAsync(
+            ChatTestData.OwnerId,
+            ChatTestData.QuestionWithLinks(linkCount: 1),
+            [ChatSendTestData.Link(ChatTestData.MachineId)],
+            TestContext.Current.CancellationToken);
+
+        await _fixture.SendAsync(ChatTestData.OwnerId, created.Chat.Id, ChatTestData.Question);
+
+        var earlierText = _fixture.Fakes.Model.LastHistory[0].Text;
+
+        earlierText.Should()
+            .Contain($"@{ChatTestData.MachineName}")
+            .And.NotContain(ChatMessageText.Placeholder.ToString());
+    }
+
+    [Fact]
+    public async Task Send_WithOnePlaceholderAndTwoLinks_ThrowsTheLinksKeyAndAddsNoMessage()
+    {
+        var chat = await _fixture.Inner.SaveChatAsync(ChatTestData.OwnerId, ChatTestData.CompanyId, turnCount: 1);
+
+        var act = () => _fixture.SendAsync(
+            ChatTestData.OwnerId,
+            chat.Id,
+            ChatTestData.QuestionWithLinks(linkCount: 1),
+            [ChatSendTestData.Link(Guid.CreateVersion7()), ChatSendTestData.Link(Guid.CreateVersion7(), position: 1)]);
+
+        var thrown = await act.Should().ThrowAsync<AppValidationException>();
+        thrown.Which.Errors.Select(error => error.PropertyName).Distinct().Should().Equal("links");
+        var states = await _fixture.ListMessageStatesAsync(chat.Id);
+        states.Should().HaveCount(expected: 2);
     }
 
     [Fact]

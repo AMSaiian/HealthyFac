@@ -18,6 +18,7 @@ import { Tooltip } from 'primeng/tooltip';
 import {
   type ChatActivity,
   type ChatDraft,
+  type ChatLink,
   type ChatMessage,
   ChatMessageRole,
   ChatMessageState,
@@ -28,9 +29,12 @@ import {
   isClamped,
   isFooterShown,
   messageNoteKey,
+  type MessageSegment,
+  messageSegments,
   turnStatus,
 } from '@shared/chat/chat-message/chat-message.utils';
 import { RichTextView } from '@shared/rich-text/rich-text-view/rich-text-view';
+import { ChatLinkTag } from '@shared/chat/chat-link-tag/chat-link-tag';
 import { LocalDateTimePipe } from '@shared/time/local-date-time.pipe';
 
 /** The path of the avatar of the assistant. It is the app icon. */
@@ -41,7 +45,17 @@ export const USER_AVATAR = 'images/avatars/user.svg';
 
 /** One message of a chat: the assistant on the left, the user on the right. It reads no store. */
 @Component({
-  imports: [Avatar, ButtonDirective, LocalDateTimePipe, NgTemplateOutlet, RichTextView, Tag, Tooltip, TranslatePipe],
+  imports: [
+    Avatar,
+    ButtonDirective,
+    ChatLinkTag,
+    LocalDateTimePipe,
+    NgTemplateOutlet,
+    RichTextView,
+    Tag,
+    Tooltip,
+    TranslatePipe,
+  ],
   host: { class: 'flex min-w-0 flex-none' },
   selector: 'hf-chat-message',
   templateUrl: './chat-message.html',
@@ -70,6 +84,7 @@ export class ChatMessageView {
   protected readonly status = computed(() => turnStatus(this.isStreaming(), this.html(), this.activity()));
   protected readonly isFooterShown = computed(() => isFooterShown(this.message()));
   protected readonly draftKindIcon = draftKindIcon;
+  protected readonly segments = computed(() => messageSegments(this.message().text, this.message().links));
 
   private readonly _paragraph = viewChild<ElementRef<HTMLElement>>('paragraph');
 
@@ -93,6 +108,10 @@ export class ChatMessageView {
         observer.disconnect();
       });
     });
+  }
+
+  protected linkOf(segment: MessageSegment): ChatLink | null {
+    return 'link' in segment ? segment.link : null;
   }
 
   protected hasDraftJump(draft: ChatDraft): boolean {

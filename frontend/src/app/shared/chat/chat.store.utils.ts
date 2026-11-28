@@ -1,6 +1,6 @@
 import {
   type ChatActivity,
-  type ChatLinkInput,
+  type ChatLink,
   type ChatMessage,
   ChatMessageRole,
   type ChatMessagesPage,
@@ -21,7 +21,7 @@ export const NEW_CHAT_KEY = 'new';
 /** The send of one chat: the message that the request carries, and whether a stop waits for the end. */
 export interface SendState {
   readonly text: string;
-  readonly links: readonly ChatLinkInput[];
+  readonly links: readonly ChatLink[];
   readonly isStopping: boolean;
   /** The chats that were open or running when a new chat send started, so their pushes are not the new chat's. */
   readonly knownChatIds: readonly string[];
@@ -77,7 +77,7 @@ export function appendOlderPage(loaded: readonly ChatMessage[], page: ChatMessag
  */
 export function pendingMessages(
   loaded: readonly ChatMessage[],
-  pending: { readonly text: string; readonly links: readonly ChatLinkInput[] },
+  pending: { readonly text: string; readonly links: readonly ChatLink[] },
   runningMessageId: string | undefined,
   createdAt: string,
 ): readonly ChatMessage[] {
@@ -106,7 +106,7 @@ export function pendingMessages(
       html: null,
       createdAt,
       errorCode: null,
-      links: pending.links.map((link) => ({ ...link, label: '' })),
+      links: pending.links,
       drafts: [],
     },
   ];

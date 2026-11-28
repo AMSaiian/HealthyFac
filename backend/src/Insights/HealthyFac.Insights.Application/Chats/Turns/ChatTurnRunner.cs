@@ -155,7 +155,10 @@ public sealed class ChatTurnRunner(
         try
         {
             var labels = userMessage.Links.Select(link => link.Label).ToList();
-            var answer = await _triage.AskAsync(userMessage.Text, labels, cancellationToken);
+
+            var answer = await _triage.AskAsync(
+                ChatMessageText.Render(userMessage.Text, userMessage.Links), labels, cancellationToken);
+
             counts.TriageInput = answer.InputTokens;
             counts.TriageOutput = answer.OutputTokens;
 

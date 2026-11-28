@@ -209,6 +209,38 @@
     color: var(--p-text-color);
   }
 
+  .hf-chat-mention {
+    display: inline-block;
+    vertical-align: middle;
+    user-select: none;
+    white-space: nowrap;
+  }
+
+  .hf-chat-link-machine {
+    color: var(--p-surface-0);
+    background-color: var(--p-chat-link-machine);
+  }
+
+  .hf-chat-link-maintenanceCase {
+    color: var(--p-surface-0);
+    background-color: var(--p-chat-link-maintenance-case);
+  }
+
+  .hf-chat-link-file {
+    color: var(--p-surface-0);
+    background-color: var(--p-chat-link-file);
+  }
+
+  .hf-chat-link-employee {
+    color: var(--p-surface-0);
+    background-color: var(--p-chat-link-employee);
+  }
+
+  .hf-chat-link-workOrder {
+    color: var(--p-surface-0);
+    background-color: var(--p-chat-link-work-order);
+  }
+
   .hf-file-type-pdf {
     color: var(--p-surface-0);
     background-color: var(--p-file-type-pdf);
@@ -336,4 +368,22 @@
     --p-textarea-invalid-border-color: var(--p-textarea-border-color);
     --p-textarea-invalid-placeholder-color: var(--p-textarea-placeholder-color);
   }
+}
+
+/* Unlayered: it must beat the Quill sheet that the PrimeNG editor loads outside the layers. */
+.hf-chat-composer .ql-editor.ql-blank::before {
+  color: var(--p-text-muted-color);
+  font-style: normal;
+}
+
+/* The composer field is 3 text lines high; the Send and Stop button stands at its bottom-right corner. */
+hf-chat-composer .ql-container {
+  height: auto;
+}
+
+hf-chat-composer .ql-editor {
+  box-sizing: content-box;
+  height: calc(3 * 1.5em);
+  padding-inline-end: 3.5rem;
+  overflow-y: auto;
 }

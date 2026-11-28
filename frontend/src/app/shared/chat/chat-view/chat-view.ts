@@ -4,10 +4,11 @@ import { ButtonDirective } from 'primeng/button';
 import { Message } from 'primeng/message';
 import { Tooltip } from 'primeng/tooltip';
 
-import { type Chat, type ChatDraft, type ChatMessage, ChatState } from '@shared/chat/chat';
+import { type Chat, type ChatDraft, type ChatLinkKind, type ChatMessage, ChatState } from '@shared/chat/chat';
 import { ChatComposer } from '@shared/chat/chat-composer/chat-composer';
 import type { ChatComposerSend } from '@shared/chat/chat-composer/chat-composer.utils';
-import type { MentionGroup } from '@shared/chat/mention-picker/mention-picker.utils';
+import type { MentionSearch } from '@shared/chat/mention-picker/mention-picker';
+import type { MentionOption } from '@shared/chat/mention-picker/mention-picker.utils';
 import { ChatMessageList } from '@shared/chat/chat-message-list/chat-message-list';
 import type { RunningTurn } from '@shared/chat/chat.store.utils';
 
@@ -29,15 +30,16 @@ export class ChatView {
   readonly isRunning = input(false);
   readonly isStopping = input(false);
   readonly canStop = input(false);
-  readonly unsentText = input<string | null>(null);
+  readonly unsent = input<ChatComposerSend | null>(null);
   readonly hasLoaded = input.required<boolean>();
   readonly canWrite = input(false);
-  readonly mentionGroups = input<readonly MentionGroup[]>([]);
+  readonly mentionKinds = input<readonly ChatLinkKind[]>([]);
+  readonly mentionOptions = input<readonly MentionOption[]>([]);
   readonly isMentionLoading = input(false);
 
   readonly olderRequested = output();
   readonly sendRequested = output<ChatComposerSend>();
-  readonly mentionSearchRequested = output<string>();
+  readonly mentionSearchRequested = output<MentionSearch>();
   readonly stopRequested = output();
   readonly deleteMessageRequested = output<ChatMessage>();
   readonly deleteChatRequested = output();

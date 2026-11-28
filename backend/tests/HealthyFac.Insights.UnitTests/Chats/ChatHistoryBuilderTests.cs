@@ -152,6 +152,28 @@ public sealed class ChatHistoryBuilderTests
     }
 
     [Fact]
+    public async Task BuildAsync_WithPlaceholders_SendsTheRenderedEarlierAndNewUserTexts()
+    {
+        var chat = new Chat(ChatTestData.OwnerId, ChatTestData.CompanyId, ChatTestData.Now);
+
+        var earlierLink = new ChatMessageLink(
+            ChatLinkKind.Machine, Guid.CreateVersion7(), label: "MTC-420", position: 0);
+
+        var newLink = new ChatMessageLink(
+            ChatLinkKind.Employee, Guid.CreateVersion7(), label: "Petro Melnyk", position: 0);
+
+        chat.AddTurn($"Check {ChatMessageText.Placeholder}", [earlierLink], ChatTestData.Now)
+            .Assistant.Complete(ChatMessageKind.Answer, text: "ok");
+
+        var (user, assistant) = chat.AddTurn($"Ask {ChatMessageText.Placeholder}", [newLink], ChatTestData.Now);
+
+        var messages = await _builder.BuildAsync(
+            chat, user, assistant, [], TestContext.Current.CancellationToken);
+
+        messages.Select(message => message.Text).Should().Equal("Check @MTC-420", "ok", "Ask @Petro Melnyk");
+    }
+
+    [Fact]
     public async Task BuildAsync_WithLinks_AppendsTheirContextBlocksToTheNewMessage()
     {
         var chat = new Chat(ChatTestData.OwnerId, ChatTestData.CompanyId, ChatTestData.Now);

@@ -23,5 +23,10 @@ public static class ChatErrors
     public static readonly string LinksTooMany = $"A message holds at most {ChatLimits.LinksMaxCount} links.";
     public const string LinkNotReadable = "The linked entity does not exist, or you may not read it.";
     public const string LinksDuplicate = "A message holds each link only once.";
+
+    public const string LinkPlaceholdersMismatch =
+        "The text must hold one placeholder per link, and the link positions must be 0 to the link count minus 1, "
+        + "each once.";
+
     public const string BeforeInvalid = "The position before which the messages start must be at least 1.";
 }

@@ -1,8 +1,11 @@
+import { CHAT_LINK_PLACEHOLDER } from '@shared/chat/chat-limits';
 import {
   ChatActivity,
   type ChatDraft,
   ChatDraftKind,
   ChatErrorCode,
+  type ChatLink,
+  ChatLinkKind,
   ChatMessageKind,
   ChatMessageState,
 } from '@shared/chat/chat';
@@ -14,8 +17,13 @@ import {
   isClamped,
   isFooterShown,
   messageNoteKey,
+  messageSegments,
   turnStatus,
 } from '@shared/chat/chat-message/chat-message.utils';
+
+function link(label: string, position: number): ChatLink {
+  return { kind: ChatLinkKind.Machine, entityId: label, label, position };
+}
 
 describe('chat-message.utils', { tags: ['Chat'] }, () => {
   it('isClamped_WithMoreContentThanBox_ReturnsTrue', () => {
@@ -156,5 +164,25 @@ describe('chat-message.utils', { tags: ['Chat'] }, () => {
     const icons = Object.values(ChatDraftKind).map((kind) => draftKindIcon(kind));
 
     expect(icons.every((icon) => icon.startsWith('pi pi-'))).toBe(true);
+  });
+
+  it('messageSegments_WithTwoPlaceholdersAndTwoLinks_GivesFourSegmentsInOrder', () => {
+    const links = [link('A', 0), link('B', 1)];
+
+    const segments = messageSegments(`Fix ${CHAT_LINK_PLACEHOLDER} for ${CHAT_LINK_PLACEHOLDER}`, links);
+
+    expect(segments).toEqual([{ text: 'Fix ' }, { link: links[0] }, { text: ' for ' }, { link: links[1] }]);
+  });
+
+  it('messageSegments_WithATextWithoutPlaceholdersAndTwoLinks_GivesOneTextSegment', () => {
+    expect(messageSegments('Plain', [link('A', 0), link('B', 1)])).toEqual([{ text: 'Plain' }]);
+  });
+
+  it('messageSegments_WithTheLinksInReverseOrder_PlacesThemByPosition', () => {
+    const links = [link('B', 1), link('A', 0)];
+
+    const segments = messageSegments(`${CHAT_LINK_PLACEHOLDER}${CHAT_LINK_PLACEHOLDER}`, links);
+
+    expect(segments).toEqual([{ link: links[1] }, { link: links[0] }]);
   });
 });

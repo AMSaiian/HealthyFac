@@ -1590,7 +1590,8 @@
     },
     "MENTION": {
       "EMPTY": "Nothing found",
-      "REMOVE": "Remove the link",
+      "BACK_TOOLTIP": "Back to the categories",
+      "SEARCH": "Search",
       "KINDS": {
         "MACHINE": "Machines",
         "MAINTENANCE_CASE": "Cases",

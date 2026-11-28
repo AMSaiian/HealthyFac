@@ -6,7 +6,6 @@ import { patchState, signalStore, withComputed, withHooks, withMethods, withProp
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
 import {
   debounceTime,
-  defaultIfEmpty,
   EMPTY,
   exhaustMap,
   filter,
@@ -28,7 +27,6 @@ import { catchError } from 'rxjs/operators';
 import {
   type Chat,
   type ChatDraft,
-  type ChatLinkInput,
   ChatLinkKind,
   type ChatMessage,
   ChatMessageState,
@@ -37,6 +35,7 @@ import {
   type ChatTurnUpdate,
 } from '@shared/chat/chat';
 import { ChatApi } from '@shared/chat/chat-api';
+import type { ChatComposerSend } from '@shared/chat/chat-composer/chat-composer.utils';
 import {
   appendOlderPage,
   CHAT_MESSAGES_PAGE_SIZE,
@@ -52,12 +51,7 @@ import {
   STOP_RELOAD_DELAY_MILLISECONDS,
   withoutSend,
 } from '@shared/chat/chat.store.utils';
-import {
-  caseLabel,
-  type MentionGroup,
-  mentionKinds,
-  type MentionOption,
-} from '@shared/chat/mention-picker/mention-picker.utils';
+import { caseLabel, mentionKinds, type MentionOption } from '@shared/chat/mention-picker/mention-picker.utils';
 import { chatDraftJumpOf } from '@shared/chat/chat-message/chat-message.utils';
 import { ActionStore } from '@shared/actions/action.store';
 import { withConfirm } from '@shared/confirm/with-confirm';
@@ -86,16 +80,16 @@ interface ChatState {
   isDrawerOpen: boolean;
   /** The send of each chat, by chat ID (`NEW_CHAT_KEY` for a chat that does not exist yet). */
   sends: Readonly<Record<string, SendState>>;
-  /** The text of a send that failed in the open chat, so the composer can show it again. */
-  unsentText: string | null;
+  /** The message of a send that failed in the open chat, so the composer can show it again. */
+  unsent: ChatComposerSend | null;
   /** The ID of a chat that a send created, so the page opens it. */
   createdChatId: string | null;
   /** The ID of the chat that the user deleted, so the page leaves it. */
   deletedChatId: string | null;
   /** Counts the ended turns, so a list can reload its order. */
   endedCount: number;
-  /** The entities that the `@` search found, grouped by kind. */
-  mentionGroups: readonly MentionGroup[];
+  /** The entities that the last `@` search of one kind found. */
+  mentionOptions: readonly MentionOption[];
   isMentionLoading: boolean;
 }
 
@@ -117,11 +111,11 @@ const INITIAL_STATE: ChatState = {
   running: {},
   isDrawerOpen: false,
   sends: {},
-  unsentText: null,
+  unsent: null,
   createdChatId: null,
   deletedChatId: null,
   endedCount: 0,
-  mentionGroups: [],
+  mentionOptions: [],
   isMentionLoading: false,
 };
 
@@ -153,6 +147,8 @@ export const ChatStore = signalStore(
       return isSending() ? (unknown?.[1] ?? null) : null;
     });
     return {
+      /** The kinds that the user may mention, in a fixed order. */
+      mentionKinds: computed(() => mentionKinds((permission) => store._auth.hasPermission(permission))),
       runningTurn,
       /** Tells whether this tab sends the turn of the open chat, so Stop can abort its request. */
       isSending,
@@ -308,31 +304,27 @@ export const ChatStore = signalStore(
         ),
       );
     };
-    const searchMentionsCall = rxMethod<string>(
+    let lastMentionKind: ChatLinkKind | null = null;
+    const searchMentionsCall = rxMethod<{ kind: ChatLinkKind; search: string }>(
       pipe(
         debounceTime(LOOKUP_DEBOUNCE_MILLISECONDS),
-        tap(() => patchState(store, { isMentionLoading: true })),
-        switchMap((search) =>
-          forkJoin(
-            mentionKinds((permission) => store._auth.hasPermission(permission)).map((kind) =>
-              findKind(kind, search).pipe(
-                map((options): MentionGroup => ({ kind, options })),
-                catchError(() => of<MentionGroup>({ kind, options: [] })),
-              ),
-            ),
-          ).pipe(
-            defaultIfEmpty([] as MentionGroup[]),
-            tap((groups) => patchState(store, { mentionGroups: groups })),
+        switchMap(({ kind, search }) =>
+          findKind(kind, search).pipe(
+            catchError(() => of<MentionOption[]>([])),
+            tap((options) => patchState(store, { mentionOptions: options })),
             finalize(() => patchState(store, { isMentionLoading: false })),
           ),
         ),
       ),
     );
-    const sendCall = rxMethod<{ key: string; text: string; links: readonly ChatLinkInput[] }>(
+    const sendCall = rxMethod<{ key: string; message: ChatComposerSend }>(
       pipe(
-        mergeMap(({ key, text, links }) => {
+        mergeMap(({ key, message }) => {
           const chatId = key === NEW_CHAT_KEY ? null : key;
-          const body = { text, links };
+          const body = {
+            text: message.text,
+            links: message.links.map(({ kind, entityId, position }) => ({ kind, entityId, position })),
+          };
           return from(store._auth.ensureValidFor(SEND_TOKEN_SECONDS)).pipe(
             switchMap(() =>
               chatId === null
@@ -363,7 +355,7 @@ export const ChatStore = signalStore(
               const isOpen = store.openChatId() === chatId;
               patchState(store, {
                 sends: withoutSend(store.sends(), key),
-                unsentText: isOpen ? text : store.unsentText(),
+                unsent: isOpen ? message : store.unsent(),
               });
               if (isHttpStatus(error, HttpStatusCode.Conflict)) {
                 store._toastError('CHAT.ERRORS.TURN_IN_PROGRESS');
@@ -418,7 +410,7 @@ export const ChatStore = signalStore(
         if (chatId === store.openChatId()) {
           return;
         }
-        patchState(store, { createdChatId: null, deletedChatId: null, unsentText: null });
+        patchState(store, { createdChatId: null, deletedChatId: null, unsent: null });
         load(chatId);
       },
       /** Opens the review of a draft of the open chat: a route, or an action over the page. The drawer stays open. */
@@ -434,12 +426,17 @@ export const ChatStore = signalStore(
         }
         void store._actions.dispatch(target.action);
       },
-      /** Searches the entities that a mention can name for the typed text, one group per permitted kind. */
-      searchMentions(search: string): void {
-        searchMentionsCall(search);
+      /** Searches the entities of one kind that a mention can name for the typed text. */
+      searchMentions(kind: ChatLinkKind, search: string): void {
+        if (lastMentionKind !== kind) {
+          lastMentionKind = kind;
+          patchState(store, { mentionOptions: [] });
+        }
+        patchState(store, { isMentionLoading: true });
+        searchMentionsCall({ kind, search });
       },
       /** Sends a message to the open chat, or creates a chat when none is open. */
-      send(text: string, links: readonly ChatLinkInput[]): void {
+      send(message: ChatComposerSend): void {
         const key = store.openChatId() ?? NEW_CHAT_KEY;
         if (store.sends()[key] !== undefined) {
           return;
@@ -452,10 +449,13 @@ export const ChatStore = signalStore(
               ]
             : [];
         patchState(store, {
-          sends: { ...store.sends(), [key]: { text, links, isStopping: false, knownChatIds } },
-          unsentText: null,
+          sends: {
+            ...store.sends(),
+            [key]: { text: message.text, links: message.links, isStopping: false, knownChatIds },
+          },
+          unsent: null,
         });
-        sendCall({ key, text, links });
+        sendCall({ key, message });
       },
       /** Stops the answer that this tab sends in the open chat: aborts the request, then waits for the end push. */
       stop(): void {

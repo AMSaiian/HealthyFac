@@ -6,6 +6,11 @@ namespace HealthyFac.Insights.IntegrationTests.Chats.Data;
 public static class ChatTestData
 {
     public const string Question = "Why is the spindle hot?";
+
+    /// <summary>The question followed by one link placeholder per link.</summary>
+    public static string QuestionWithLinks(int linkCount) =>
+        Question + " " + new string(ChatMessageText.Placeholder, linkCount);
+
     public const string Answer = "Check the filter.";
 
     public const string AnswerHtml = "<p>Check the filter.</p>";

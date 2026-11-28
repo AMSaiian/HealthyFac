@@ -26,8 +26,19 @@
           #paragraph
           class="min-w-0 whitespace-pre-wrap break-words"
           [class.line-clamp-3]="!isExpanded()"
-          [textContent]="message().text"
-        ></p>
+        >
+          @for (segment of segments(); track $index) {
+            @if (linkOf(segment); as link) {
+              <hf-chat-link-tag
+                class="align-middle"
+                [kind]="link.kind"
+                [label]="link.label"
+              />
+            } @else {
+              <span>{{ $any(segment).text }}</span>
+            }
+          }
+        </p>
       } @else if (html() !== '') {
         <div
           #paragraph
@@ -44,18 +55,6 @@
       }
       @if (noteKey(); as key) {
         <span class="text-muted-color text-sm">{{ key | translate }}</span>
-      }
-      @if (message().links.length > 0) {
-        <div class="flex flex-wrap gap-1">
-          @for (link of message().links; track link.position) {
-            @if (link.label !== '') {
-              <p-tag
-                severity="secondary"
-                [value]="link.label"
-              />
-            }
-          }
-        </div>
       }
       @if (isOverflowing() || isExpanded()) {
         <button

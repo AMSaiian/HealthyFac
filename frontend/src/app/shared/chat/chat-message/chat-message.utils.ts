@@ -5,10 +5,12 @@ import {
   type ChatDraft,
   ChatDraftKind,
   ChatErrorCode,
+  type ChatLink,
   type ChatMessage,
   ChatMessageKind,
   ChatMessageState,
 } from '@shared/chat/chat';
+import { CHAT_LINK_PLACEHOLDER } from '@shared/chat/chat-limits';
 import type { NotificationJump } from '@shared/notifications/notification.store.utils';
 
 const ACTIVITY_KEYS: Readonly<Record<ChatActivity, string>> = {
@@ -36,6 +38,31 @@ const FAILURE_KEYS: Readonly<Record<ChatErrorCode, string>> = {
   [ChatErrorCode.ProviderUnavailable]: 'CHAT.NOTES.PROVIDER_UNAVAILABLE',
   [ChatErrorCode.OutputLimit]: 'CHAT.NOTES.OUTPUT_LIMIT',
 };
+
+/** One part of a user message: a run of text, or the chip of a link. */
+export type MessageSegment = { readonly text: string } | { readonly link: ChatLink };
+
+/**
+ * Splits the stored text at each placeholder and puts the link of the same order in its place. A text whose
+ * placeholder count differs from the link count (an old message) stays one text segment.
+ */
+export function messageSegments(text: string, links: readonly ChatLink[]): MessageSegment[] {
+  const parts = text.split(CHAT_LINK_PLACEHOLDER);
+  if (parts.length - 1 !== links.length) {
+    return [{ text }];
+  }
+  const ordered = [...links].sort((left, right) => left.position - right.position);
+  const segments: MessageSegment[] = [];
+  parts.forEach((part, index) => {
+    if (part !== '') {
+      segments.push({ text: part });
+    }
+    if (index < ordered.length) {
+      segments.push({ link: ordered[index] });
+    }
+  });
+  return segments;
+}
 
 /** Tells whether the clamped text hides lines: its content is taller than its box. */
 export function isClamped(scrollHeight: number, clientHeight: number): boolean {

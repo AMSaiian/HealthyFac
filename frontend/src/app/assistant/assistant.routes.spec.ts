@@ -183,7 +183,7 @@ describe('assistant routes', { tags: ['Chat'] }, () => {
     const harness = await openAssistant('/assistant', http);
     const store = TestBed.inject(ChatStore);
 
-    store.send('Hello', []);
+    store.send({ text: 'Hello', links: [] });
     await vi.waitFor(() => {
       http.expectOne(CHATS).flush({
         chat: chat('new1'),

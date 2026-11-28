@@ -22,6 +22,29 @@ public sealed class ChatTests
     }
 
     [Fact]
+    public void AddTurn_WithAPlaceholderInTheFirstText_NamesTheChatFromTheRenderedText()
+    {
+        var chat = CreateChat();
+        var link = new ChatMessageLink(ChatLinkKind.Machine, Guid.CreateVersion7(), label: "MTC-420", position: 0);
+
+        chat.AddTurn($"Check {ChatMessageText.Placeholder}", [link], ChatTestData.Now);
+
+        chat.Title.Should().Be("Check @MTC-420");
+    }
+
+    [Fact]
+    public void AddTurn_WithARenderedTextLongerThanTheTitleLimit_CutsTheTitleAtTheLimit()
+    {
+        var chat = CreateChat();
+        var label = new string(c: 'm', count: 85);
+        var link = new ChatMessageLink(ChatLinkKind.Machine, Guid.CreateVersion7(), label, position: 0);
+
+        chat.AddTurn($"Check {ChatMessageText.Placeholder}", [link], ChatTestData.Now);
+
+        chat.Title.Should().HaveLength(ChatTestData.TitleLength);
+    }
+
+    [Fact]
     public void AddTurn_WithAnEmojiAtTheTitleLimit_CutsBeforeTheSurrogatePair()
     {
         var chat = CreateChat();

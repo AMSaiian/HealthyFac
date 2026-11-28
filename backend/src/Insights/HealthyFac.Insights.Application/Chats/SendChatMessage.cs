@@ -85,6 +85,7 @@ public sealed class SendChatMessageRequestHandler(
 
         var chat = await _dbContext.Chats
                 .Include(candidate => candidate.Messages)
+                .ThenInclude(message => message.Links)
                 .SingleOrDefaultAsync(
                     candidate => candidate.Id == request.ChatId
                         && candidate.OwnerUserId == ownerId

@@ -30,6 +30,8 @@ public sealed class ScriptedChatTriageModel : IChatTriageModel
 
     public int CallCount { get; private set; }
 
+    public string? ReceivedText { get; private set; }
+
     public string ModelName => "triage-model";
 
     public Task<ChatTriageAnswer> AskAsync(
@@ -39,6 +41,7 @@ public sealed class ScriptedChatTriageModel : IChatTriageModel
     )
     {
         CallCount++;
+        ReceivedText = text;
 
         if (Failure is not null)
         {
@@ -107,7 +110,13 @@ public sealed class RecordingRealtimeNotifier : IRealtimeNotifier
 
 public sealed class TurnRunnerFixture
 {
-    public TurnRunnerFixture(Action<Chat>? arrange = null, int maxToolCalls = 8, Exception? toolFailure = null)
+    public TurnRunnerFixture(
+        Action<Chat>? arrange = null,
+        int maxToolCalls = 8,
+        Exception? toolFailure = null,
+        string? userText = null,
+        HealthyFac.Insights.Domain.Chats.Messages.ChatMessageLink[]? links = null
+    )
     {
         State = new ChatTurnState();
 
@@ -125,7 +134,7 @@ public sealed class TurnRunnerFixture
         Notifier = new RecordingRealtimeNotifier();
         Chat = new Chat(ChatTestData.OwnerId, ChatTestData.CompanyId, ChatTestData.Now);
         arrange?.Invoke(Chat);
-        var turn = Chat.AddTurn(ChatTestData.ShortText, ChatTestData.Links, ChatTestData.Now);
+        var turn = Chat.AddTurn(userText ?? ChatTestData.ShortText, links ?? ChatTestData.Links, ChatTestData.Now);
         User = turn.User;
         Assistant = turn.Assistant;
 
