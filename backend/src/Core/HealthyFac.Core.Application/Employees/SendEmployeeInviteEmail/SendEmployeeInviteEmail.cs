@@ -23,6 +23,8 @@ public sealed class SendEmployeeInviteEmailPreHandlerCheck : PassThroughPreHandl
 /// before the inbox commit sends the email again on the next attempt. Both links work, because each one is built
 /// from the same current salt. The handler skips an invite that is missing, accepted, or expired and completes, so
 /// the message does not retry forever. A sender failure propagates, so the inbox schedules a retry.
+/// The idempotency key holds the invite ID and the expiry time, which changes with <c>Renew</c>: a resend sends again,
+/// and a retry of one invite version does not.
 /// </remarks>
 /// <param name="dbContext">Reads the invite.</param>
 /// <param name="tokenService">Creates the link token.</param>
@@ -81,7 +83,9 @@ public sealed class SendEmployeeInviteEmailRequestHandler(
 
         var email = await _emailBuilder.BuildAsync(model, cancellationToken);
 
-        await _emailSender.SendAsync(email, cancellationToken);
+        await _emailSender.SendAsync(
+            email with { IdempotencyKey = $"employee-invite/{invite.Id}/{invite.ExpiresAt.Ticks}" },
+            cancellationToken);
     }
 
     private string BuildLink(string token) =>

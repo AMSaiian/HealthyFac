@@ -1,4 +1,4 @@
-namespace HealthyFac.Shared.Infrastructure.Email;
+namespace HealthyFac.Shared.Infrastructure.Email.Smtp;
 
 public enum SmtpSecurity
 {

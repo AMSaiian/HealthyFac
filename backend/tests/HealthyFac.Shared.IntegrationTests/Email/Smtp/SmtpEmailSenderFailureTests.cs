@@ -2,14 +2,16 @@ using System.Diagnostics;
 using System.Net;
 using HealthyFac.Shared.Application.Observability;
 using HealthyFac.Shared.Infrastructure.Email;
+using HealthyFac.Shared.Infrastructure.Email.Smtp;
 using HealthyFac.Shared.IntegrationTests.Email.Data;
+using HealthyFac.Shared.IntegrationTests.Email.Smtp.Data;
 using HealthyFac.Testing.Features;
 using HealthyFac.Testing.Logging;
 using HealthyFac.Testing.Tracing;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace HealthyFac.Shared.IntegrationTests.Email;
+namespace HealthyFac.Shared.IntegrationTests.Email.Smtp;
 
 [Feature(TestFeatures.Companies)]
 public sealed class SmtpEmailSenderFailureTests
@@ -61,9 +63,13 @@ public sealed class SmtpEmailSenderFailureTests
                     Host = IPAddress.Loopback.ToString(),
                     Port = port,
                     Security = SmtpSecurity.None,
+                    TimeoutSeconds = EmailTestData.ShortTimeoutSeconds,
+                }),
+            Options.Create(
+                new EmailOptions
+                {
                     FromAddress = EmailTestData.FromAddress,
                     FromName = EmailTestData.FromName,
-                    TimeoutSeconds = EmailTestData.ShortTimeoutSeconds,
                 }),
             logger);
 }

@@ -1,7 +1,7 @@
 using System.Net;
 using FluentValidation;
 
-namespace HealthyFac.Shared.Infrastructure.Email;
+namespace HealthyFac.Shared.Infrastructure.Email.Smtp;
 
 public sealed record SmtpOptions
 {
@@ -18,10 +18,6 @@ public sealed record SmtpOptions
     public string? UserName { get; init; }
 
     public string? Password { get; init; }
-
-    public required string FromAddress { get; init; }
-
-    public required string FromName { get; init; }
 }
 
 public sealed class SmtpOptionsValidator : AbstractValidator<SmtpOptions>
@@ -30,26 +26,19 @@ public sealed class SmtpOptionsValidator : AbstractValidator<SmtpOptions>
     {
         RuleFor(options => options.Host)
             .NotEmpty()
-            .WithMessage(EmailValidationMessages.HostRequired);
+            .WithMessage(EmailValidationMessages.Smtp.HostRequired);
 
         RuleFor(options => options.Port)
             .InclusiveBetween(IPEndPoint.MinPort, IPEndPoint.MaxPort)
-            .WithMessage(EmailValidationMessages.PortOutOfRange);
+            .WithMessage(EmailValidationMessages.Smtp.PortOutOfRange);
 
         RuleFor(options => options.TimeoutSeconds)
             .InclusiveBetween(EmailConstants.Timeout.MinSeconds, EmailConstants.Timeout.MaxSeconds)
             .WithMessage(EmailValidationMessages.TimeoutOutOfRange);
 
-        RuleFor(options => options.FromAddress)
-            .Cascade(CascadeMode.Stop)
-            .NotEmpty()
-            .WithMessage(EmailValidationMessages.FromAddressInvalid)
-            .EmailAddress()
-            .WithMessage(EmailValidationMessages.FromAddressInvalid);
-
         RuleFor(options => options)
             .Must(options => string.IsNullOrWhiteSpace(options.UserName)
                 == string.IsNullOrWhiteSpace(options.Password))
-            .WithMessage(EmailValidationMessages.CredentialsIncomplete);
+            .WithMessage(EmailValidationMessages.Smtp.CredentialsIncomplete);
     }
 }

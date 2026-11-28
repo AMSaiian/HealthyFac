@@ -14,4 +14,10 @@ public sealed record EmailMessage
 
     [SensitiveData]
     public required string HtmlBody { get; init; }
+
+    /// <summary>
+    /// Lets the provider drop a repeat of the same message. Resend drops a repeat with the same key for 24 hours;
+    /// SMTP ignores the key.
+    /// </summary>
+    public string? IdempotencyKey { get; init; }
 }

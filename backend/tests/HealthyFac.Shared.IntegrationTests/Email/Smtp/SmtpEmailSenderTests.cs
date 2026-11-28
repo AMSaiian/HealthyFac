@@ -1,10 +1,11 @@
 using System.Diagnostics;
 using HealthyFac.Shared.Application.Observability;
 using HealthyFac.Shared.IntegrationTests.Email.Data;
+using HealthyFac.Shared.IntegrationTests.Email.Smtp.Data;
 using HealthyFac.Testing.Features;
 using HealthyFac.Testing.Tracing;
 
-namespace HealthyFac.Shared.IntegrationTests.Email;
+namespace HealthyFac.Shared.IntegrationTests.Email.Smtp;
 
 [Feature(TestFeatures.Companies)]
 public sealed class SmtpEmailSenderTests(MailpitFixture fixture) : IClassFixture<MailpitFixture>
@@ -57,5 +58,21 @@ public sealed class SmtpEmailSenderTests(MailpitFixture fixture) : IClassFixture
         message.Subject.Should().Be(EmailTestData.Subject);
         text.Should().Contain(EmailTestData.TextBody);
         html.Should().Contain(EmailTestData.HtmlBody);
+    }
+
+    [Fact]
+    public async Task SendAsync_WithEmailOptions_SendsFromConfiguredSender()
+    {
+        await _fixture.EmailSender.SendAsync(
+            EmailTestData.MessageFor(EmailTestData.FromCheckRecipient), CancellationToken.None);
+
+        var messages = await _fixture.Server.GetMessagesAsync();
+
+        var message = messages.Should()
+            .ContainSingle(stored => stored.To.Contains(EmailTestData.FromCheckRecipient))
+            .Subject;
+
+        message.FromAddress.Should().Be(EmailTestData.FromAddress);
+        message.FromName.Should().Be(EmailTestData.FromName);
     }
 }

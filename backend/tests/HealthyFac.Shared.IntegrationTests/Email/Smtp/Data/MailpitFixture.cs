@@ -1,10 +1,12 @@
 using HealthyFac.Shared.Application.Email;
 using HealthyFac.Shared.Infrastructure.Email;
+using HealthyFac.Shared.Infrastructure.Email.Smtp;
+using HealthyFac.Shared.IntegrationTests.Email.Data;
 using HealthyFac.Testing.Containers;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace HealthyFac.Shared.IntegrationTests.Email.Data;
+namespace HealthyFac.Shared.IntegrationTests.Email.Smtp.Data;
 
 public sealed class MailpitFixture : IAsyncLifetime
 {
@@ -24,17 +26,18 @@ public sealed class MailpitFixture : IAsyncLifetime
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                    [$"{SmtpOptions.SectionName}:Host"] = _server.SmtpHost,
-                    [$"{SmtpOptions.SectionName}:Port"] = _server.SmtpPort.ToString(),
-                    [$"{SmtpOptions.SectionName}:Security"] = nameof(SmtpSecurity.None),
-                    [$"{SmtpOptions.SectionName}:FromAddress"] = EmailTestData.FromAddress,
-                    [$"{SmtpOptions.SectionName}:FromName"] = EmailTestData.FromName,
+                    [$"{SmtpOptions.SectionName}:{nameof(SmtpOptions.Host)}"] = _server.SmtpHost,
+                    [$"{SmtpOptions.SectionName}:{nameof(SmtpOptions.Port)}"] = _server.SmtpPort.ToString(),
+                    [$"{SmtpOptions.SectionName}:{nameof(SmtpOptions.Security)}"] = nameof(SmtpSecurity.None),
+                    [$"{EmailOptions.SectionName}:{nameof(EmailOptions.Provider)}"] = nameof(EmailProvider.Smtp),
+                    [$"{EmailOptions.SectionName}:{nameof(EmailOptions.FromAddress)}"] = EmailTestData.FromAddress,
+                    [$"{EmailOptions.SectionName}:{nameof(EmailOptions.FromName)}"] = EmailTestData.FromName,
                 })
             .Build();
 
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddSmtpEmail(configuration);
+        services.AddEmail(configuration);
         _services = services.BuildServiceProvider(validateScopes: true);
     }
 

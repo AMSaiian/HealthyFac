@@ -213,6 +213,7 @@ public sealed class SeederFixture : IAsyncLifetime, IResetBeforeEachTest
             case "core":
                 Set(key: "InviteTokens:LifetimeHours", value: "72");
                 Set(key: "InviteTokens:Keys:0:Secret", SeederTestData.InviteTokenSecret);
+                Set(key: "Email:Provider", value: "Smtp");
                 Set(key: "Smtp:Host", _mailpit.SmtpHost);
                 Set(key: "Smtp:Port", _mailpit.SmtpPort.ToString());
 

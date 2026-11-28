@@ -1,12 +1,11 @@
 using HealthyFac.Shared.Infrastructure.Email;
+using HealthyFac.Shared.Infrastructure.Email.Smtp;
 
-namespace HealthyFac.Shared.UnitTests.Email.Data;
+namespace HealthyFac.Shared.UnitTests.Email.Smtp.Data;
 
 public static class SmtpOptionsValidatorTestData
 {
     private const string Host = "smtp.example.test";
-    private const string FromAddress = "no-reply@example.test";
-    private const string FromName = "HealthyFac";
     private const string UserName = "mailer";
     private const string Password = "secret";
 
@@ -30,17 +29,17 @@ public static class SmtpOptionsValidatorTestData
         },
         {
             CreateOptions(options => options with { UserName = UserName }),
-            EmailValidationMessages.CredentialsIncomplete
+            EmailValidationMessages.Smtp.CredentialsIncomplete
         },
         {
             CreateOptions(options => options with { Password = Password }),
-            EmailValidationMessages.CredentialsIncomplete
+            EmailValidationMessages.Smtp.CredentialsIncomplete
         },
     };
 
     private static SmtpOptions CreateOptions(Func<SmtpOptions, SmtpOptions>? change = null)
     {
-        var options = new SmtpOptions { Host = Host, FromAddress = FromAddress, FromName = FromName };
+        var options = new SmtpOptions { Host = Host };
 
         return change is null ? options : change(options);
     }

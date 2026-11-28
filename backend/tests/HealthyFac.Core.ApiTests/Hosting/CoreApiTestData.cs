@@ -32,8 +32,9 @@ public static class CoreApiTestData
             ["Smtp:Host"] = "localhost",
             ["Smtp:Port"] = "1025",
             ["Smtp:Security"] = "None",
-            ["Smtp:FromAddress"] = "no-reply@healthyfac.test",
-            ["Smtp:FromName"] = "HealthyFac Tests",
+            ["Email:Provider"] = "Smtp",
+            ["Email:FromAddress"] = "no-reply@healthyfac.test",
+            ["Email:FromName"] = "HealthyFac Tests",
             ["Redis:ConnectionString"] = RealtimeTestSettings.UnreachableRedis,
             [$"{ServiceActorOptions.SectionName}:AllowedClients:0"] = TestServiceTokenClaims.DefaultClientId,
         };

@@ -52,6 +52,62 @@ public sealed class SendEmployeeInviteEmailTests(CoreDatabaseFixture fixture)
     }
 
     [Fact]
+    public async Task Handle_WithOpenInvite_SendsIdempotencyKeyOfInviteVersion()
+    {
+        var arranged = await ArrangeOpenInviteAsync(InviteEmailTestData.KeyedInviteEmail);
+        using var scope = _fixture.ScopeFactory.CreateScope();
+        var handler = _fixture.CreateInviteEmailHandler(scope);
+
+        await handler.HandleAsync(
+            ToMessage(arranged, InviteEmailTestData.KeyedInviteEmail),
+            CancellationToken.None);
+
+        var emails = _fixture.ReadSentEmails(InviteEmailTestData.KeyedInviteEmail);
+        var invite = await _fixture.LoadInviteAsync(arranged.InviteId);
+
+        emails.Should()
+            .ContainSingle()
+            .Which.IdempotencyKey.Should()
+            .Be(
+                $"employee-invite/{invite.Id}/{invite.ExpiresAt.Ticks}");
+    }
+
+    [Fact]
+    public async Task Handle_TwiceForSameInviteVersion_SendsSameIdempotencyKey()
+    {
+        var arranged = await ArrangeOpenInviteAsync(InviteEmailTestData.RepeatedInviteEmail);
+        var message = ToMessage(arranged, InviteEmailTestData.RepeatedInviteEmail);
+        using var scope = _fixture.ScopeFactory.CreateScope();
+        var handler = _fixture.CreateInviteEmailHandler(scope);
+
+        await handler.HandleAsync(message, CancellationToken.None);
+        await handler.HandleAsync(message, CancellationToken.None);
+
+        var emails = _fixture.ReadSentEmails(InviteEmailTestData.RepeatedInviteEmail);
+
+        emails.Should().HaveCount(2);
+        emails.Select(email => email.IdempotencyKey).Distinct().Should().ContainSingle().Which.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task Handle_AfterRenew_SendsNewIdempotencyKey()
+    {
+        var arranged = await ArrangeOpenInviteAsync(InviteEmailTestData.RenewedKeyInviteEmail);
+        var message = ToMessage(arranged, InviteEmailTestData.RenewedKeyInviteEmail);
+        using var firstScope = _fixture.ScopeFactory.CreateScope();
+        await _fixture.CreateInviteEmailHandler(firstScope).HandleAsync(message, CancellationToken.None);
+        await _fixture.RenewInviteAsync(arranged.InviteId);
+        using var secondScope = _fixture.ScopeFactory.CreateScope();
+
+        await _fixture.CreateInviteEmailHandler(secondScope).HandleAsync(message, CancellationToken.None);
+
+        var emails = _fixture.ReadSentEmails(InviteEmailTestData.RenewedKeyInviteEmail);
+
+        emails.Should().HaveCount(2);
+        emails.Select(email => email.IdempotencyKey).Distinct().Should().HaveCount(2);
+    }
+
+    [Fact]
     public async Task Handle_WithAcceptedInvite_SendsNothingAndCompletes()
     {
         var arranged = await ArrangeOpenInviteAsync(InviteEmailTestData.AcceptedInviteEmail);
