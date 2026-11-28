@@ -235,19 +235,12 @@ foreach ($settingsFile in $grpcSettings) {
   Assert-That ([bool]($dockerfileText -match "(?m)^EXPOSE[\d ]*\b$grpcPort\b")) "$serviceName exposes the gRPC port $grpcPort"
 }
 
-Write-Host 'Compose'
-$composeArgs = @(
-  'compose', '-p', 'healthyfac-verify-2', '--profile', 'simulator', '--project-directory', $repo,
-  '--env-file', (Join-Path $repo '.env.example'), '--env-file', (Join-Path $repo '.env.verify'),
-  '-f', (Join-Path $repo 'docker-compose.yml'), '-f', (Join-Path $repo 'docker\verify\docker-compose.verify.yml'),
-  'config', '--format', 'json'
+$slotVariableNames = @(
+  'VERIFY_SLOT', 'HEALTHYFAC_DOMAIN', 'GATEWAY_PORT', 'MAILPIT_UI_PORT', 'GRAFANA_PORT', 'RABBITMQ_MANAGEMENT_PORT',
+  'KEYCLOAK_PORT', 'SIMULATOR_PORT', 'HEALTHYFAC_SPA_BUILD'
 )
-$saved = @{}
-foreach ($name in 'VERIFY_SLOT', 'HEALTHYFAC_DOMAIN', 'GATEWAY_PORT', 'MAILPIT_UI_PORT', 'GRAFANA_PORT', 'RABBITMQ_MANAGEMENT_PORT', 'KEYCLOAK_PORT', 'SIMULATOR_PORT', 'HEALTHYFAC_SPA_BUILD') {
-  $saved[$name] = [Environment]::GetEnvironmentVariable($name)
-}
-try {
-  [Environment]::SetEnvironmentVariable('HEALTHYFAC_SPA_BUILD', $null)
+
+function Set-Slot2Variables {
   $s = Get-VerifySlotValues -Slot 2
   $env:VERIFY_SLOT = '2'
   $env:HEALTHYFAC_DOMAIN = $s.Domain
@@ -257,9 +250,30 @@ try {
   $env:RABBITMQ_MANAGEMENT_PORT = "$($s.RabbitMqUiPort)"
   $env:KEYCLOAK_PORT = "$($s.KeycloakPort)"
   $env:SIMULATOR_PORT = "$($s.SimulatorPort)"
-  $json = & docker @composeArgs 2>&1
-  Assert-That ($LASTEXITCODE -eq 0) 'compose config renders for slot 2'
-  $c = ($json -join "`n") | ConvertFrom-Json
+}
+
+function Get-ComposeJson([string] $project, [string[]] $envFiles, [string[]] $composeFiles) {
+  $a = @('compose', '-p', $project, '--profile', 'simulator', '--project-directory', $repo)
+  foreach ($f in $envFiles) { $a += @('--env-file', $f) }
+  foreach ($f in $composeFiles) { $a += @('-f', $f) }
+  $a += @('config', '--format', 'json')
+  $out = & docker @a 2>&1
+  [pscustomobject]@{ ExitCode = $LASTEXITCODE; Text = ($out -join "`n") }
+}
+
+Write-Host 'Compose'
+$verifyEnvFiles = @((Join-Path $repo '.env.example'), (Join-Path $repo '.env.verify'))
+$verifyComposeFiles = @((Join-Path $repo 'docker-compose.yml'), (Join-Path $repo 'docker\verify\docker-compose.verify.yml'))
+$saved = @{}
+foreach ($name in $slotVariableNames) {
+  $saved[$name] = [Environment]::GetEnvironmentVariable($name)
+}
+try {
+  [Environment]::SetEnvironmentVariable('HEALTHYFAC_SPA_BUILD', $null)
+  Set-Slot2Variables
+  $rendered = Get-ComposeJson 'healthyfac-verify-2' $verifyEnvFiles $verifyComposeFiles
+  Assert-That ($rendered.ExitCode -eq 0) 'compose config renders for slot 2'
+  $c = $rendered.Text | ConvertFrom-Json
   Assert-That ($c.name -eq 'healthyfac-verify-2') 'project name'
   $names = $c.services.PSObject.Properties | ForEach-Object { $_.Value.container_name }
   Assert-That (@($names | Where-Object { $_ -notmatch '^healthyfac-verify-2-' }).Count -eq 0) 'every container name starts with healthyfac-verify-2-'
@@ -280,16 +294,98 @@ try {
   Assert-That ($c.services.spa.build.args.SPA_BUILD_CONFIGURATION -eq 'development') 'spa builds the development configuration without HEALTHYFAC_SPA_BUILD'
 
   $env:HEALTHYFAC_SPA_BUILD = 'production'
-  $production = (& docker @composeArgs 2>&1) -join "`n" | ConvertFrom-Json
+  $production = (Get-ComposeJson 'healthyfac-verify-2' $verifyEnvFiles $verifyComposeFiles).Text | ConvertFrom-Json
   Assert-That ($production.services.spa.build.args.SPA_BUILD_CONFIGURATION -eq 'production') 'spa builds the production configuration with HEALTHYFAC_SPA_BUILD=production'
   [Environment]::SetEnvironmentVariable('HEALTHYFAC_SPA_BUILD', $null)
 
   Remove-Item Env:VERIFY_SLOT
-  $out = & docker @composeArgs 2>&1
-  Assert-That ($LASTEXITCODE -ne 0 -and ($out -join ' ') -match 'run scripts/verify-stack.ps1') 'no VERIFY_SLOT fails with the ":?" message'
+  $withoutSlot = Get-ComposeJson 'healthyfac-verify-2' $verifyEnvFiles $verifyComposeFiles
+  Assert-That ($withoutSlot.ExitCode -ne 0 -and $withoutSlot.Text -match 'run scripts/verify-stack.ps1') 'no VERIFY_SLOT fails with the ":?" message'
 }
 finally {
   foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
+}
+
+Write-Host 'Email variables'
+$emailProject = 'healthyfac-email-check'
+$devEnv = Join-Path $repo '.env.example'
+$devCompose = Join-Path $repo 'docker-compose.yml'
+$verifyEnv = Join-Path $repo '.env.verify'
+$verifyCompose = Join-Path $repo 'docker\verify\docker-compose.verify.yml'
+$emailDir = Join-Path ([System.IO.Path]::GetTempPath()) "hf-email-vars-$([guid]::NewGuid().ToString('N'))"
+$emailSaved = @{}
+$emailVariableNames = @(
+  'EMAIL_PROVIDER', 'EMAIL_FROM_ADDRESS', 'EMAIL_FROM_NAME', 'RESEND_API_KEY', 'KEYCLOAK_SMTP_HOST', 'KEYCLOAK_SMTP_PORT',
+  'KEYCLOAK_SMTP_SSL', 'KEYCLOAK_SMTP_AUTH', 'KEYCLOAK_SMTP_USER', 'KEYCLOAK_SMTP_PASSWORD'
+)
+foreach ($name in ($emailVariableNames + $slotVariableNames)) {
+  $emailSaved[$name] = [Environment]::GetEnvironmentVariable($name)
+}
+try {
+  New-Item -ItemType Directory -Path $emailDir | Out-Null
+  foreach ($name in $emailSaved.Keys) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
+  $mailpitKeycloak = [ordered]@{
+    KEYCLOAK_SMTP_HOST = 'mailpit'; KEYCLOAK_SMTP_PORT = '1025'; KEYCLOAK_SMTP_SSL = 'false'; KEYCLOAK_SMTP_AUTH = 'false'
+    KEYCLOAK_SMTP_USER = ''; KEYCLOAK_SMTP_PASSWORD = ''; EMAIL_FROM_ADDRESS = 'noreply@healthyfac.local'; EMAIL_FROM_NAME = 'HealthyFac'
+  }
+
+  $dev = Get-ComposeJson $emailProject @($devEnv) @($devCompose)
+  Assert-That ($dev.ExitCode -eq 0) 'AC13: compose config renders with .env.example and docker-compose.yml only'
+  $d = $dev.Text | ConvertFrom-Json
+  foreach ($key in $mailpitKeycloak.Keys) {
+    Assert-That ([string]$d.services.'keycloak-config'.environment.$key -eq $mailpitKeycloak[$key]) "AC13: keycloak-config $key has the Mailpit value"
+  }
+  Assert-That ($d.services.core.environment.Email__Provider -eq 'Smtp') 'AC13: core Email__Provider is Smtp'
+  Assert-That ($d.services.core.environment.Email__FromAddress -eq $mailpitKeycloak.EMAIL_FROM_ADDRESS) 'AC13: core Email__FromAddress'
+  Assert-That ($d.services.core.environment.Email__FromName -eq $mailpitKeycloak.EMAIL_FROM_NAME) 'AC13: core Email__FromName'
+  Assert-That ([string]$d.services.core.environment.Resend__ApiToken -eq '') 'AC13: core Resend__ApiToken is empty'
+  Assert-That ($d.services.seeder.environment.Services__Core__Email__Provider -eq 'Smtp') 'AC13: seeder Services__Core__Email__Provider is Smtp'
+  Assert-That ($d.services.seeder.environment.Services__Core__Email__FromAddress -eq $mailpitKeycloak.EMAIL_FROM_ADDRESS) 'AC13: seeder Services__Core__Email__FromAddress'
+  Assert-That ($d.services.seeder.environment.Services__Core__Email__FromName -eq $mailpitKeycloak.EMAIL_FROM_NAME) 'AC13: seeder Services__Core__Email__FromName'
+  Assert-That ([string]$d.services.seeder.environment.Services__Core__Resend__ApiToken -eq '') 'AC13: seeder Services__Core__Resend__ApiToken is empty'
+
+  $noProvider = Join-Path $emailDir 'no-provider.env'
+  Get-Content $devEnv | Where-Object { $_ -notmatch '^EMAIL_PROVIDER=' } | Set-Content $noProvider
+  $missing = Get-ComposeJson $emailProject @($noProvider) @($devCompose)
+  Assert-That ($missing.ExitCode -ne 0 -and $missing.Text -match 'set EMAIL_PROVIDER in \.env') 'AC14: a missing EMAIL_PROVIDER fails with the ":?" message'
+
+  $resendEnv = Join-Path $emailDir 'resend.env'
+  $resendLines = @(Get-Content $devEnv | Where-Object { $_ -notmatch '^(EMAIL_PROVIDER|EMAIL_FROM_ADDRESS|RESEND_API_KEY|KEYCLOAK_SMTP_[A-Z]+)=' })
+  $resendLines += @(
+    'EMAIL_PROVIDER=Resend', 'EMAIL_FROM_ADDRESS=onboarding@resend.dev', 'RESEND_API_KEY=re_test_token',
+    'KEYCLOAK_SMTP_HOST=smtp.resend.com', 'KEYCLOAK_SMTP_PORT=465', 'KEYCLOAK_SMTP_SSL=true', 'KEYCLOAK_SMTP_AUTH=true',
+    'KEYCLOAK_SMTP_USER=resend', 'KEYCLOAK_SMTP_PASSWORD=${RESEND_API_KEY}'
+  )
+  Set-Content $resendEnv $resendLines
+  $resend = Get-ComposeJson $emailProject @($resendEnv) @($devCompose)
+  Assert-That ($resend.ExitCode -eq 0) 'AC15: compose config renders with the Resend values'
+  $r = $resend.Text | ConvertFrom-Json
+  Assert-That ($r.services.core.environment.Email__Provider -eq 'Resend') 'AC15: core Email__Provider is Resend'
+  Assert-That ($r.services.core.environment.Resend__ApiToken -eq 're_test_token') 'AC15: core Resend__ApiToken holds the key'
+  Assert-That ($r.services.'keycloak-config'.environment.KEYCLOAK_SMTP_PASSWORD -eq 're_test_token') 'AC15: keycloak-config KEYCLOAK_SMTP_PASSWORD holds the key'
+
+  Set-Slot2Variables
+  $verify = Get-ComposeJson $emailProject @($resendEnv, $verifyEnv) @($devCompose, $verifyCompose)
+  Assert-That ($verify.ExitCode -eq 0) 'AC15: compose config renders with the Resend values and the verify files'
+  $v = $verify.Text | ConvertFrom-Json
+  foreach ($key in $mailpitKeycloak.Keys) {
+    Assert-That ([string]$v.services.'keycloak-config'.environment.$key -eq $mailpitKeycloak[$key]) "AC15: the verify files give keycloak-config $key the Mailpit value"
+  }
+  Assert-That ($v.services.core.environment.Email__Provider -eq 'Smtp') 'AC15: the verify files give core Email__Provider Smtp'
+  Assert-That ($v.services.core.environment.Email__FromAddress -eq $mailpitKeycloak.EMAIL_FROM_ADDRESS) 'AC15: the verify files give core Email__FromAddress the Mailpit value'
+  Assert-That ($v.services.core.environment.Email__FromName -eq $mailpitKeycloak.EMAIL_FROM_NAME) 'AC15: the verify files give core Email__FromName'
+  Assert-That ([string]$v.services.core.environment.Resend__ApiToken -eq '') 'AC15: the verify files give core Resend__ApiToken the empty value'
+  Assert-That ($v.services.seeder.environment.Services__Core__Email__Provider -eq 'Smtp') 'AC15: the verify files give seeder Services__Core__Email__Provider Smtp'
+  Assert-That ($v.services.seeder.environment.Services__Core__Email__FromAddress -eq $mailpitKeycloak.EMAIL_FROM_ADDRESS) 'AC15: the verify files give seeder Services__Core__Email__FromAddress'
+  Assert-That ($v.services.seeder.environment.Services__Core__Email__FromName -eq $mailpitKeycloak.EMAIL_FROM_NAME) 'AC15: the verify files give seeder Services__Core__Email__FromName'
+  Assert-That ([string]$v.services.seeder.environment.Services__Core__Resend__ApiToken -eq '') 'AC15: the verify files give seeder Services__Core__Resend__ApiToken the empty value'
+}
+finally {
+  foreach ($name in $emailSaved.Keys) {
+    if ($null -eq $emailSaved[$name]) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
+    else { [Environment]::SetEnvironmentVariable($name, $emailSaved[$name]) }
+  }
+  if (Test-Path $emailDir) { Remove-Item -Recurse -Force $emailDir }
 }
 
 Write-Host 'Telemetry switch'
