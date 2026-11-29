@@ -1,0 +1,16 @@
+using HealthyFac.Core.Domain.Roles;
+
+namespace HealthyFac.Core.Infrastructure.Roles.Persistence;
+
+/// <summary>
+/// Lists the global roles that every environment needs. The initializer adds each role whose code is missing,
+/// so the seed is safe to run on every start.
+/// </summary>
+internal static class RoleSeed
+{
+    public static IReadOnlyList<Role> Roles =>
+    [
+        new() { Code = RoleCode.Worker, Name = "Maintenance worker" },
+        new() { Code = RoleCode.Supervisor, Name = "Supervisor" },
+    ];
+}

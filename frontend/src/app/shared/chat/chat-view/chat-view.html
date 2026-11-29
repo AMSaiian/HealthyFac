@@ -1,0 +1,55 @@
+@if (chat(); as current) {
+  <div class="flex flex-none items-center gap-2">
+    @if (isRenaming()) {
+      <hf-chat-title-editor
+        [title]="current.title"
+        (saved)="onTitleSaved(current.id, $event)"
+        (cancelled)="isRenaming.set(false)"
+        (editEnded)="onTitleEnded($event)"
+      />
+    } @else {
+      <h1 class="min-w-0 flex-1 truncate text-xl font-semibold">{{ current.title }}</h1>
+      @if (canWrite()) {
+        <hf-chat-row-menu
+          [chatId]="current.id"
+          (renameRequested)="isRenaming.set(true)"
+          (deleteRequested)="deleteRequested.emit($event)"
+        />
+      }
+    }
+  </div>
+}
+<hf-chat-message-list
+  [messages]="messages()"
+  [running]="running()"
+  [isLoading]="isLoading()"
+  [isLoadingOlder]="isLoadingOlder()"
+  [hasMore]="hasMore()"
+  [hasLoaded]="hasLoaded()"
+  [limit]="limit()"
+  [canDelete]="canWrite() && !isBlocked()"
+  (olderRequested)="olderRequested.emit()"
+  [chatId]="chat()?.id ?? null"
+  (deleteRequested)="deleteMessageRequested.emit($event)"
+  (draftJumpRequested)="draftJumpRequested.emit($event)"
+/>
+@if (isBlocked()) {
+  <p-message
+    severity="warn"
+    class="flex-none"
+    >{{ 'CHAT.BLOCKED_BANNER' | translate }}</p-message
+  >
+} @else if (canWrite()) {
+  <hf-chat-composer
+    [isRunning]="isRunning()"
+    [isStopping]="isStopping()"
+    [canStop]="canStop()"
+    [unsent]="unsent()"
+    [mentionKinds]="mentionKinds()"
+    [mentionOptions]="mentionOptions()"
+    [isMentionLoading]="isMentionLoading()"
+    (sendRequested)="sendRequested.emit($event)"
+    (mentionSearchRequested)="mentionSearchRequested.emit($event)"
+    (stopRequested)="stopRequested.emit()"
+  />
+}

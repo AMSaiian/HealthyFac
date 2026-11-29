@@ -1,0 +1,12 @@
+<p-datepicker
+  [appendTo]="appendTo()"
+  [placeholder]="placeholder()"
+  selectionMode="range"
+  appendTo="body"
+  [readonlyInput]="true"
+  [ngModel]="pickerValue()"
+  [invalid]="invalid()"
+  [disabled]="disabled()"
+  (ngModelChange)="onPickerChange($event)"
+  (onBlur)="touch.emit()"
+/>

@@ -1,0 +1,59 @@
+<span class="hf-field-label">{{ label() }}</span>
+@for (row of rows(); track $index) {
+  <div class="flex items-center gap-2">
+    <hf-plain-time-picker
+      class="w-28 flex-none"
+      [attr.aria-label]="label() + ' ' + ('SHIFTS.DIALOG.START' | translate)"
+      [value]="row.start"
+      [stepMinute]="stepMinute"
+      [min]="row.minStart"
+      [disabled]="isReadOnly() || row.state !== 'future'"
+      (valueChange)="change($index, 'start', $event)"
+    />
+    <span>-</span>
+    <hf-plain-time-picker
+      class="w-28 flex-none"
+      [attr.aria-label]="label() + ' ' + ('SHIFTS.DIALOG.END' | translate)"
+      [value]="row.end"
+      [stepMinute]="stepMinute"
+      [min]="row.minEnd"
+      [max]="latestEnd"
+      [disabled]="isReadOnly() || row.state === 'ended'"
+      (valueChange)="change($index, 'end', $event)"
+    />
+    @if (!isReadOnly() && row.state === 'future') {
+      <button
+        pButton
+        [pTooltip]="'SHIFTS.DIALOG.REMOVE_BLOCK' | translate"
+        tooltipPosition="bottom"
+        type="button"
+        iconOnly
+        size="small"
+        severity="secondary"
+        [text]="true"
+        [attr.aria-label]="'SHIFTS.DIALOG.REMOVE_BLOCK' | translate"
+        (click)="remove($index)"
+      >
+        <i class="pi pi-times"></i>
+      </button>
+    }
+  </div>
+} @empty {
+  <span class="text-muted-color text-sm">{{ 'SHIFTS.DIALOG.DAY_OFF' | translate }}</span>
+}
+@if (!isReadOnly()) {
+  <button
+    pButton
+    [pTooltip]="'SHIFTS.TOOLTIPS.ADD_BLOCK' | translate"
+    tooltipPosition="bottom"
+    type="button"
+    size="small"
+    severity="secondary"
+    class="mt-1 self-start"
+    [disabled]="!canAdd()"
+    (click)="add()"
+  >
+    <i class="pi pi-plus"></i>
+    {{ 'SHIFTS.DIALOG.ADD_BLOCK' | translate }}
+  </button>
+}

@@ -1,0 +1,115 @@
+{
+  "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "cli": {
+    "packageManager": "npm",
+    "schematicCollections": ["angular-eslint"]
+  },
+  "newProjectRoot": "projects",
+  "projects": {
+    "healthyfac": {
+      "projectType": "application",
+      "schematics": {
+        "@schematics/angular:component": {
+          "skipTests": true,
+          "style": "none"
+        },
+        "@schematics/angular:directive": {
+          "skipTests": true
+        }
+      },
+      "root": "",
+      "sourceRoot": "src",
+      "prefix": "hf",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "src/main.ts",
+            "tsConfig": "tsconfig.app.json",
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "public"
+              },
+              {
+                "glob": "{gb,ua}.svg",
+                "input": "node_modules/flag-icons/flags/4x3",
+                "output": "flags"
+              }
+            ],
+            "styles": [
+              "node_modules/quill/dist/quill.core.css",
+              "src/styles.css",
+              "src/rich-text-content.css",
+              "src/rich-text-editor.css"
+            ],
+            "allowedCommonJsDependencies": ["hammerjs", "quill-delta", "slugify"]
+          },
+          "configurations": {
+            "production": {
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "1.5MB",
+                  "maximumError": "1.5MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "4kB",
+                  "maximumError": "8kB"
+                }
+              ],
+              "outputHashing": "all",
+              "fileReplacements": [
+                {
+                  "replace": "src/app/shared/devtools/with-store-devtools.ts",
+                  "with": "src/app/shared/devtools/with-store-devtools.prod.ts"
+                }
+              ]
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "configurations": {
+            "production": {
+              "buildTarget": "healthyfac:build:production"
+            },
+            "development": {
+              "buildTarget": "healthyfac:build:development"
+            }
+          },
+          "defaultConfiguration": "development",
+          "options": {
+            "allowedHosts": ["app.healthyfac.test"],
+            "proxyConfig": "proxy.conf.json",
+            "host": "app.healthyfac.test",
+            "port": 4200,
+            "ssl": true,
+            "sslCert": "../docker/certs/healthyfac.test.pem",
+            "sslKey": "../docker/certs/healthyfac.test-key.pem"
+          }
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "runnerConfig": true
+          }
+        },
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": ["src/**/*.ts", "src/**/*.html"]
+          }
+        }
+      }
+    }
+  }
+}

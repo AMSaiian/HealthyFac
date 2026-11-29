@@ -1,0 +1,44 @@
+<hf-action-dialog
+  [title]="title()"
+  widthClass="w-[48rem] max-w-[95vw]"
+  [isSaveDisabled]="saveDisabledReason() !== null"
+  [saveDisabledReason]="saveDisabledReason()"
+  [isSaving]="store.isSaving()"
+  [isSaveShown]="store.isEditMode()"
+  [isEditShown]="store.isEditShown()"
+  [hasEditCancel]="store.isUpdate() && store.isEditMode()"
+  (save)="onSave()"
+  (editRequested)="onEdit()"
+  (editCancelled)="store.cancelEdit()"
+  (cancelled)="store.closeEditor()"
+>
+  @if (isReady() && initialValue(); as initial) {
+    @if (store.isViewMode()) {
+      <hf-phase-details
+        [value]="initial"
+        [sourceOptions]="store.sourceOptions()"
+        [metrics]="metricList()"
+        [descriptionLinks]="store.descriptionLinks()"
+      />
+    } @else {
+      <hf-phase-form
+        [initialValue]="initial"
+        [sourceOptions]="store.sourceOptions()"
+        [metrics]="metricList()"
+        (valueChange)="onValueChange($event)"
+        (validityChange)="onValidityChange($event)"
+      />
+    }
+  } @else {
+    <div class="flex min-h-48">
+      @if (showSpinner()) {
+        <hf-loading-spinner />
+      }
+    </div>
+  }
+  @if (showSaving()) {
+    <div class="absolute inset-0 flex bg-surface-0/60 dark:bg-surface-900/60">
+      <hf-loading-spinner />
+    </div>
+  }
+</hf-action-dialog>

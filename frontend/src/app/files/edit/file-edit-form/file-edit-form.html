@@ -1,0 +1,36 @@
+<div class="flex flex-col gap-1">
+  <label
+    class="hf-field-label"
+    for="file-edit-name"
+    >{{ 'FILES.EDIT_DIALOG.NAME' | translate }}</label
+  >
+  @for (error of editForm.fileName().errors(); track $index) {
+    @if (isShown(editForm.fileName)) {
+      <small class="text-red-500">{{ error.message | translate }}</small>
+    }
+  }
+  <input
+    pInputText
+    id="file-edit-name"
+    autocomplete="off"
+    [attr.data-hf-calm]="isShown(editForm.fileName) ? null : ''"
+    [formField]="editForm.fileName"
+  />
+  <small class="text-muted-color flex items-center gap-1">
+    {{ 'FILES.EDIT_DIALOG.EXTENSION_HINT' | translate }}
+    <hf-file-type-tag [extension]="extension()" />
+  </small>
+</div>
+<p-divider />
+<div class="flex flex-col gap-1">
+  <span class="hf-field-label">{{ 'FILES.EDIT_DIALOG.DESCRIPTION' | translate }}</span>
+  @for (error of editForm.description().errors(); track $index) {
+    @if (isShown(editForm.description)) {
+      <small class="text-red-500">{{ error.message | translate }}</small>
+    }
+  }
+  <hf-rich-text-editor
+    [formField]="editForm.description"
+    [characterLimit]="descriptionMaxLength"
+  />
+</div>

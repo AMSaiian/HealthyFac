@@ -1,0 +1,48 @@
+/* To learn more about Typescript configuration file: https://www.typescriptlang.org/docs/handbook/tsconfig-json.html. */
+/* To learn more about Angular compiler options: https://angular.dev/reference/configs/angular-compiler-options. */
+{
+  "compileOnSave": false,
+  "compilerOptions": {
+    "noImplicitOverride": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "experimentalDecorators": true,
+    "importHelpers": true,
+    "target": "ES2022",
+    "module": "preserve",
+    "paths": {
+      "@app/*": ["./src/app/*"],
+      "@shared/*": ["./src/app/shared/*"],
+      "@home/*": ["./src/app/home/*"],
+      "@fallback/*": ["./src/app/fallback/*"],
+      "@machines/*": ["./src/app/machines/*"],
+      "@files/*": ["./src/app/files/*"],
+      "@work-orders/*": ["./src/app/work-orders/*"],
+      "@employees/*": ["./src/app/employees/*"],
+      "@schedule/*": ["./src/app/schedule/*"],
+      "@invite/*": ["./src/app/invite/*"],
+      "@maintenance/*": ["./src/app/maintenance/*"],
+      "@assistant/*": ["./src/app/assistant/*"],
+      "@testdata/*": ["../testdata/*"],
+      "@public/*": ["./public/*"]
+    }
+  },
+  "angularCompilerOptions": {
+    "enableI18nLegacyMessageIdFormat": false,
+    "strictInjectionParameters": true,
+    "strictInputAccessModifiers": true
+  },
+  "files": [],
+  "references": [
+    {
+      "path": "./tsconfig.app.json"
+    },
+    {
+      "path": "./tsconfig.spec.json"
+    }
+  ]
+}

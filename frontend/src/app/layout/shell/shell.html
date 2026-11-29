@@ -1,0 +1,245 @@
+<p-toolbar class="flex-none rounded-none">
+  <ng-template #start>
+    <button
+      pButton
+      [pTooltip]="'SHELL.MENU' | translate"
+      tooltipPosition="bottom"
+      type="button"
+      iconOnly
+      severity="secondary"
+      [text]="true"
+      [class.invisible]="!shellStore.isMenuShown()"
+      [disabled]="!shellStore.isMenuShown()"
+      [attr.tabindex]="shellStore.isMenuShown() ? null : -1"
+      [attr.aria-hidden]="shellStore.isMenuShown() ? null : true"
+      [attr.aria-label]="'SHELL.MENU' | translate"
+      [attr.aria-expanded]="shellStore.isMenuOpen()"
+      (click)="shellStore.toggleMenu()"
+    >
+      <i class="pi pi-bars"></i>
+    </button>
+    <span class="ml-2 font-bold">{{ 'SHELL.TITLE' | translate }}</span>
+  </ng-template>
+  <ng-template #end>
+    <div class="flex items-center gap-2">
+      @if (authStore.isAuthenticated()) {
+        <hf-notification-bell
+          [items]="notificationStore.items()"
+          [unreadCount]="notificationStore.unreadCount()"
+          [isOpen]="notificationStore.isBellOpen()"
+          (opened)="notificationStore.openBell()"
+          (markAsRead)="notificationStore.markAsRead($event)"
+          (markAllAsRead)="notificationStore.markAllAsRead()"
+          (closed)="notificationStore.closeBell()"
+          (jump)="notificationStore.jump($event)"
+        />
+      }
+      @if (shellStore.isChatButtonShown()) {
+        <button
+          pButton
+          [pTooltip]="(chatStore.isDrawerOpen() ? 'CHAT.DRAWER.CLOSE' : 'CHAT.DRAWER.OPEN') | translate"
+          tooltipPosition="bottom"
+          type="button"
+          iconOnly
+          severity="secondary"
+          [text]="true"
+          [attr.aria-label]="(chatStore.isDrawerOpen() ? 'CHAT.DRAWER.CLOSE' : 'CHAT.DRAWER.OPEN') | translate"
+          [attr.aria-expanded]="chatStore.isDrawerOpen()"
+          (click)="chatStore.toggleDrawer()"
+        >
+          <i class="pi pi-comments"></i>
+        </button>
+      }
+      <button
+        pButton
+        [pTooltip]="'LANGUAGE.' + (languageStore.language() | uppercase) | translate"
+        tooltipPosition="bottom"
+        type="button"
+        iconOnly
+        aria-haspopup="menu"
+        severity="secondary"
+        [text]="true"
+        [attr.aria-label]="'LANGUAGE.' + (languageStore.language() | uppercase) | translate"
+        (click)="languageMenu.toggle($event)"
+      >
+        <span class="relative block h-4 w-6 flex-none">
+          <img
+            class="rounded-sm object-cover"
+            fill
+            [ngSrc]="flagUrl(languageStore.language())"
+            alt=""
+          />
+        </span>
+      </button>
+      <p-menu
+        #languageMenu
+        class="contents"
+        appendTo="body"
+        [popup]="true"
+        [model]="languageItems()"
+      >
+        <ng-template
+          #item
+          let-item
+        >
+          <div
+            class="p-menu-item-link flex items-center gap-2 px-3 py-2"
+            [pTooltip]="item.tooltip | translate"
+            tooltipPosition="bottom"
+          >
+            <span class="relative block h-4 w-6 flex-none">
+              <img
+                class="rounded-sm object-cover"
+                fill
+                [ngSrc]="item.state.flagUrl"
+                alt=""
+              />
+            </span>
+            <span>{{ item.label | translate }}</span>
+            @if (item.state.isCurrent) {
+              <i class="pi pi-check ml-auto"></i>
+            }
+          </div>
+        </ng-template>
+      </p-menu>
+      <button
+        pButton
+        [pTooltip]="'SHELL.THEME_TOGGLE' | translate"
+        tooltipPosition="bottom"
+        type="button"
+        iconOnly
+        severity="secondary"
+        [text]="true"
+        [attr.aria-label]="'SHELL.THEME_TOGGLE' | translate"
+        (click)="themeStore.toggle()"
+      >
+        <i [class]="themeStore.isDark() ? 'pi pi-sun' : 'pi pi-moon'"></i>
+      </button>
+      @if (authStore.isAuthenticated()) {
+        <button
+          pButton
+          [pTooltip]="'SHELL.SIGN_OUT' | translate"
+          tooltipPosition="bottom"
+          type="button"
+          iconOnly
+          severity="secondary"
+          [text]="true"
+          [attr.aria-label]="'SHELL.SIGN_OUT' | translate"
+          (click)="shellStore.confirmSignOut()"
+        >
+          <i class="pi pi-sign-out"></i>
+        </button>
+      }
+    </div>
+  </ng-template>
+</p-toolbar>
+@if (shellStore.isMenuShown()) {
+  <p-drawer
+    [dismissible]="true"
+    [showCloseIcon]="false"
+    position="left"
+    styleClass="w-72"
+    [modal]="true"
+    [header]="'SHELL.MENU' | translate"
+    [visible]="shellStore.isMenuOpen()"
+    (onHide)="shellStore.closeMenu()"
+  >
+    <nav [attr.aria-label]="'SHELL.MENU' | translate">
+      <ul class="flex flex-col gap-1">
+        @for (item of shellStore.navItems(); track item.path) {
+          <li>
+            <a
+              class="flex items-center gap-2 rounded p-2"
+              routerLinkActive="bg-surface-100 dark:bg-surface-800"
+              [routerLink]="item.path"
+              [routerLinkActiveOptions]="{ exact: item.path === '/' }"
+            >
+              <i [class]="item.icon"></i>
+              <span>{{ item.labelKey | translate }}</span>
+            </a>
+          </li>
+        }
+      </ul>
+    </nav>
+  </p-drawer>
+}
+@if (shellStore.isChatButtonShown() && chatStore.isDrawerOpen()) {
+  @defer {
+    <hf-chat-drawer />
+  }
+}
+<p-toast
+  position="bottom-right"
+  [class.hf-toast-with-drawer]="shellStore.isChatButtonShown() && chatStore.isDrawerOpen()"
+>
+  <ng-template
+    #message
+    let-message
+    let-closeFn="closeFn"
+  >
+    @if (message.data?.entry) {
+      <div class="flex w-full items-start gap-2">
+        <i class="pi pi-bell mt-1"></i>
+        <span class="min-w-0 flex-1 break-words">
+          {{ message.data.text }}
+        </span>
+        @if (hasJump(message.data.entry)) {
+          <button
+            pButton
+            [pTooltip]="'NOTIFICATIONS.JUMP' | translate"
+            tooltipPosition="bottom"
+            type="button"
+            iconOnly
+            severity="secondary"
+            [text]="true"
+            [attr.aria-label]="'NOTIFICATIONS.JUMP' | translate"
+            (click)="notificationStore.jump(message.data.entry)"
+          >
+            <i class="pi pi-arrow-right"></i>
+          </button>
+        }
+        <button
+          pButton
+          [pTooltip]="'NOTIFICATIONS.DISMISS' | translate"
+          tooltipPosition="bottom"
+          type="button"
+          iconOnly
+          severity="secondary"
+          [text]="true"
+          [attr.aria-label]="'NOTIFICATIONS.DISMISS' | translate"
+          (click)="notificationStore.dismiss(message.data.entry); closeFn($event)"
+        >
+          <i class="pi pi-times"></i>
+        </button>
+      </div>
+    } @else {
+      <div class="flex w-full items-start gap-2">
+        <i [class]="toastIconOf(message.severity) + ' mt-1'"></i>
+        <div class="flex min-w-0 flex-1 flex-col gap-1">
+          @if (message.summary) {
+            <span class="font-semibold">{{ message.summary }}</span>
+          }
+          @if (message.detail) {
+            <span class="break-words">{{ message.detail }}</span>
+          }
+        </div>
+      </div>
+    }
+  </ng-template>
+</p-toast>
+<p-confirmdialog
+  [pt]="hiddenClosePt"
+  [dismissableMask]="true"
+/>
+<hf-action-host />
+<main
+  class="relative flex min-h-0 min-w-0 flex-1 flex-col"
+  [attr.aria-busy]="navigationStore.isSpinnerVisible()"
+>
+  <router-outlet />
+  @if (navigationStore.isSpinnerVisible()) {
+    <div class="absolute inset-0 z-10 flex bg-surface-0/60 dark:bg-surface-900/60">
+      <hf-loading-spinner />
+    </div>
+  }
+</main>

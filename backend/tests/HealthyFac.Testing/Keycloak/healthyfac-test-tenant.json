@@ -1,0 +1,67 @@
+{
+  "realm": "healthyfac",
+  "organizations": [
+    {
+      "name": "${HEALTHYFAC_TEST_COMPANY_ID}",
+      "alias": "${HEALTHYFAC_TEST_COMPANY_ID}",
+      "enabled": true,
+      "domains": [],
+      "members": [
+        {
+          "username": "${HEALTHYFAC_TEST_SUPERVISOR_EMAIL}"
+        },
+        {
+          "username": "worker@healthyfac.local"
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "${HEALTHYFAC_TEST_SUPERVISOR_EMAIL}",
+      "email": "${HEALTHYFAC_TEST_SUPERVISOR_EMAIL}",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Test",
+      "lastName": "Supervisor",
+      "attributes": {
+        "employee_id": [
+          "${HEALTHYFAC_TEST_SUPERVISOR_EMPLOYEE_ID}"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${HEALTHYFAC_TEST_SUPERVISOR_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "supervisor"
+      ]
+    },
+    {
+      "username": "worker@healthyfac.local",
+      "email": "worker@healthyfac.local",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Test",
+      "lastName": "Worker",
+      "attributes": {
+        "employee_id": [
+          "0190f3a0-0000-7000-8000-000000000202"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${HEALTHYFAC_TEST_SUPERVISOR_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "worker"
+      ]
+    }
+  ]
+}

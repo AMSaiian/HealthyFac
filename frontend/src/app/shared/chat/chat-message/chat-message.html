@@ -1,0 +1,134 @@
+<div
+  class="flex min-w-0 flex-1 items-start gap-3"
+  [class.flex-row-reverse]="isUser()"
+>
+  <p-avatar
+    class="flex-none"
+    shape="circle"
+    [image]="isUser() ? userAvatar : assistantAvatar"
+  />
+  <div
+    class="flex min-w-0 max-w-3xl flex-col gap-1"
+    [class.items-end]="isUser()"
+  >
+    <div
+      class="flex min-w-0 flex-col gap-2 rounded px-3 py-2"
+      [class.bg-highlight]="isUser()"
+      [class.bg-emphasis]="!isUser()"
+    >
+      @if (status(); as current) {
+        @if (html() === '') {
+          <ng-container *ngTemplateOutlet="statusLine; context: { $implicit: current }" />
+        }
+      }
+      @if (isUser()) {
+        <p
+          #paragraph
+          class="min-w-0 whitespace-pre-wrap break-words"
+          [class.line-clamp-3]="!isExpanded()"
+        >
+          @for (segment of segments(); track $index) {
+            @if (linkOf(segment); as link) {
+              <hf-chat-link-tag
+                class="align-middle"
+                [kind]="link.kind"
+                [label]="link.label"
+              />
+            } @else {
+              <span>{{ $any(segment).text }}</span>
+            }
+          }
+        </p>
+      } @else if (html() !== '') {
+        <div
+          #paragraph
+          class="min-w-0 break-words"
+          [class]="isExpanded() ? '' : 'max-h-[calc(var(--p-form-field-font-size)*4.5)] overflow-hidden'"
+        >
+          <hf-rich-text-view [html]="html()" />
+        </div>
+      }
+      @if (status(); as current) {
+        @if (html() !== '') {
+          <ng-container *ngTemplateOutlet="statusLine; context: { $implicit: current }" />
+        }
+      }
+      @if (noteKey(); as key) {
+        <span class="text-muted-color text-sm">{{ key | translate }}</span>
+      }
+      @if (isOverflowing() || isExpanded()) {
+        <button
+          pButton
+          [pTooltip]="(isExpanded() ? 'CHAT.SHOW_LESS_TOOLTIP' : 'CHAT.SHOW_ALL_TOOLTIP') | translate"
+          tooltipPosition="bottom"
+          type="button"
+          size="small"
+          severity="secondary"
+          class="self-start"
+          (click)="toggleExpanded()"
+        >
+          <i [class]="isExpanded() ? 'pi pi-angle-up' : 'pi pi-angle-down'"></i>
+          {{ (isExpanded() ? 'CHAT.SHOW_LESS' : 'CHAT.SHOW_ALL') | translate }}
+        </button>
+      }
+    </div>
+    @if (message().drafts.length > 0) {
+      <div class="flex flex-wrap items-center gap-1">
+        @for (draft of message().drafts; track draft.draftId) {
+          @if (hasDraftJump(draft)) {
+            <button
+              pButton
+              [pTooltip]="'CHAT.DRAFTS.JUMP' | translate"
+              tooltipPosition="bottom"
+              type="button"
+              size="small"
+              severity="secondary"
+              (click)="draftJumpRequested.emit(draft)"
+            >
+              <i [class]="draftKindIcon(draft.kind)"></i>
+              {{ draft.title }}
+              <i class="pi pi-arrow-right"></i>
+            </button>
+          } @else {
+            <p-tag
+              severity="secondary"
+              [icon]="draftKindIcon(draft.kind)"
+              [value]="draft.title"
+            />
+            <span class="text-muted-color text-sm">{{ 'CHAT.DRAFTS.NOT_CREATED' | translate }}</span>
+          }
+        }
+      </div>
+    }
+    @if (isFooterShown()) {
+      <div class="flex items-center gap-1">
+        <span class="text-muted-color text-sm">{{ message().createdAt | localDateTime }}</span>
+        @if (canDelete()) {
+          <button
+            pButton
+            [pTooltip]="'CHAT.DELETE.MESSAGE' | translate"
+            tooltipPosition="bottom"
+            type="button"
+            iconOnly
+            size="small"
+            severity="secondary"
+            [text]="true"
+            [attr.aria-label]="'CHAT.DELETE.MESSAGE' | translate"
+            (click)="deleteRequested.emit(message())"
+          >
+            <i class="pi pi-trash"></i>
+          </button>
+        }
+      </div>
+    }
+  </div>
+</div>
+<ng-template
+  #statusLine
+  let-current
+>
+  <span class="text-muted-color flex items-center gap-2 text-sm">
+    <i [class]="current.icon"></i>
+    <span class="hf-shimmer-text">{{ current.key | translate }}</span>
+  </span>
+</ng-template>

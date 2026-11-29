@@ -1,0 +1,75 @@
+<div
+  class="hf-chat-composer relative flex min-w-0 flex-col rounded-(--p-form-field-border-radius) border border-(--p-form-field-border-color) bg-(--p-form-field-background) hover:border-(--p-form-field-hover-border-color) focus-within:border-(--p-form-field-focus-border-color)"
+>
+  <p-editor
+    [pt]="{ toolbar: { class: 'hidden' } }"
+    [modules]="modules"
+    [formats]="['mention']"
+    [placeholder]="'CHAT.COMPOSER.PLACEHOLDER' | translate"
+    (onInit)="onInit($event)"
+  />
+  <p-tag
+    class="hidden"
+    aria-hidden="true"
+    value=""
+  />
+  <span
+    #anchor
+    class="pointer-events-none absolute w-0"
+  ></span>
+  <div class="flex flex-none items-center justify-end p-2">
+    @if (canStop()) {
+      <button
+        pButton
+        [pTooltip]="'CHAT.COMPOSER.STOP_TOOLTIP' | translate"
+        tooltipPosition="bottom"
+        type="button"
+        iconOnly
+        severity="secondary"
+        [disabled]="isStopping()"
+        [attr.aria-label]="'CHAT.COMPOSER.STOP' | translate"
+        (click)="onStop($event)"
+      >
+        <i class="pi pi-stop-circle"></i>
+      </button>
+    } @else {
+      <span
+        [pTooltip]="disabledReason() ?? 'CHAT.COMPOSER.SEND_TOOLTIP' | translate"
+        tooltipPosition="bottom"
+        [tooltipDisabled]="disabledReason() === null"
+      >
+        <button
+          pButton
+          [pTooltip]="'CHAT.COMPOSER.SEND_TOOLTIP' | translate"
+          tooltipPosition="bottom"
+          [tooltipDisabled]="disabledReason() !== null"
+          type="button"
+          iconOnly
+          [disabled]="disabledReason() !== null"
+          [attr.aria-label]="'CHAT.COMPOSER.SEND' | translate"
+          (click)="onSend()"
+        >
+          <i class="pi pi-send"></i>
+        </button>
+      </span>
+    }
+  </div>
+</div>
+<hf-mention-picker
+  [kinds]="mentionKinds()"
+  [options]="mentionOptions()"
+  [held]="heldMentions()"
+  [isLoading]="isMentionLoading()"
+  (picked)="onPick($event)"
+  (closed)="onPickerClosed()"
+  (escaped)="onPickerEscaped()"
+  (searchRequested)="mentionSearchRequested.emit($event)"
+/>
+@if (showCount()) {
+  <small
+    class="self-end"
+    [class.text-red-500]="length() > maxLength"
+    [class.text-muted-color]="length() <= maxLength"
+    >{{ 'CHAT.COMPOSER.COUNT' | translate: { count: length(), max: maxLength } }}</small
+  >
+}

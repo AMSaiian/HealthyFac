@@ -1,0 +1,238 @@
+<header class="flex flex-none flex-wrap items-center justify-between gap-2">
+  <div class="flex min-w-0 items-center gap-2">
+    @if (history.canReturn(returnTarget)) {
+      <button
+        pButton
+        type="button"
+        [pTooltip]="'ACTIONS.BACK' | translate"
+        tooltipPosition="bottom"
+        severity="secondary"
+        iconOnly
+        [text]="true"
+        [attr.aria-label]="'ACTIONS.BACK' | translate"
+        (click)="history.back(returnTarget)"
+      >
+        <i class="pi pi-arrow-left"></i>
+      </button>
+    }
+    <h1 class="text-2xl font-bold">{{ 'SHIFTS.TITLE' | translate }}</h1>
+  </div>
+  @if (store.canManage()) {
+    <button
+      pButton
+      [pTooltip]="'SHIFTS.TOOLTIPS.ADD_VERSION' | translate"
+      tooltipPosition="bottom"
+      type="button"
+      (click)="store.openVersionDialog(null)"
+    >
+      <i class="pi pi-plus"></i>
+      {{ 'SHIFTS.ADD_VERSION' | translate }}
+    </button>
+  }
+</header>
+
+<section class="flex flex-col gap-2">
+  <h2 class="text-xl font-bold">{{ 'SHIFTS.VERSIONS' | translate }}</h2>
+  @if (showVersionsSkeleton()) {
+    <p-skeleton height="6rem" />
+  } @else {
+    @for (version of versions(); track version.id) {
+      <article class="hf-list-item flex flex-col gap-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-bold">{{ 'SHIFTS.EFFECTIVE_FROM' | translate }}: {{ version.effectiveFrom }}</span>
+          @if (store.isEditable(version)) {
+            <div class="flex items-center gap-1">
+              <button
+                pButton
+                [pTooltip]="'ACTIONS.TOOLTIPS.EDIT' | translate"
+                tooltipPosition="bottom"
+                type="button"
+                size="small"
+                severity="secondary"
+                (click)="editVersion(version)"
+              >
+                {{ 'ACTIONS.EDIT' | translate }}
+              </button>
+              <button
+                pButton
+                [pTooltip]="'ACTIONS.TOOLTIPS.DELETE' | translate"
+                tooltipPosition="bottom"
+                type="button"
+                size="small"
+                severity="danger"
+                [outlined]="true"
+                (click)="store.requestDeleteVersion(version)"
+              >
+                {{ 'ACTIONS.DELETE' | translate }}
+              </button>
+            </div>
+          }
+        </div>
+        <ul class="grid grid-cols-1 gap-x-4 gap-y-0.5 text-sm md:grid-cols-2">
+          @for (day of version.days; track day.weekday) {
+            <li class="flex gap-2">
+              <span class="w-28 flex-none">{{ weekdayKey(day.weekday) | translate }}</span>
+              <span class="text-muted-color">{{
+                day.blocks.length > 0 ? summaryOf(day.blocks) : ('SHIFTS.DIALOG.DAY_OFF' | translate)
+              }}</span>
+            </li>
+          }
+        </ul>
+      </article>
+    } @empty {
+      <small class="text-muted-color">{{ 'SHIFTS.EMPTY_VERSIONS' | translate }}</small>
+    }
+  }
+</section>
+
+<section class="flex flex-col gap-2">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h2 class="text-xl font-bold">{{ 'SHIFTS.OVERRIDES' | translate }}</h2>
+    <div class="flex items-center gap-2">
+      <button
+        pButton
+        [pTooltip]="'SHIFTS.PREVIOUS_MONTH' | translate"
+        tooltipPosition="bottom"
+        type="button"
+        iconOnly
+        severity="secondary"
+        [text]="true"
+        [attr.aria-label]="'SHIFTS.PREVIOUS_MONTH' | translate"
+        (click)="store.previousMonth()"
+      >
+        <i class="pi pi-chevron-left"></i>
+      </button>
+      <span class="min-w-28 text-center">{{ store.month()?.toString({ calendarName: 'never' })?.slice(0, 7) }}</span>
+      <button
+        pButton
+        [pTooltip]="'SHIFTS.NEXT_MONTH' | translate"
+        tooltipPosition="bottom"
+        type="button"
+        iconOnly
+        severity="secondary"
+        [text]="true"
+        [attr.aria-label]="'SHIFTS.NEXT_MONTH' | translate"
+        (click)="store.nextMonth()"
+      >
+        <i class="pi pi-chevron-right"></i>
+      </button>
+      @if (store.canManage()) {
+        <button
+          pButton
+          [pTooltip]="'SHIFTS.TOOLTIPS.ADD_OVERRIDE' | translate"
+          tooltipPosition="bottom"
+          type="button"
+          (click)="store.openOverrideDialog(null)"
+        >
+          <i class="pi pi-plus"></i>
+          {{ 'SHIFTS.ADD_OVERRIDE' | translate }}
+        </button>
+      }
+    </div>
+  </div>
+  @if (showOverridesSkeleton()) {
+    <p-skeleton height="4rem" />
+  } @else {
+    @for (override of overrides(); track override.id) {
+      <article class="hf-list-item flex items-center justify-between gap-2">
+        <span class="flex gap-3">
+          <span class="font-bold">{{ override.date }}</span>
+          <span class="text-muted-color">{{
+            override.blocks.length > 0 ? summaryOf(override.blocks) : ('SHIFTS.DIALOG.DAY_OFF' | translate)
+          }}</span>
+        </span>
+        @if (store.isOverrideEditable(override)) {
+          <div class="flex items-center gap-1">
+            <button
+              pButton
+              [pTooltip]="'ACTIONS.TOOLTIPS.EDIT' | translate"
+              tooltipPosition="bottom"
+              type="button"
+              size="small"
+              severity="secondary"
+              (click)="editOverride(override)"
+            >
+              {{ 'ACTIONS.EDIT' | translate }}
+            </button>
+            <button
+              pButton
+              [pTooltip]="'ACTIONS.TOOLTIPS.DELETE' | translate"
+              tooltipPosition="bottom"
+              type="button"
+              size="small"
+              severity="danger"
+              [outlined]="true"
+              (click)="store.requestDeleteOverride(override)"
+            >
+              {{ 'ACTIONS.DELETE' | translate }}
+            </button>
+          </div>
+        }
+      </article>
+    } @empty {
+      <small class="text-muted-color">{{ 'SHIFTS.EMPTY_OVERRIDES' | translate }}</small>
+    }
+  }
+</section>
+
+@if (store.dialog(); as dialog) {
+  <hf-action-dialog
+    [title]="
+      dialog.kind === 'version'
+        ? dialog.version === null
+          ? 'SHIFTS.DIALOG.VERSION_CREATE_TITLE'
+          : 'SHIFTS.DIALOG.VERSION_EDIT_TITLE'
+        : 'SHIFTS.DIALOG.OVERRIDE_TITLE'
+    "
+    [isSaveDisabled]="saveReason() !== null"
+    [saveDisabledReason]="saveReason()"
+    [isSaving]="store.isSaving()"
+    (save)="save()"
+    (cancelled)="store.closeDialog()"
+  >
+    @if (store.affectedWorkOrders().length > 0) {
+      <hf-affected-work-orders
+        [workOrders]="store.affectedWorkOrders()"
+        (opened)="store.openWorkOrder($event)"
+      />
+    }
+    @if (dialog.kind === 'version') {
+      <hf-version-dialog
+        [initialValue]="versionInitial()"
+        [isEdit]="dialog.version !== null"
+        [minDate]="tomorrow()"
+        (valueChange)="onVersion($event)"
+        (validityChange)="onValidity($event)"
+      />
+    } @else {
+      <hf-override-dialog
+        [initialValue]="overrideInitial()"
+        [isEdit]="dialog.override !== null"
+        [minDate]="store.today()"
+        [now]="dialogNow()"
+        [timeZoneId]="clock.timeZoneId()"
+        [loadedBlocks]="store.prefillBlocks()"
+        [isLoading]="store.isPrefillLoading()"
+        [isDateTaken]="store.isDateTaken()"
+        [takenDates]="store.takenDates()"
+        (monthChange)="store.setOverrideMonth(toYearMonth($event))"
+        (valueChange)="onOverride($event)"
+        (validityChange)="onValidity($event)"
+      />
+    }
+  </hf-action-dialog>
+}
+@if (store.dialog() === null && store.affectedWorkOrders().length > 0) {
+  <hf-action-dialog
+    title="SHIFTS.AFFECTED.DELETE_TITLE"
+    [isSaveShown]="false"
+    (cancelled)="store.clearAffected()"
+  >
+    <hf-affected-work-orders
+      [workOrders]="store.affectedWorkOrders()"
+      hintKey="SHIFTS.AFFECTED.DELETE_HINT"
+      [titleKey]="null"
+      (opened)="store.openWorkOrder($event)"
+    />
+  </hf-action-dialog>
+}

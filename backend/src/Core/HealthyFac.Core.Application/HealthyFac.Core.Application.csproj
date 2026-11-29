@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <ProjectReference Include="..\HealthyFac.Core.Domain\HealthyFac.Core.Domain.csproj"/>
+        <ProjectReference Include="..\..\Shared\HealthyFac.Shared.Application\HealthyFac.Shared.Application.csproj"/>
+        <ProjectReference Include="..\HealthyFac.Core.Messaging\HealthyFac.Core.Messaging.csproj"/>
+        <ProjectReference Include="..\..\Insights\HealthyFac.Insights.Messaging\HealthyFac.Insights.Messaging.csproj"/>
+        <ProjectReference Include="..\..\Auth\HealthyFac.Auth.Messaging\HealthyFac.Auth.Messaging.csproj"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="EntityFrameworkCore.Exceptions.Common" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore" />
+        <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+    </ItemGroup>
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+
+</Project>

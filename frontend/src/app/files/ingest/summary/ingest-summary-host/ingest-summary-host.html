@@ -1,0 +1,14 @@
+<hf-machine-drafts-host
+  titleKey="INGEST.SUMMARY.TITLE"
+  [action]="action()"
+>
+  @if (store.isNotFound()) {
+    <p class="text-muted-color">{{ 'INGEST.SUMMARY.NOT_FOUND' | translate }}</p>
+  }
+  @if (store.reason(); as reason) {
+    <p class="text-red-500">{{ reason.key | translate: reason.values }}</p>
+  }
+  @if (store.warning(); as warning) {
+    <p class="text-orange-500">{{ warning.key | translate: warningValues() }}</p>
+  }
+</hf-machine-drafts-host>

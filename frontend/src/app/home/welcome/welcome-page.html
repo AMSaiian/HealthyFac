@@ -1,0 +1,48 @@
+<div class="flex min-h-0 flex-1 flex-col items-center justify-center-safe gap-6">
+  @if (store.greetingName(); as name) {
+    <h1 class="text-2xl font-semibold">{{ 'HOME.GREETING' | translate: { name } }}</h1>
+  } @else {
+    <h1 class="text-2xl font-semibold">{{ 'HOME.GREETING_ANONYMOUS' | translate }}</h1>
+  }
+  <div class="w-full">
+    @if (isLoading()) {
+      <div class="grid grid-cols-3 gap-4">
+        @for (slot of skeletonSlots; track slot) {
+          <p-skeleton
+            height="20.7rem"
+            borderRadius="0.75rem"
+          />
+        }
+      </div>
+    } @else if (showEmpty()) {
+      <hf-empty-state
+        icon="pi pi-home"
+        messageKey="HOME.EMPTY"
+      />
+    } @else {
+      <p-carousel
+        hfCarouselNavGuard
+        [autoplayInterval]="carousel.autoplayIntervalMs"
+        [circular]="carousel.isCircular"
+        [numScroll]="carousel.numScroll"
+        [nextButtonProps]="carousel.navButtonProps"
+        [numVisible]="carousel.numVisible"
+        [prevButtonProps]="carousel.navButtonProps"
+        [pt]="carouselPt()"
+        [value]="store.cards()"
+      >
+        <ng-template
+          #item
+          let-card
+        >
+          <div class="h-full p-2">
+            <hf-home-card
+              [card]="card"
+              (retry)="store.reload()"
+            />
+          </div>
+        </ng-template>
+      </p-carousel>
+    }
+  </div>
+</div>
