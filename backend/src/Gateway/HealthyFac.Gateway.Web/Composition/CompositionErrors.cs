@@ -1,3 +1,5 @@
+using HealthyFac.Gateway.Web.Composition.Home;
+
 namespace HealthyFac.Gateway.Web.Composition;
 
 /// <summary>
@@ -13,4 +15,7 @@ public static class CompositionErrors
     public const string LimitInvalid = "The limit must be a whole number above 0.";
     public const string SortInvalid = "The sort needs a known column and a direction of asc or desc.";
     public const string AfterInvalid = "The after position is not a position that a previous page returned.";
+
+    public const string DateInvalid =
+        $"The date must be a calendar date in the form {HomeCompositionRoutes.DateFormat}.";
 }

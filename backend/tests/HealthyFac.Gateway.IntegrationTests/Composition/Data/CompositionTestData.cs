@@ -12,7 +12,7 @@ public static class CompositionTestData
     public const string GatewaySettingsFile = "backend/src/Gateway/HealthyFac.Gateway.Web/appsettings.json";
     public const string GatewayComposeConfigFile = "docker/config/gateway.json";
 
-    public static readonly string[] ComposedClusterIds = ["core", "telemetry"];
+    public static readonly string[] ComposedClusterIds = ["core", "telemetry", "insights"];
 
     public static TheoryData<string> ConfigurationFiles => [GatewaySettingsFile, GatewayComposeConfigFile];
 }
