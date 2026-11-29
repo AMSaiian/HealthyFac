@@ -26,11 +26,13 @@
         [pTooltip]="'CHAT.DRAWER.NEW_CHAT_TOOLTIP' | translate"
         tooltipPosition="bottom"
         type="button"
+        iconOnly
         severity="secondary"
+        [text]="true"
+        [attr.aria-label]="'CHAT.DRAWER.NEW_CHAT' | translate"
         (click)="chat.openChat(null)"
       >
         <i class="pi pi-plus"></i>
-        {{ 'CHAT.DRAWER.NEW_CHAT' | translate }}
       </button>
       <button
         pButton
@@ -44,6 +46,19 @@
         (click)="openPage()"
       >
         <i class="pi pi-external-link"></i>
+      </button>
+      <button
+        pButton
+        [pTooltip]="'CHAT.DRAWER.CLOSE' | translate"
+        tooltipPosition="bottom"
+        type="button"
+        iconOnly
+        severity="secondary"
+        [text]="true"
+        [attr.aria-label]="'CHAT.DRAWER.CLOSE' | translate"
+        (click)="chat.closeDrawer()"
+      >
+        <i class="pi pi-times"></i>
       </button>
     </div>
   </ng-template>

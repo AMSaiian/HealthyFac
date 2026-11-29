@@ -1671,6 +1671,7 @@
     },
     "DRAWER": {
       "OPEN": "Open the assistant",
+      "CLOSE": "Close the assistant",
       "PICK": "Choose a chat",
       "NEW_CHAT": "New chat",
       "NEW_CHAT_TOOLTIP": "Start a new chat",
