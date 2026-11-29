@@ -553,6 +553,21 @@ describe('ChatStore', { tags: ['Chat'] }, () => {
     expect(store.createdChatId()).toBeNull();
   });
 
+  it('applyEnd_AfterAStopOfTheFirstTurnOfANewChat_OpensTheNewChat', async () => {
+    const { store, http } = setup();
+    store.send({ text: 'Hello', links: [] });
+    await vi.waitFor(() => {
+      expect(http.match(CHATS).length).toBe(1);
+    });
+    store.stop();
+
+    store.applyEnd({ chatId: 'new1', messageId: 'a1', state: ChatMessageState.Cancelled });
+
+    expect(store.openChatId()).toBe('new1');
+    http.expectOne(`${CHATS}/new1`);
+    http.expectOne((request) => request.url === `${CHATS}/new1/messages` && request.method === 'GET');
+  });
+
   it('viewMessages_AfterReopeningAChatWhileItsSendRuns_HoldsEachMessageOnce', async () => {
     const { store, http } = setup();
     await openEmptyChat(store, http);

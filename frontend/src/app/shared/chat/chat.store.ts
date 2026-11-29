@@ -585,6 +585,7 @@ export const ChatStore = signalStore(
           }
           clearSend(NEW_CHAT_KEY);
           patchState(store, { createdChatId: end.chatId });
+          load(end.chatId);
           return;
         }
         if (store.sends()[end.chatId]?.isStopping === true) {
