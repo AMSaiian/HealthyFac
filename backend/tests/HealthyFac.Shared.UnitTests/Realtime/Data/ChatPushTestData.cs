@@ -12,7 +12,7 @@ public static class ChatPushTestData
             ChatId = Guid.Parse(input: "77777777-7777-7777-7777-777777777777"),
             MessageId = Guid.Parse(input: "88888888-8888-8888-8888-888888888888"),
             Sequence = 3,
-            Text = "Check the filter",
+            Html = "<p>Check the filter</p>",
             Activity = "thinking",
         };
 

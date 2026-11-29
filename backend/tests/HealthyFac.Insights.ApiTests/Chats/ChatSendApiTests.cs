@@ -160,6 +160,26 @@ public sealed class ChatSendApiTests(InsightsApiFixture fixture)
     }
 
     [Fact]
+    public async Task Create_WithALinkAndNoPlaceholder_Returns400AndStoresNothing()
+    {
+        var response = await SendAsync(
+            factory: null,
+            HttpMethod.Post,
+            ChatApiTestData.BasePath,
+            Guid.CreateVersion7(),
+            new
+            {
+                text = ChatApiTestData.Question,
+                links = new[]
+                    { new { kind = "machine", entityId = _fixture.Encrypt(Guid.CreateVersion7()), position = 0 } },
+            });
+
+        var count = await CountChatsAsync();
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        count.Should().Be(expected: 0);
+    }
+
+    [Fact]
     public async Task Create_WithNullLinks_Returns201WithoutLinks()
     {
         var fakes = new ChatSendApiFakes();

@@ -12,7 +12,9 @@ public static class ChatMessageMapping
     /// <summary>
     /// The one mapping of a stored message to its response. A query uses the expression, so the database builds the
     /// response, and <see cref="ToResponse"/> compiles it for a loaded message. The links follow
-    /// their position and the drafts follow their creation.
+    /// their position and the drafts follow their creation. The expression leaves
+    /// <see cref="ChatMessageResponse.Html"/> out, because the database cannot render Markdown:
+    /// <c>WithHtml</c> sets it.
     /// </summary>
     public static readonly Expression<Func<ChatMessage, ChatMessageResponse>> ToResponseExpression =
         message => new ChatMessageResponse
@@ -23,6 +25,7 @@ public static class ChatMessageMapping
             Kind = message.Kind,
             State = message.State,
             Text = message.Text,
+            CreatedAt = message.CreatedAt,
             ErrorCode = message.ErrorCode,
             Links = message.Links
                 .OrderBy(link => link.Position)
@@ -54,20 +57,46 @@ public static class ChatMessageMapping
         public ChatMessageResponse ToResponse() => CompiledResponse(message);
     }
 
+    extension(ChatMessageResponse response)
+    {
+        /// <summary>
+        /// Adds the rendered HTML to the response of an assistant message.
+        /// </summary>
+        /// <param name="renderer">Renders the Markdown text.</param>
+        /// <returns>
+        /// The response with <see cref="ChatMessageResponse.Html"/>, or the same response for a user message.
+        /// </returns>
+        public ChatMessageResponse WithHtml(IChatAnswerRenderer renderer) =>
+            response.Role == ChatMessageRole.Assistant
+                ? response with { Html = renderer.ToHtml(response.Text) }
+                : response;
+    }
+
     extension(Chat chat)
     {
-        public ChatTurnResponse ToTurnResponse(ChatMessage user, ChatMessage assistant) =>
+        /// <summary>
+        /// Maps the chat to its header. The chat holds its live messages, so the count is the message count.
+        /// </summary>
+        /// <returns>The header of the chat.</returns>
+        public ChatResponse ToResponse() =>
             new()
             {
-                Chat = new ChatResponse
-                {
-                    Id = chat.Id,
-                    Title = chat.Title,
-                    State = chat.State,
-                    MessageCount = chat.Messages.Count,
-                },
-                User = user.ToResponse(),
-                Assistant = assistant.ToResponse(),
+                Id = chat.Id,
+                Title = chat.Title,
+                State = chat.State,
+                MessageCount = chat.Messages.Count,
+            };
+
+        public ChatTurnResponse ToTurnResponse(
+            ChatMessage user,
+            ChatMessage assistant,
+            IChatAnswerRenderer renderer
+        ) =>
+            new()
+            {
+                Chat = chat.ToResponse(),
+                User = user.ToResponse().WithHtml(renderer),
+                Assistant = assistant.ToResponse().WithHtml(renderer),
             };
     }
 }

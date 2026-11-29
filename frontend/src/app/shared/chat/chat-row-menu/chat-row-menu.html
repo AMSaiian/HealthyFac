@@ -1,0 +1,18 @@
+<button
+  pButton
+  [pTooltip]="'CHAT.MENU.TOOLTIP' | translate"
+  tooltipPosition="bottom"
+  type="button"
+  iconOnly
+  severity="secondary"
+  [text]="true"
+  [attr.aria-label]="'CHAT.MENU.TOOLTIP' | translate"
+  (click)="open($event, menu)"
+>
+  <i class="pi pi-ellipsis-h"></i>
+</button>
+<hf-row-menu-popup
+  #menu
+  [model]="menuItems()"
+  (hidden)="menuOpenChange.emit(false)"
+/>

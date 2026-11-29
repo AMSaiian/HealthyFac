@@ -5,10 +5,12 @@ import {
   type ChatDraft,
   ChatDraftKind,
   ChatErrorCode,
+  type ChatLink,
   type ChatMessage,
   ChatMessageKind,
   ChatMessageState,
 } from '@shared/chat/chat';
+import { CHAT_LINK_PLACEHOLDER } from '@shared/chat/chat-limits';
 import type { NotificationJump } from '@shared/notifications/notification.store.utils';
 
 const ACTIVITY_KEYS: Readonly<Record<ChatActivity, string>> = {
@@ -37,9 +39,73 @@ const FAILURE_KEYS: Readonly<Record<ChatErrorCode, string>> = {
   [ChatErrorCode.OutputLimit]: 'CHAT.NOTES.OUTPUT_LIMIT',
 };
 
+/** One part of a user message: a run of text, or the chip of a link. */
+export type MessageSegment = { readonly text: string } | { readonly link: ChatLink };
+
+/**
+ * Splits the stored text at each placeholder and puts the link of the same order in its place. A text whose
+ * placeholder count differs from the link count (an old message) stays one text segment.
+ */
+export function messageSegments(text: string, links: readonly ChatLink[]): MessageSegment[] {
+  const parts = text.split(CHAT_LINK_PLACEHOLDER);
+  if (parts.length - 1 !== links.length) {
+    return [{ text }];
+  }
+  const ordered = [...links].sort((left, right) => left.position - right.position);
+  const segments: MessageSegment[] = [];
+  parts.forEach((part, index) => {
+    if (part !== '') {
+      segments.push({ text: part });
+    }
+    if (index < ordered.length) {
+      segments.push({ link: ordered[index] });
+    }
+  });
+  return segments;
+}
+
 /** Tells whether the clamped text hides lines: its content is taller than its box. */
 export function isClamped(scrollHeight: number, clientHeight: number): boolean {
   return scrollHeight > clientHeight;
+}
+
+const ACTIVITY_ICONS: Readonly<Record<ChatActivity | 'reasoning', string>> = {
+  reasoning: 'pi pi-sparkles',
+  [ChatActivity.Machines]: 'pi pi-cog',
+  [ChatActivity.Signals]: 'pi pi-wave-pulse',
+  [ChatActivity.Cases]: 'pi pi-wrench',
+  [ChatActivity.WorkOrders]: 'pi pi-clipboard',
+  [ChatActivity.People]: 'pi pi-users',
+  [ChatActivity.Schedule]: 'pi pi-calendar-clock',
+  [ChatActivity.Manuals]: 'pi pi-book',
+  [ChatActivity.Files]: 'pi pi-folder',
+  [ChatActivity.Drafts]: 'pi pi-file-edit',
+  [ChatActivity.General]: 'pi pi-clock',
+};
+
+/** The translation key of the status line while the model reasons and no tool runs. */
+export const REASONING_KEY = 'CHAT.ACTIVITY.REASONING';
+
+/** The icon of the status line: sparkles for no activity, else the icon of the tool group. */
+export function activityIcon(activity: ChatActivity | null): string {
+  return ACTIVITY_ICONS[activity ?? 'reasoning'];
+}
+
+/** The status line of a running turn: its icon and translation key. */
+export interface TurnStatus {
+  readonly icon: string;
+  readonly key: string;
+}
+
+/**
+ * The status line of a message, or `null` for none. A running turn shows it while the HTML is empty (reasoning or a
+ * tool) and while a tool runs under the text. Text without an activity needs no line.
+ */
+export function turnStatus(isStreaming: boolean, html: string, activity: ChatActivity | null): TurnStatus | null {
+  if (!isStreaming || (html !== '' && activity === null)) {
+    return null;
+  }
+  return { icon: activityIcon(activity), key: activityKey(activity) ?? REASONING_KEY };
 }
 
 /** The translation key of the activity line, or `null` for no activity. */
@@ -76,6 +142,24 @@ const DRAFT_JUMPS: Readonly<Record<ChatDraftKind, (draft: ChatDraft, chatId: str
   [ChatDraftKind.Status]: (_draft, chatId) => machineDraftsOfChat(chatId),
   [ChatDraftKind.OperatingPhase]: (_draft, chatId) => machineDraftsOfChat(chatId),
 };
+
+const DRAFT_KIND_ICONS: Readonly<Record<ChatDraftKind, string>> = {
+  [ChatDraftKind.Machine]: 'pi pi-cog',
+  [ChatDraftKind.Metric]: 'pi pi-chart-line',
+  [ChatDraftKind.Status]: 'pi pi-flag',
+  [ChatDraftKind.OperatingPhase]: 'pi pi-sliders-h',
+  [ChatDraftKind.WorkOrder]: 'pi pi-clipboard',
+};
+
+/** The icon of a draft chip. */
+export function draftKindIcon(kind: ChatDraftKind): string {
+  return DRAFT_KIND_ICONS[kind];
+}
+
+/** Tells whether the footer (time and delete button) shows: a streaming reply has none until it ends. */
+export function isFooterShown(message: Pick<ChatMessage, 'state'>): boolean {
+  return message.state !== ChatMessageState.Streaming;
+}
 
 function machineDraftsOfChat(chatId: string): NotificationJump {
   return { type: 'action', action: { type: MachineActionType.Drafts, payload: { chatId } } };

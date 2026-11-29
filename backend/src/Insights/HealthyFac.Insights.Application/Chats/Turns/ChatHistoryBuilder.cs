@@ -82,7 +82,10 @@ public sealed class ChatHistoryBuilder(IChatSummaryModel summaryModel, ILogger<C
                 Role = userMessage.Role,
                 Text = string.Join(
                     Environment.NewLine,
-                    [userMessage.Text, .. links.Select(link => link.ContextBlock)]),
+                    [
+                        ChatMessageText.Render(userMessage.Text, userMessage.Links),
+                        .. links.Select(link => link.ContextBlock),
+                    ]),
             });
 
         return messages;
@@ -153,7 +156,8 @@ public sealed class ChatHistoryBuilder(IChatSummaryModel summaryModel, ILogger<C
                 new Entry
                 {
                     Sequence = user.Sequence,
-                    Message = new ChatPromptMessage { Role = user.Role, Text = user.Text },
+                    Message = new ChatPromptMessage
+                        { Role = user.Role, Text = ChatMessageText.Render(user.Text, user.Links) },
                 });
 
             if (reply!.Text.Length > 0)

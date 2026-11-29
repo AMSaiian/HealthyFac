@@ -16,6 +16,8 @@ import { ChatStore } from '@shared/chat/chat.store';
 import { provideFakePlatformNavigation } from '@shared/history/fake-platform-navigation';
 import { provideFakeRealtimeConnection } from '@shared/realtime/testing/fake-realtime-connection';
 import { provideFakeAuthStore } from '@shared/security/testing/fake-auth-store';
+import { CLOCK } from '@shared/time/clock';
+import { Temporal } from '@shared/time/temporal';
 
 const CHATS = '/api/insights/v1/chats';
 const EMPTY_PAGE = { items: [], totalCount: 0, nextPosition: null };
@@ -36,6 +38,10 @@ function setup(): HttpTestingController {
       provideHttpClientTesting(),
       provideTranslateService(),
       provideFakeAuthStore({ permissions: [] }),
+      {
+        provide: CLOCK,
+        useValue: { now: () => Temporal.Instant.from('2026-01-01T00:00:00Z'), timeZoneId: () => 'Europe/Kyiv' },
+      },
       { provide: MessageService, useValue: { add: vi.fn() } },
       { provide: ConfirmationService, useValue: { confirm } },
     ],
@@ -51,6 +57,8 @@ function message(id: string, sequence: number, role: ChatMessageRole): ChatMessa
     kind: null,
     state: ChatMessageState.Completed,
     text: id,
+    html: null,
+    createdAt: '2026-01-01T00:00:00Z',
     errorCode: null,
     links: [],
     drafts: [],
@@ -175,7 +183,7 @@ describe('assistant routes', { tags: ['Chat'] }, () => {
     const harness = await openAssistant('/assistant', http);
     const store = TestBed.inject(ChatStore);
 
-    store.send('Hello', []);
+    store.send({ text: 'Hello', links: [] });
     await vi.waitFor(() => {
       http.expectOne(CHATS).flush({
         chat: chat('new1'),
@@ -194,7 +202,7 @@ describe('assistant routes', { tags: ['Chat'] }, () => {
     http.expectNone(`${CHATS}/new1`);
   });
 
-  it('assistantRoute_AfterTheDeleteOfTheOpenChat_LeavesTheChatWithoutLoadingItAgain', async () => {
+  it('assistantRoute_AfterTheDeleteOfTheOpenChat_LeavesTheChatWithoutLoadingTheChatOrTheListAgain', async () => {
     const http = setup();
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/assistant/c1');
@@ -205,19 +213,17 @@ describe('assistant routes', { tags: ['Chat'] }, () => {
     });
     const store = TestBed.inject(ChatStore);
 
-    store.requestDeleteChat();
+    store.requestDeleteChat('c1');
     (confirm.mock.calls[0][0] as { accept: () => void }).accept();
     await vi.waitFor(() => {
       http.expectOne({ method: 'DELETE', url: `${CHATS}/c1` }).flush(null);
-    });
-    await vi.waitFor(() => {
-      http.expectOne(`${CHATS}/search`).flush(EMPTY_PAGE);
     });
     await TestBed.inject(ApplicationRef).whenStable();
 
     expect(TestBed.inject(Router).url).toBe('/assistant');
     expect(store.openChatId()).toBeNull();
     http.expectNone(`${CHATS}/c1`);
+    http.expectNone(`${CHATS}/search`);
   });
 
   it('assistantRoute_AfterAnEndedTurn_SearchesTheChatsExactlyOnce', async () => {
@@ -243,13 +249,10 @@ describe('assistant routes', { tags: ['Chat'] }, () => {
       http.expectOne(`${CHATS}/c1`).flush(chat('c1'));
       http.expectOne((request) => request.url === `${CHATS}/c1/messages`).flush({ items: [], nextBefore: null });
     });
-    TestBed.inject(ChatStore).requestDeleteChat();
+    TestBed.inject(ChatStore).requestDeleteChat('c1');
     (confirm.mock.calls[0][0] as { accept: () => void }).accept();
     await vi.waitFor(() => {
       http.expectOne({ method: 'DELETE', url: `${CHATS}/c1` }).flush(null);
-    });
-    await vi.waitFor(() => {
-      http.expectOne(`${CHATS}/search`).flush(EMPTY_PAGE);
     });
     await TestBed.inject(ApplicationRef).whenStable();
 

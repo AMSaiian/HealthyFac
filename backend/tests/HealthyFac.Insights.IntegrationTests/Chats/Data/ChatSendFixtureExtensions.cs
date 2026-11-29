@@ -48,6 +48,16 @@ public static class ChatSendFixtureExtensions
                     cancellationToken);
         }
 
+        public async Task<ChatResponse> RenameAsync(Guid userId, Guid chatId, string title)
+        {
+            using var scope = fixture.Inner.CreateChatUserScope(userId, ChatTestData.CompanyId);
+
+            return await scope.ServiceProvider
+                .GetRequiredService<IRequestHandler<RenameChatRequest, ChatResponse>>()
+                .HandleAsync(
+                    new RenameChatRequest { CompanyId = ChatTestData.CompanyId, ChatId = chatId, Title = title });
+        }
+
         public async Task<int> CountChatsAsync()
         {
             using var scope = fixture.Inner.ScopeFactory.CreateScope();

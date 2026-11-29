@@ -74,6 +74,12 @@ public record ChatMessageResponse
 
     public required string Text { get; init; }
 
+    /// <summary>The rendered HTML of an assistant message, or <see langword="null"/> for a user message.</summary>
+    public string? Html { get; init; }
+
+    /// <summary>The time the message was created (UTC).</summary>
+    public required DateTime CreatedAt { get; init; }
+
     public AgentRunErrorCode? ErrorCode { get; init; }
 
     public required IReadOnlyList<ChatLinkResponse> Links { get; init; }

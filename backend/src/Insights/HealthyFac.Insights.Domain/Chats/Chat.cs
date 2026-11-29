@@ -102,9 +102,12 @@ public class Chat : IEntity, IAuditable, ISoftDeletable, IVersioned
             throw ChatInvariantErrors.ChatBlocked(Id);
         }
 
+        var linkList = links.ToList();
+
         if (Title.Length == 0)
         {
-            Title = text.Length <= TitleMaxLength ? text : CutTitle(text);
+            var renderedText = ChatMessageText.Render(text, linkList);
+            Title = renderedText.Length <= TitleMaxLength ? renderedText : CutTitle(renderedText);
         }
 
         LastActivityAt = now;
@@ -115,7 +118,7 @@ public class Chat : IEntity, IAuditable, ISoftDeletable, IVersioned
             text,
             ChatMessageState.Completed,
             now,
-            links);
+            linkList);
 
         var assistant = new ChatMessage(
             NextSequence + 1,
@@ -131,6 +134,12 @@ public class Chat : IEntity, IAuditable, ISoftDeletable, IVersioned
 
         return (user, assistant);
     }
+
+    /// <summary>
+    /// Renames the chat. The last activity stays, so the chat keeps its place in the list. A blocked chat renames too.
+    /// </summary>
+    /// <param name="title">The new title. The caller validates the length.</param>
+    public void Rename(string title) => Title = title;
 
     /// <summary>
     /// Blocks the chat: it takes no new message.

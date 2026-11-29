@@ -171,6 +171,80 @@ public sealed class ChatApiTests(InsightsApiFixture fixture)
     }
 
     [Fact]
+    public async Task RenameChat_OfTheOwner_Returns200WithTheTrimmedTitle()
+    {
+        var owner = Guid.CreateVersion7();
+        var chat = await _fixture.ArrangeChatAsync(owner);
+
+        var response = await _fixture.SendCaseRequestAsync(
+            HttpMethod.Put,
+            ChatApiTestData.TitlePath(_fixture.Encrypt(chat.Id)),
+            _fixture.CreateChatClaims(owner, ChatApiTestData.WritePermission),
+            new { title = "  Pump plan  " });
+
+        var content = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        using var document = JsonDocument.Parse(content);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        document.RootElement.GetProperty(propertyName: "title").GetString().Should().Be("Pump plan");
+    }
+
+    [Fact]
+    public async Task RenameChat_WithAnEmptyTitle_Returns400()
+    {
+        var owner = Guid.CreateVersion7();
+        var chat = await _fixture.ArrangeChatAsync(owner);
+
+        var response = await _fixture.SendCaseRequestAsync(
+            HttpMethod.Put,
+            ChatApiTestData.TitlePath(_fixture.Encrypt(chat.Id)),
+            _fixture.CreateChatClaims(owner, ChatApiTestData.WritePermission),
+            new { title = "   " });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task RenameChat_WithoutWritePermission_Returns403()
+    {
+        var owner = Guid.CreateVersion7();
+        var chat = await _fixture.ArrangeChatAsync(owner);
+
+        var response = await _fixture.SendCaseRequestAsync(
+            HttpMethod.Put,
+            ChatApiTestData.TitlePath(_fixture.Encrypt(chat.Id)),
+            _fixture.CreateChatClaims(owner, ChatApiTestData.ReadPermission),
+            new { title = "Pump plan" });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task RenameChat_OfAChatOfAnotherUser_Returns404()
+    {
+        var chat = await _fixture.ArrangeChatAsync(Guid.CreateVersion7());
+
+        var response = await _fixture.SendCaseRequestAsync(
+            HttpMethod.Put,
+            ChatApiTestData.TitlePath(_fixture.Encrypt(chat.Id)),
+            _fixture.CreateChatClaims(Guid.CreateVersion7(), ChatApiTestData.WritePermission),
+            new { title = "Pump plan" });
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task RenameChat_WithAMalformedChatId_Returns404()
+    {
+        var response = await _fixture.SendCaseRequestAsync(
+            HttpMethod.Put,
+            ChatApiTestData.TitlePath(ChatApiTestData.MalformedId),
+            _fixture.CreateChatClaims(Guid.CreateVersion7(), ChatApiTestData.WritePermission),
+            new { title = "Pump plan" });
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task DeleteChat_OfTheOwner_Returns204AndTheChatIsGone()
     {
         var owner = Guid.CreateVersion7();

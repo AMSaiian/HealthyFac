@@ -54,6 +54,16 @@ export const ChatsListStore = signalStore(
     return {
       /** Loads the next page, or the first page when none loaded yet. It does nothing after the last page. */
       loadNext,
+      /** Changes the title of one row in place. The order stays. */
+      applyRename(chatId: string, title: string): void {
+        patchState(store, {
+          items: store.items().map((item) => (item.id === chatId ? { ...item, title } : item)),
+        });
+      },
+      /** Drops one row. */
+      remove(chatId: string): void {
+        patchState(store, { items: store.items().filter((item) => item.id !== chatId) });
+      },
       /** Loads the list again from the first page. A running page load ends, so its page never joins the new list. */
       reload(): void {
         reloaded$.next();

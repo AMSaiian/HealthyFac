@@ -8,22 +8,34 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Avatar } from 'primeng/avatar';
 import { ButtonDirective } from 'primeng/button';
-import { Skeleton } from 'primeng/skeleton';
 import { Tag } from 'primeng/tag';
 import { Tooltip } from 'primeng/tooltip';
 
 import {
   type ChatActivity,
   type ChatDraft,
+  type ChatLink,
   type ChatMessage,
   ChatMessageRole,
   ChatMessageState,
 } from '@shared/chat/chat';
-import { activityKey, chatDraftJumpOf, isClamped, messageNoteKey } from '@shared/chat/chat-message/chat-message.utils';
-import { delayedLoading } from '@shared/loading/delayed-loading';
+import {
+  chatDraftJumpOf,
+  draftKindIcon,
+  isClamped,
+  isFooterShown,
+  messageNoteKey,
+  type MessageSegment,
+  messageSegments,
+  turnStatus,
+} from '@shared/chat/chat-message/chat-message.utils';
+import { RichTextView } from '@shared/rich-text/rich-text-view/rich-text-view';
+import { ChatLinkTag } from '@shared/chat/chat-link-tag/chat-link-tag';
+import { LocalDateTimePipe } from '@shared/time/local-date-time.pipe';
 
 /** The path of the avatar of the assistant. It is the app icon. */
 export const ASSISTANT_AVATAR = 'favicon.svg';
@@ -33,15 +45,25 @@ export const USER_AVATAR = 'images/avatars/user.svg';
 
 /** One message of a chat: the assistant on the left, the user on the right. It reads no store. */
 @Component({
-  imports: [Avatar, ButtonDirective, Skeleton, Tag, Tooltip, TranslatePipe],
+  imports: [
+    Avatar,
+    ButtonDirective,
+    ChatLinkTag,
+    LocalDateTimePipe,
+    NgTemplateOutlet,
+    RichTextView,
+    Tag,
+    Tooltip,
+    TranslatePipe,
+  ],
   host: { class: 'flex min-w-0 flex-none' },
   selector: 'hf-chat-message',
   templateUrl: './chat-message.html',
 })
 export class ChatMessageView {
   readonly message = input.required<ChatMessage>();
-  /** The text that grows while the turn streams. It replaces the stored text of a streaming message. */
-  readonly streamingText = input<string | null>(null);
+  /** The HTML that grows while the turn streams. It replaces the stored HTML of a streaming message. */
+  readonly streamingHtml = input<string | null>(null);
   readonly activity = input<ChatActivity | null>(null);
   readonly canDelete = input(false);
   readonly chatId = input<string | null>(null);
@@ -56,17 +78,19 @@ export class ChatMessageView {
 
   protected readonly isUser = computed(() => this.message().role === ChatMessageRole.User);
   protected readonly isStreaming = computed(() => this.message().state === ChatMessageState.Streaming);
-  protected readonly text = computed(() => this.streamingText() ?? this.message().text);
+  /** The HTML of an assistant message. An empty string means no text yet. */
+  protected readonly html = computed(() => this.streamingHtml() ?? this.message().html ?? '');
   protected readonly noteKey = computed(() => messageNoteKey(this.message()));
-  protected readonly activityKey = computed(() => activityKey(this.activity()));
-  protected readonly isWaiting = computed(() => this.isStreaming() && this.text() === '');
-  protected readonly showSkeleton = delayedLoading(this.isWaiting);
+  protected readonly status = computed(() => turnStatus(this.isStreaming(), this.html(), this.activity()));
+  protected readonly isFooterShown = computed(() => isFooterShown(this.message()));
+  protected readonly draftKindIcon = draftKindIcon;
+  protected readonly segments = computed(() => messageSegments(this.message().text, this.message().links));
 
   private readonly _paragraph = viewChild<ElementRef<HTMLElement>>('paragraph');
 
   constructor() {
     afterRenderEffect((onCleanup) => {
-      void this.text();
+      void this.html();
       const element = this._paragraph()?.nativeElement;
       if (element === undefined) {
         this.isOverflowing.set(false);
@@ -84,6 +108,10 @@ export class ChatMessageView {
         observer.disconnect();
       });
     });
+  }
+
+  protected linkOf(segment: MessageSegment): ChatLink | null {
+    return 'link' in segment ? segment.link : null;
   }
 
   protected hasDraftJump(draft: ChatDraft): boolean {

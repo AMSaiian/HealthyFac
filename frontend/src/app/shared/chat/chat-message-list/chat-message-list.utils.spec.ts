@@ -37,7 +37,15 @@ describe('chat-message-list.utils', { tags: ['Chat'] }, () => {
   });
 
   it('deletableMessageIds_WithAStreamingReplyAndAPendingMessage_ListsOnlyTheStoredAnsweredUserMessage', () => {
-    const base = { kind: null, errorCode: null, links: [], drafts: [], text: 't' };
+    const base = {
+      kind: null,
+      errorCode: null,
+      links: [],
+      drafts: [],
+      text: 't',
+      html: null,
+      createdAt: '2026-01-01T00:00:00Z',
+    };
     const messages: ChatMessage[] = [
       { ...base, id: 'a4', sequence: 4, role: ChatMessageRole.Assistant, state: ChatMessageState.Streaming },
       { ...base, id: 'u3', sequence: 3, role: ChatMessageRole.User, state: ChatMessageState.Completed },
@@ -82,7 +90,15 @@ describe('chat-message-list.utils', { tags: ['Chat'] }, () => {
   });
 
   it('newestUserMessageId_WithTheNewestFirst_ReturnsTheNewestUserMessage', () => {
-    const base = { kind: null, errorCode: null, links: [], drafts: [], text: 't' };
+    const base = {
+      kind: null,
+      errorCode: null,
+      links: [],
+      drafts: [],
+      text: 't',
+      html: null,
+      createdAt: '2026-01-01T00:00:00Z',
+    };
     const messages: ChatMessage[] = [
       { ...base, id: 'a4', sequence: 4, role: ChatMessageRole.Assistant, state: ChatMessageState.Streaming },
       { ...base, id: 'u3', sequence: 3, role: ChatMessageRole.User, state: ChatMessageState.Completed },

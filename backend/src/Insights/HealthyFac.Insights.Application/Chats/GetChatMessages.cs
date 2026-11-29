@@ -61,11 +61,16 @@ public sealed class GetChatMessagesPreHandlerCheck(ICurrentUserProvider currentU
 /// </summary>
 /// <param name="dbContext">Reads the chat and its messages.</param>
 /// <param name="currentUser">Provides the user of the actor.</param>
-public sealed class GetChatMessagesRequestHandler(IInsightsDbContext dbContext, ICurrentUserProvider currentUser)
-    : IRequestHandler<GetChatMessagesRequest, ChatMessagesResponse>
+/// <param name="renderer">Renders the HTML of the assistant messages.</param>
+public sealed class GetChatMessagesRequestHandler(
+    IInsightsDbContext dbContext,
+    ICurrentUserProvider currentUser,
+    IChatAnswerRenderer renderer
+) : IRequestHandler<GetChatMessagesRequest, ChatMessagesResponse>
 {
     private readonly IInsightsDbContext _dbContext = dbContext;
     private readonly ICurrentUserProvider _currentUser = currentUser;
+    private readonly IChatAnswerRenderer _renderer = renderer;
 
     public async Task<ChatMessagesResponse> HandleAsync(
         GetChatMessagesRequest request,
@@ -98,7 +103,7 @@ public sealed class GetChatMessagesRequestHandler(IInsightsDbContext dbContext, 
             .Select(ChatMessageMapping.ToResponseExpression)
             .ToListAsync(cancellationToken);
 
-        var items = rows.Take(request.Limit).ToList();
+        var items = rows.Take(request.Limit).Select(row => row.WithHtml(_renderer)).ToList();
 
         return new ChatMessagesResponse
         {

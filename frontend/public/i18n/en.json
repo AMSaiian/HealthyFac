@@ -523,7 +523,7 @@
       "EMPTY": "The file is empty",
       "BUSY": "The service is busy. Try again in a moment",
       "NOT_FOUND": "The file does not exist any more",
-      "CONFLICT": "The file was changed by someone else. The list is reloaded"
+      "CONFLICT": "The file was changed by someone else"
     },
     "UPLOAD_DIALOG": {
       "TITLE": "Upload files",
@@ -571,7 +571,7 @@
       "INGEST_COMPLETED": "The processing of this file is already completed",
       "INGEST_FAILED_LIMIT": "The processing of this file failed too many times",
       "INGEST_FINAL": "The processing of this file is final",
-      "NOT_ACTIVE": "The processing is not active any more. The list is reloaded"
+      "NOT_ACTIVE": "The processing is not active any more"
     },
     "HISTORY": {
       "TITLE": "Ingest history",
@@ -694,7 +694,7 @@
       "NO_CHANGES": "Take at least one change",
       "INVALID": "A value is not valid",
       "APPLIED": "The machine is updated",
-      "CONFLICT": "The machine changed. The values are loaded again",
+      "CONFLICT": "The machine changed",
       "FIELDS": {
         "NAME": "Name",
         "SERIAL_NUMBER": "Serial number",
@@ -723,7 +723,7 @@
       "APPLIED": "The phase is created"
     },
     "CONFLICTS": {
-      "DRAFT_NOT_PENDING": "The draft is not pending any more. The list is loaded again",
+      "DRAFT_NOT_PENDING": "The draft is not pending any more",
       "DRAFT_CHANGED": "The draft or the machine changed. Reload it and try again",
       "DRAFT_USES_DRAFTS": "Apply the metric and status drafts of the phase first",
       "DRAFT_USED_BY_PHASE_DRAFT": "An open phase draft uses this draft. Dismiss or apply the phase draft first"
@@ -898,7 +898,7 @@
     "TOASTS": {
       "CREATED": "The work order was created",
       "UPDATED": "The work order was saved",
-      "CONFLICT": "Someone else changed this work order. It was reloaded; check it and save again",
+      "CONFLICT": "Someone else changed this work order",
       "RULE": "The change breaks a rule. Change it and try again",
       "UPLOAD_FAILED": "The file could not be uploaded"
     },
@@ -1036,7 +1036,7 @@
     "TOASTS": {
       "SAVED": "The shifts were saved",
       "DELETED": "The entry was deleted",
-      "CONFLICT": "Someone else changed the shifts. They were reloaded; check them and try again",
+      "CONFLICT": "Someone else changed the shifts",
       "RULE": "The change breaks a rule. Change it and try again"
     },
     "CONFIRM": {
@@ -1509,7 +1509,7 @@
       "DISMISSED": "The draft is dismissed"
     },
     "CONFLICTS": {
-      "CHANGED": "The draft changed. The list is loaded again"
+      "CHANGED": "The draft changed"
     }
   },
   "ASSISTANT": {
@@ -1550,7 +1550,8 @@
       "MANUALS": "Reading manuals…",
       "FILES": "Reading files…",
       "DRAFTS": "Preparing drafts…",
-      "GENERAL": "Working…"
+      "GENERAL": "Working…",
+      "REASONING": "Reasoning…"
     },
     "COMPOSER": {
       "PLACEHOLDER": "Ask about your machines",
@@ -1565,7 +1566,8 @@
       "COUNT": "{{count}} / {{max}}"
     },
     "ERRORS": {
-      "TURN_IN_PROGRESS": "The previous answer is still stopping"
+      "TURN_IN_PROGRESS": "The previous answer is still stopping",
+      "RENAME_TURN_IN_PROGRESS": "The chat cannot be renamed while an answer runs"
     },
     "BLOCKED_BANNER": "This chat is blocked because a message broke the rules. Start a new chat",
     "DELETE": {
@@ -1576,9 +1578,22 @@
       "CONFIRM_CHAT_HEADER": "Delete the chat",
       "CONFIRM_CHAT": "Delete this chat with all its messages?"
     },
+    "RENAME": {
+      "FIELD": "Chat name",
+      "LABEL": "Rename",
+      "TOOLTIP": "Change the name of the chat",
+      "ERRORS": {
+        "REQUIRED": "The title is required",
+        "TOO_LONG": "The title is too long"
+      }
+    },
+    "MENU": {
+      "TOOLTIP": "Chat actions"
+    },
     "TOASTS": {
       "MESSAGE_DELETED": "The message is deleted",
-      "CHAT_DELETED": "The chat is deleted"
+      "CHAT_DELETED": "The chat is deleted",
+      "CHAT_RENAMED": "The chat is renamed"
     },
     "DRAWER": {
       "OPEN": "Open the assistant",
@@ -1589,7 +1604,8 @@
     },
     "MENTION": {
       "EMPTY": "Nothing found",
-      "REMOVE": "Remove the link",
+      "BACK_TOOLTIP": "Back to the categories",
+      "SEARCH": "Search",
       "KINDS": {
         "MACHINE": "Machines",
         "MAINTENANCE_CASE": "Cases",

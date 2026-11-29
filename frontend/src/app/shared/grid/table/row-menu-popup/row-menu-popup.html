@@ -2,6 +2,7 @@
   appendTo="body"
   [popup]="true"
   [model]="model()"
+  (onHide)="hidden.emit()"
 >
   <ng-template
     #item

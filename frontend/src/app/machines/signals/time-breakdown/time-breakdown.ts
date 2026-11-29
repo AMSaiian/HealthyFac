@@ -8,6 +8,7 @@ import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 
 import { cssColor } from '@shared/theme/css-color';
+import { cssFontFamily } from '@shared/theme/css-font';
 
 import {
   barTotal,
@@ -63,6 +64,7 @@ export class TimeBreakdown {
   protected readonly options = computed((): ChartOptions<'bar'> => {
     this.isDark();
     const muted = cssColor(this._document, '--p-text-muted-color');
+    const font = { family: cssFontFamily(this._document) };
     return {
       indexAxis: 'y',
       responsive: true,
@@ -71,6 +73,9 @@ export class TimeBreakdown {
       plugins: {
         legend: { display: false },
         tooltip: {
+          titleFont: font,
+          bodyFont: font,
+          footerFont: font,
           callbacks: {
             label: (item: TooltipItem<'bar'>) => `${item.dataset.label ?? ''}: ${this.durationText(Number(item.raw))}`,
           },
@@ -78,7 +83,7 @@ export class TimeBreakdown {
       },
       scales: {
         x: { stacked: true, display: false, min: 0, max: barTotal(this.rows()) },
-        y: { stacked: true, display: false, ticks: { color: muted } },
+        y: { stacked: true, display: false, ticks: { color: muted, font } },
       },
     };
   });

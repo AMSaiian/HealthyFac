@@ -14,18 +14,36 @@ public static class ChatSendTestData
         { "NullCharacter", "a\0b", [], "text" },
         {
             "ElevenLinks",
-            ChatTestData.Question,
-            [.. Enumerable.Range(start: 0, TooManyLinks).Select(_ => Link(Guid.CreateVersion7()))],
+            ChatTestData.QuestionWithLinks(TooManyLinks),
+            [.. Enumerable.Range(start: 0, TooManyLinks).Select(index => Link(Guid.CreateVersion7(), index))],
             "links"
         },
         {
             "DuplicateLink",
+            ChatTestData.QuestionWithLinks(linkCount: 2),
+            [Link(ChatTestData.MachineId), Link(ChatTestData.MachineId, position: 1)],
+            "links"
+        },
+        {
+            "OnePlaceholderTwoLinks",
+            ChatTestData.QuestionWithLinks(linkCount: 1),
+            [Link(Guid.CreateVersion7()), Link(Guid.CreateVersion7(), position: 1)],
+            "links"
+        },
+        {
+            "TwoPlaceholdersSamePositions",
+            ChatTestData.QuestionWithLinks(linkCount: 2),
+            [Link(Guid.CreateVersion7()), Link(Guid.CreateVersion7())],
+            "links"
+        },
+        {
+            "NoPlaceholderOneLink",
             ChatTestData.Question,
-            [Link(ChatTestData.MachineId), Link(ChatTestData.MachineId)],
+            [Link(Guid.CreateVersion7())],
             "links"
         },
     };
 
-    public static ChatLinkInput Link(Guid entityId) =>
-        new() { Kind = ChatLinkKind.Machine, EntityId = entityId, Position = 0 };
+    public static ChatLinkInput Link(Guid entityId, int position = 0) =>
+        new() { Kind = ChatLinkKind.Machine, EntityId = entityId, Position = position };
 }

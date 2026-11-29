@@ -17,7 +17,8 @@ public sealed class ChatSnapshotThrottleTests
     public ChatSnapshotThrottleTests()
     {
         _throttle = new ChatSnapshotThrottle(
-            _notifier, _time, Interval, ChatTestData.OwnerId, ChatTestData.CompanyId, ChatTestData.MachineId);
+            new FakeChatAnswerRenderer(), _notifier, _time, Interval, ChatTestData.OwnerId, ChatTestData.CompanyId,
+            ChatTestData.MachineId);
     }
 
     [Fact]
@@ -29,8 +30,9 @@ public sealed class ChatSnapshotThrottleTests
         _time.Advance(TimeSpan.FromMilliseconds(milliseconds: 100));
         _throttle.Append(piece: "c");
 
-        _notifier.Updates.Select(update => update.Text).Should().Equal("a", "abc");
+        _notifier.Updates.Select(update => update.Html).Should().Equal("html:a", "html:abc");
         _notifier.Updates.Select(update => update.Sequence).Should().Equal(1, 2);
+        _throttle.Text.Should().Be("abc");
     }
 
     [Fact]
@@ -43,7 +45,7 @@ public sealed class ChatSnapshotThrottleTests
         _throttle.Flush();
         _throttle.Flush();
 
-        _notifier.Updates.Select(update => update.Text).Should().Equal("a", "ab");
+        _notifier.Updates.Select(update => update.Html).Should().Equal("html:a", "html:ab");
         _notifier.Updates.Select(update => update.Sequence).Should().Equal(1, 2);
     }
 

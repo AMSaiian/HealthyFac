@@ -76,6 +76,14 @@ public sealed class HtmlSanitizerRichTextPolicy : IRichTextPolicy
         };
     }
 
+    public string Sanitize(string html)
+    {
+        var sanitizer = CreateSanitizer();
+        sanitizer.KeepChildNodes = true;
+
+        return sanitizer.Sanitize(html);
+    }
+
     private static bool HasAllowedDataList(IElement element) =>
         AllowedDataListValues.Contains(element.GetAttribute(RichTextAttributes.DataList));
 

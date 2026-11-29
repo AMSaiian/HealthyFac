@@ -7,6 +7,8 @@
  */
 hf-rich-text-editor .ql-container,
 hf-rich-text-editor .ql-editor,
+hf-chat-composer .ql-container,
+hf-chat-composer .ql-editor,
 .hf-rich-text {
   font-family: inherit;
   font-size: var(--p-form-field-font-size);

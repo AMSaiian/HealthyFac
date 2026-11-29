@@ -28,7 +28,7 @@ public record ChatLinkInput
 
     public required Guid EntityId { get; init; }
 
-    /// <summary>The place of the link in the text.</summary>
+    /// <summary>The order of the link: the n-th placeholder of the text belongs to the position n-1.</summary>
     public int Position { get; init; }
 }
 
@@ -50,6 +50,10 @@ public abstract class ChatMessageInputValidator<TRequest> : AbstractValidator<TR
             .Must(links => links.Select(link => (link.Kind, link.EntityId)).Distinct().Count() == links.Count)
             .WithMessage(ChatErrors.LinksDuplicate);
 
+        RuleFor(request => request.Links)
+            .Must((request, links) => HasMatchingPlaceholders(request.Text, links))
+            .WithMessage(ChatErrors.LinkPlaceholdersMismatch);
+
         RuleForEach(request => request.Links)
             .ChildRules(link =>
             {
@@ -57,4 +61,8 @@ public abstract class ChatMessageInputValidator<TRequest> : AbstractValidator<TR
                 link.RuleFor(item => item.Position).GreaterThanOrEqualTo(valueToCompare: 0);
             });
     }
+
+    private static bool HasMatchingPlaceholders(string? text, IReadOnlyList<ChatLinkInput> links) =>
+        (text ?? string.Empty).Count(character => character == ChatMessageText.Placeholder) == links.Count
+        && links.Select(link => link.Position).Order().SequenceEqual(Enumerable.Range(start: 0, links.Count));
 }

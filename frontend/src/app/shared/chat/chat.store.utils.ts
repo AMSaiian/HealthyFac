@@ -1,6 +1,6 @@
 import {
   type ChatActivity,
-  type ChatLinkInput,
+  type ChatLink,
   type ChatMessage,
   ChatMessageRole,
   type ChatMessagesPage,
@@ -21,7 +21,7 @@ export const NEW_CHAT_KEY = 'new';
 /** The send of one chat: the message that the request carries, and whether a stop waits for the end. */
 export interface SendState {
   readonly text: string;
-  readonly links: readonly ChatLinkInput[];
+  readonly links: readonly ChatLink[];
   readonly isStopping: boolean;
   /** The chats that were open or running when a new chat send started, so their pushes are not the new chat's. */
   readonly knownChatIds: readonly string[];
@@ -36,7 +36,7 @@ export const CHAT_MESSAGES_PAGE_SIZE = 30;
 /** The turn of a chat that streams now, as the push shows it. */
 export interface RunningTurn {
   readonly messageId: string;
-  readonly text: string;
+  readonly html: string;
   readonly sequence: number;
   readonly activity: ChatActivity | null;
 }
@@ -77,8 +77,9 @@ export function appendOlderPage(loaded: readonly ChatMessage[], page: ChatMessag
  */
 export function pendingMessages(
   loaded: readonly ChatMessage[],
-  pending: { readonly text: string; readonly links: readonly ChatLinkInput[] },
+  pending: { readonly text: string; readonly links: readonly ChatLink[] },
   runningMessageId: string | undefined,
+  createdAt: string,
 ): readonly ChatMessage[] {
   const nextSequence = (loaded[0]?.sequence ?? 0) + 1;
   return [
@@ -89,6 +90,8 @@ export function pendingMessages(
       kind: null,
       state: ChatMessageState.Streaming,
       text: '',
+      html: null,
+      createdAt,
       errorCode: null,
       links: [],
       drafts: [],
@@ -100,8 +103,10 @@ export function pendingMessages(
       kind: null,
       state: ChatMessageState.Completed,
       text: pending.text,
+      html: null,
+      createdAt,
       errorCode: null,
-      links: pending.links.map((link) => ({ ...link, label: '' })),
+      links: pending.links,
       drafts: [],
     },
   ];

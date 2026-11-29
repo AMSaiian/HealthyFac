@@ -1,4 +1,4 @@
-import { listSlots, needsNextPage } from '@assistant/chat-list/chat-list.utils';
+import { isMenuShown, listSlots, needsNextPage } from '@assistant/chat-list/chat-list.utils';
 import { type ChatListItem, ChatState } from '@shared/chat/chat';
 import { MAX_SKELETON_ROWS } from '@shared/grid/table/grid-display';
 
@@ -40,5 +40,19 @@ describe('needsNextPage', { tags: ['Chat'] }, () => {
 
   it('needsNextPage_WhenTheRangeStaysInTheLoadedRows_ReturnsFalse', () => {
     expect(needsNextPage(4, 5)).toBe(false);
+  });
+});
+
+describe('isMenuShown', { tags: ['Chat'] }, () => {
+  it('isMenuShown_ForTheOpenChat_ReturnsTrue', () => {
+    expect(isMenuShown('a', 'a', null)).toBe(true);
+  });
+
+  it('isMenuShown_ForTheRowOfTheOpenMenu_ReturnsTrue', () => {
+    expect(isMenuShown('b', 'a', 'b')).toBe(true);
+  });
+
+  it('isMenuShown_ForAnotherRow_ReturnsFalse', () => {
+    expect(isMenuShown('c', 'a', 'b')).toBe(false);
   });
 });

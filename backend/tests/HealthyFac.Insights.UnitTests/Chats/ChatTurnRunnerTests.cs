@@ -40,6 +40,18 @@ public sealed class ChatTurnRunnerTests
     }
 
     [Fact]
+    public async Task RunAsync_ForAMessageWithAPlaceholder_GivesTheTriageTheRenderedText()
+    {
+        var link = new ChatMessageLink(ChatLinkKind.Machine, Guid.CreateVersion7(), label: "MTC-420", position: 0);
+        var fixture = new TurnRunnerFixture(userText: $"Fix {ChatMessageText.Placeholder}", links: [link]);
+        fixture.Client.ScriptStream(ChatTurnRunnerTestData.Piece(ChatTurnRunnerTestData.FirstPiece));
+
+        await fixture.RunAsync(TestContext.Current.CancellationToken);
+
+        fixture.Triage.ReceivedText.Should().Be("Fix @MTC-420");
+    }
+
+    [Fact]
     public async Task RunAsync_AfterARefusedAndAFailedTurn_SendsOnlyTheAnsweredTurnAndTheNewMessage()
     {
         var fixture = new TurnRunnerFixture(chat =>
@@ -339,7 +351,7 @@ public sealed class ChatTurnRunnerTests
 
         fixture.Client.CallCount.Should().Be(expected: 1);
         fixture.Assistant.Kind.Should().Be(ChatMessageKind.Unanswerable);
-        fixture.Notifier.Updates.Should().NotContain(update => update.Text.Length > 0);
+        fixture.Notifier.Updates.Should().NotContain(update => update.Html.Length > 0);
     }
 
     [Fact]

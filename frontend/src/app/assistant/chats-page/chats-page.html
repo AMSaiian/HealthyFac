@@ -1,20 +1,8 @@
 <header class="flex flex-none items-center justify-between">
   <h1 class="text-2xl font-bold">{{ 'ASSISTANT.TITLE' | translate }}</h1>
-  @if (chatId() !== undefined) {
-    <button
-      pButton
-      [pTooltip]="'CHAT.DRAWER.NEW_CHAT_TOOLTIP' | translate"
-      tooltipPosition="bottom"
-      type="button"
-      (click)="openNewChat()"
-    >
-      <i class="pi pi-plus"></i>
-      {{ 'CHAT.DRAWER.NEW_CHAT' | translate }}
-    </button>
-  }
 </header>
 <div class="flex min-h-0 min-w-0 flex-1 gap-4">
-  <section class="border-surface flex min-h-0 w-80 flex-none flex-col rounded border">
+  <section class="border-surface flex min-h-0 w-80 flex-none flex-col gap-2 border-r pr-4">
     <hf-chat-list
       [items]="list.items()"
       [hasMore]="list.hasMore()"
@@ -23,8 +11,23 @@
       [hasLoaded]="list.hasLoaded()"
       [limit]="pageSize"
       [selectedId]="chatId() ?? null"
+      [canWrite]="canWrite"
       (nextPageRequested)="list.loadNext()"
+      (renameRequested)="chat.renameChat($event.chatId, $event.title)"
+      (deleteRequested)="chat.requestDeleteChat($event)"
     />
+    <button
+      pButton
+      class="w-full flex-none"
+      [pTooltip]="'CHAT.DRAWER.NEW_CHAT_TOOLTIP' | translate"
+      tooltipPosition="bottom"
+      type="button"
+      severity="secondary"
+      (click)="openNewChat()"
+    >
+      <i class="pi pi-plus"></i>
+      {{ 'CHAT.DRAWER.NEW_CHAT' | translate }}
+    </button>
   </section>
   <section class="flex min-h-0 min-w-0 flex-1 flex-col">
     @if (chat.isNotFound()) {
@@ -45,16 +48,18 @@
         [isRunning]="chat.isRunning()"
         [isStopping]="chat.isStopping()"
         [canStop]="chat.isSending()"
-        [unsentText]="chat.unsentText()"
+        [unsent]="chat.unsent()"
         [canWrite]="canWrite"
         (olderRequested)="chat.loadOlder()"
-        [mentionGroups]="chat.mentionGroups()"
+        [mentionKinds]="chat.mentionKinds()"
+        [mentionOptions]="chat.mentionOptions()"
         [isMentionLoading]="chat.isMentionLoading()"
-        (sendRequested)="chat.send($event.text, $event.links)"
-        (mentionSearchRequested)="chat.searchMentions($event)"
+        (sendRequested)="chat.send($event)"
+        (mentionSearchRequested)="chat.searchMentions($event.kind, $event.search)"
         (stopRequested)="chat.stop()"
         (deleteMessageRequested)="chat.requestDeleteMessage($event)"
-        (deleteChatRequested)="chat.requestDeleteChat()"
+        (renameRequested)="chat.renameChat($event.chatId, $event.title)"
+        (deleteRequested)="chat.requestDeleteChat($event)"
         (draftJumpRequested)="chat.jumpToDraft($event)"
       />
     }

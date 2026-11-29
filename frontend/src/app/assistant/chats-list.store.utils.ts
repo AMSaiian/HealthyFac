@@ -3,24 +3,24 @@ export const CHATS_PAGE_SIZE = 20;
 
 /**
  * Builds the rule that decides when the chat list reloads. The list reloads once when a turn ended (the ended count
- * changed) or when a new chat was deleted, so the title, the order, and the removed chat show.
+ * changed) or when the list became stale (a chat it shows does not exist), so the title and the order show. A rename
+ * and a delete change one row in place and need no reload.
  * @param initialEndedCount The ended count when the host opens.
- * @param initialDeletedChatId The deleted chat ID when the host opens.
+ * @param initialStaleCount The stale count when the host opens.
  * @returns A function that takes the current values and tells whether the list must reload.
  */
 export function createListReloadRule(
   initialEndedCount: number,
-  initialDeletedChatId: string | null,
-): (endedCount: number, deletedChatId: string | null) => boolean {
+  initialStaleCount: number,
+): (endedCount: number, staleCount: number) => boolean {
   let seenEndedCount = initialEndedCount;
-  let seenDeletedChatId = initialDeletedChatId;
+  let seenStaleCount = initialStaleCount;
 
-  return (endedCount, deletedChatId) => {
-    const isTurnEnded = endedCount !== seenEndedCount;
-    const isChatDeleted = deletedChatId !== null && deletedChatId !== seenDeletedChatId;
+  return (endedCount, staleCount) => {
+    const isChanged = endedCount !== seenEndedCount || staleCount !== seenStaleCount;
     seenEndedCount = endedCount;
-    seenDeletedChatId = deletedChatId;
+    seenStaleCount = staleCount;
 
-    return isTurnEnded || isChatDeleted;
+    return isChanged;
   };
 }

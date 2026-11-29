@@ -57,13 +57,15 @@ public sealed class SendChatMessagePreHandlerCheck(ICurrentUserProvider currentU
 /// <param name="options">Holds the turn limit.</param>
 /// <param name="runner">Runs the turn.</param>
 /// <param name="linkResolver">Resolves the links as the user before anything is stored.</param>
+/// <param name="renderer">Renders the HTML of the reply.</param>
 public sealed class SendChatMessageRequestHandler(
     IInsightsDbContext dbContext,
     ICurrentUserProvider currentUser,
     TimeProvider timeProvider,
     IOptions<ChatTurnOptions> options,
     ChatTurnRunner runner,
-    ChatLinkResolver linkResolver
+    ChatLinkResolver linkResolver,
+    IChatAnswerRenderer renderer
 ) : IRequestHandler<SendChatMessageRequest, ChatTurnResponse>
 {
     private readonly IInsightsDbContext _dbContext = dbContext;
@@ -72,6 +74,7 @@ public sealed class SendChatMessageRequestHandler(
     private readonly ChatTurnOptions _options = options.Value;
     private readonly ChatTurnRunner _runner = runner;
     private readonly ChatLinkResolver _linkResolver = linkResolver;
+    private readonly IChatAnswerRenderer _renderer = renderer;
 
     public async Task<ChatTurnResponse> HandleAsync(
         SendChatMessageRequest request,
@@ -82,6 +85,7 @@ public sealed class SendChatMessageRequestHandler(
 
         var chat = await _dbContext.Chats
                 .Include(candidate => candidate.Messages)
+                .ThenInclude(message => message.Links)
                 .SingleOrDefaultAsync(
                     candidate => candidate.Id == request.ChatId
                         && candidate.OwnerUserId == ownerId
@@ -126,6 +130,6 @@ public sealed class SendChatMessageRequestHandler(
 
         await _runner.RunAsync(chat, user, assistant, links, cancellationToken);
 
-        return chat.ToTurnResponse(user, assistant);
+        return chat.ToTurnResponse(user, assistant, _renderer);
     }
 }

@@ -5,6 +5,7 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { ConfirmationService, MessageService } from 'primeng/api';
 
 import {
+  ChatLinkKind,
   type ChatMessage,
   ChatMessageRole,
   ChatMessageState,
@@ -14,6 +15,8 @@ import {
 } from '@shared/chat/chat';
 import { ChatStore } from '@shared/chat/chat.store';
 import { STOP_RELOAD_DELAY_MILLISECONDS } from '@shared/chat/chat.store.utils';
+import { CHAT_LINK_PLACEHOLDER } from '@shared/chat/chat-limits';
+import { LOOKUP_DEBOUNCE_MILLISECONDS } from '@shared/lookups/lookup-options';
 import { provideFakeAuthStore } from '@shared/security/testing/fake-auth-store';
 import {
   createFakeRealtimeConnection,
@@ -30,14 +33,16 @@ function message(sequence: number): ChatMessage {
     kind: null,
     state: ChatMessageState.Completed,
     text: `t${sequence}`,
+    html: null,
+    createdAt: '2026-01-01T00:00:00Z',
     errorCode: null,
     links: [],
     drafts: [],
   };
 }
 
-function update(sequence: number, text: string): ChatTurnUpdate {
-  return { chatId: 'c1', messageId: 'a1', sequence, text, activity: null };
+function update(sequence: number, html: string): ChatTurnUpdate {
+  return { chatId: 'c1', messageId: 'a1', sequence, html, activity: null };
 }
 
 describe('ChatStore', { tags: ['Chat'] }, () => {
@@ -77,7 +82,7 @@ describe('ChatStore', { tags: ['Chat'] }, () => {
 
     store.applyUpdate(update(2, 'old'));
 
-    expect(store.running()['c1'].text).toBe('new');
+    expect(store.running()['c1'].html).toBe('new');
   });
 
   it('applyUpdate_FromTheRealtimeConnection_StoresTheRunningTurn', () => {
@@ -85,7 +90,7 @@ describe('ChatStore', { tags: ['Chat'] }, () => {
 
     connection.chatUpdates$.next(update(1, 'Hi'));
 
-    expect(store.running()['c1'].text).toBe('Hi');
+    expect(store.running()['c1'].html).toBe('Hi');
   });
 
   it('applyEnd_ForAChat_ClearsItsRunningTurn', () => {
@@ -225,7 +230,7 @@ describe('ChatStore', { tags: ['Chat'] }, () => {
     const { store, http } = setup();
     await openEmptyChat(store, http);
 
-    store.send('Hello', []);
+    store.send({ text: 'Hello', links: [] });
     await vi.waitFor(() => {
       http.expectOne(`${CHATS}/c1/messages`);
     });
@@ -238,7 +243,7 @@ describe('ChatStore', { tags: ['Chat'] }, () => {
   it('send_WhenTheAnswerArrives_ReplacesThePendingMessagesWithTheTurn', async () => {
     const { store, http } = setup();
     await openEmptyChat(store, http);
-    store.send('Hello', []);
+    store.send({ text: 'Hello', links: [] });
     await vi.waitFor(() => {
       http.expectOne(`${CHATS}/c1/messages`).flush(turn('c1', 1));
     });
@@ -251,7 +256,7 @@ describe('ChatStore', { tags: ['Chat'] }, () => {
   it('send_WithoutAnOpenChat_CreatesTheChatAndNamesItForThePage', async () => {
     const { store, http } = setup();
 
-    store.send('Hello', []);
+    store.send({ text: 'Hello', links: [] });
     await vi.waitFor(() => {
       http.expectOne(CHATS).flush(turn('new1', 1));
     });
@@ -263,7 +268,7 @@ describe('ChatStore', { tags: ['Chat'] }, () => {
   it('send_WhenTheServerAnswersTurnInProgress_ShowsTheStoppingToastAndKeepsNoPendingMessage', async () => {
     const { store, http } = setup();
     await openEmptyChat(store, http);
-    store.send('Hello', []);
+    store.send({ text: 'Hello', links: [] });
     await vi.waitFor(() => {
       http.expectOne(`${CHATS}/c1/messages`).flush(null, { status: 409, statusText: 'Conflict' });
     });
@@ -276,7 +281,7 @@ describe('ChatStore', { tags: ['Chat'] }, () => {
   it('stop_WhileSending_SetsStoppingUntilTheEndPush', async () => {
     const { store, http } = setup();
     await openEmptyChat(store, http);
-    store.send('Hello', []);
+    store.send({ text: 'Hello', links: [] });
     await vi.waitFor(() => {
       http.expectOne(`${CHATS}/c1/messages`);
     });
@@ -297,7 +302,7 @@ describe('ChatStore', { tags: ['Chat'] }, () => {
   it('stop_WhenNoEndPushComes_ReloadsAfterFiveSecondsAndEndsStopping', async () => {
     const { store, http } = setup();
     await openEmptyChat(store, http);
-    store.send('Hello', []);
+    store.send({ text: 'Hello', links: [] });
     await vi.waitFor(() => {
       http.expectOne(`${CHATS}/c1/messages`);
     });
@@ -338,17 +343,68 @@ describe('ChatStore', { tags: ['Chat'] }, () => {
     http.expectOne(`${CHATS}/c1`).flush({ id: 'c1', title: 'T', state: ChatStateValue.Open, messageCount: 0 });
     http.expectOne((request) => request.url === `${CHATS}/c1/messages`).flush({ items: [], nextBefore: null });
 
-    store.requestDeleteChat();
+    store.requestDeleteChat('c1');
     (confirm.mock.calls[0][0] as { accept: () => void }).accept();
     http.expectOne(`${CHATS}/c1`).flush(null);
 
-    expect(store.deletedChatId()).toBe('c1');
+    expect(store.deletedChat()).toEqual({ chatId: 'c1', wasOpen: true });
     expect(store.openChatId()).toBeNull();
+  });
+
+  it('requestDeleteChat_ForAnotherChat_KeepsTheOpenChat', () => {
+    const { store, http } = setup();
+    store.openChat('c1');
+    http.expectOne(`${CHATS}/c1`).flush({ id: 'c1', title: 'T', state: ChatStateValue.Open, messageCount: 0 });
+    http.expectOne((request) => request.url === `${CHATS}/c1/messages`).flush({ items: [], nextBefore: null });
+
+    store.requestDeleteChat('c2');
+    (confirm.mock.calls[0][0] as { accept: () => void }).accept();
+    http.expectOne(`${CHATS}/c2`).flush(null);
+
+    expect(store.deletedChat()).toEqual({ chatId: 'c2', wasOpen: false });
+    expect(store.openChatId()).toBe('c1');
+  });
+
+  it('renameChat_OfTheOpenChat_PatchesTheHeaderAndRaisesRenamedChat', () => {
+    const { store, http } = setup();
+    store.openChat('c1');
+    http.expectOne(`${CHATS}/c1`).flush({ id: 'c1', title: 'Old', state: ChatStateValue.Open, messageCount: 0 });
+    http.expectOne((request) => request.url === `${CHATS}/c1/messages`).flush({ items: [], nextBefore: null });
+
+    store.renameChat('c1', 'New');
+    const request = http.expectOne(`${CHATS}/c1/title`);
+    request.flush({ id: 'c1', title: 'New', state: ChatStateValue.Open, messageCount: 0 });
+
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ title: 'New' });
+    expect(store.chat()?.title).toBe('New');
+    expect(store.renamedChat()).toEqual({ chatId: 'c1', title: 'New' });
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ detail: 'CHAT.TOASTS.CHAT_RENAMED' }));
+  });
+
+  it('renameChat_WhileAnAnswerRuns_ToastsTheKeyAndChangesNothing', () => {
+    const { store, http } = setup();
+
+    store.renameChat('c1', 'New');
+    http.expectOne(`${CHATS}/c1/title`).flush(null, { status: 409, statusText: 'Conflict' });
+
+    expect(store.renamedChat()).toBeNull();
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ detail: 'CHAT.ERRORS.RENAME_TURN_IN_PROGRESS' }));
+  });
+
+  it('renameChat_OfAChatThatDoesNotExist_RaisesListStale', () => {
+    const { store, http } = setup();
+
+    store.renameChat('c1', 'New');
+    http.expectOne(`${CHATS}/c1/title`).flush(null, { status: 404, statusText: 'Not Found' });
+
+    expect(store.listStale()).toBe(1);
+    expect(store.renamedChat()).toBeNull();
   });
   it('send_WhenAnotherChatIsOpenedDuringTheSend_KeepsTheOtherChatUnchangedWhenTheAnswerArrives', async () => {
     const { store, http } = setup();
     await openEmptyChat(store, http);
-    store.send('Hello', []);
+    store.send({ text: 'Hello', links: [] });
     const sendRequest = await vi.waitFor(() => http.expectOne(`${CHATS}/c1/messages`));
 
     store.openChat('c2');
@@ -368,7 +424,7 @@ describe('ChatStore', { tags: ['Chat'] }, () => {
   it('send_InASecondChatWhileTheFirstSends_PostsToTheSecondChat', async () => {
     const { store, http } = setup();
     await openEmptyChat(store, http);
-    store.send('Hello', []);
+    store.send({ text: 'Hello', links: [] });
     await vi.waitFor(() => {
       http.expectOne(`${CHATS}/c1/messages`);
     });
@@ -376,7 +432,7 @@ describe('ChatStore', { tags: ['Chat'] }, () => {
     http.expectOne(`${CHATS}/c2`).flush({ id: 'c2', title: 'Other', state: ChatStateValue.Open, messageCount: 0 });
     http.expectOne((request) => request.url === `${CHATS}/c2/messages`).flush({ items: [], nextBefore: null });
 
-    store.send('Hi', []);
+    store.send({ text: 'Hi', links: [] });
     await vi.waitFor(() => {
       http.expectOne(`${CHATS}/c2/messages`);
     });
@@ -387,7 +443,7 @@ describe('ChatStore', { tags: ['Chat'] }, () => {
   it('applyEnd_ForAnotherChatWhileStopping_KeepsTheStoppingState', async () => {
     const { store, http } = setup();
     await openEmptyChat(store, http);
-    store.send('Hello', []);
+    store.send({ text: 'Hello', links: [] });
     await vi.waitFor(() => {
       http.expectOne(`${CHATS}/c1/messages`);
     });
@@ -409,33 +465,86 @@ describe('ChatStore', { tags: ['Chat'] }, () => {
     expect([store.isStopping(), store.isSending(), store.sends()]).toEqual([false, false, {}]);
   });
 
-  it('send_WhenTheServerAnswersTurnInProgress_GivesTheTextBack', async () => {
+  it('send_WhenTheServerAnswersTurnInProgress_GivesTheTextAndTheLinksBack', async () => {
     const { store, http } = setup();
     await openEmptyChat(store, http);
-    store.send('Keep this text', []);
+    const message = {
+      text: `Keep ${CHAT_LINK_PLACEHOLDER}`,
+      links: [{ kind: ChatLinkKind.Machine, entityId: 'm1', label: 'MTC-420', position: 0 }],
+    };
+    store.send(message);
     await vi.waitFor(() => {
       http.expectOne(`${CHATS}/c1/messages`).flush(null, { status: 409, statusText: 'Conflict' });
     });
 
-    expect(store.unsentText()).toBe('Keep this text');
+    expect(store.unsent()).toEqual(message);
+  });
+
+  it('searchMentions_ForTheMachineKind_SendsOnlyTheMachineLookupAndKeepsItsOptions', () => {
+    const { store, http } = setup();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    try {
+      store.searchMentions(ChatLinkKind.Machine, 'mt');
+
+      vi.advanceTimersByTime(LOOKUP_DEBOUNCE_MILLISECONDS);
+      http
+        .expectOne('/api/core/v1/machines/lookup')
+        .flush({ items: [{ id: 'm1', displayName: 'MTC-420', isDeleted: false }] });
+
+      expect(store.mentionOptions()).toEqual([{ kind: ChatLinkKind.Machine, entityId: 'm1', label: 'MTC-420' }]);
+      http.verify();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('searchMentions_ForAnotherKind_HoldsNoOptionOfTheFirstKindBeforeTheDebounceEnds', () => {
+    const { store, http } = setup();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    try {
+      store.searchMentions(ChatLinkKind.Machine, 'mt');
+      vi.advanceTimersByTime(LOOKUP_DEBOUNCE_MILLISECONDS);
+      http
+        .expectOne('/api/core/v1/machines/lookup')
+        .flush({ items: [{ id: 'm1', displayName: 'MTC-420', isDeleted: false }] });
+
+      store.searchMentions(ChatLinkKind.Employee, 'ta');
+
+      expect([store.mentionOptions(), store.isMentionLoading()]).toEqual([[], true]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('openChat_AfterAFailedSend_ClearsTheUnsentMessage', async () => {
+    const { store, http } = setup();
+    await openEmptyChat(store, http);
+    store.send({ text: 'Keep', links: [] });
+    await vi.waitFor(() => {
+      http.expectOne(`${CHATS}/c1/messages`).flush(null, { status: 409, statusText: 'Conflict' });
+    });
+
+    store.openChat(null);
+
+    expect(store.unsent()).toBeNull();
   });
 
   it('send_ForANewChatWhileAnotherChatStreams_ShowsNoTextOfTheOtherChat', () => {
     const { store } = setup();
-    store.applyUpdate({ chatId: 'chat-a', messageId: 'a1', sequence: 1, text: 'Text of chat A', activity: null });
+    store.applyUpdate({ chatId: 'chat-a', messageId: 'a1', sequence: 1, html: 'Text of chat A', activity: null });
 
-    store.send('Hello', []);
+    store.send({ text: 'Hello', links: [] });
     const beforeOwnPush = store.runningTurn();
-    store.applyUpdate({ chatId: 'new-chat', messageId: 'n1', sequence: 1, text: 'Own text', activity: null });
+    store.applyUpdate({ chatId: 'new-chat', messageId: 'n1', sequence: 1, html: 'Own text', activity: null });
 
     expect(beforeOwnPush).toBeNull();
-    expect(store.runningTurn()?.text).toBe('Own text');
+    expect(store.runningTurn()?.html).toBe('Own text');
   });
 
   it('applyEnd_ForAnotherChatWhileANewChatSendStops_KeepsStoppingAndCreatesNoNavigation', () => {
     const { store } = setup();
-    store.applyUpdate({ chatId: 'chat-a', messageId: 'a1', sequence: 1, text: 'Text of chat A', activity: null });
-    store.send('Hello', []);
+    store.applyUpdate({ chatId: 'chat-a', messageId: 'a1', sequence: 1, html: 'Text of chat A', activity: null });
+    store.send({ text: 'Hello', links: [] });
     store.stop();
 
     store.applyEnd({ chatId: 'chat-a', messageId: 'a1', state: ChatMessageState.Completed });
@@ -444,10 +553,25 @@ describe('ChatStore', { tags: ['Chat'] }, () => {
     expect(store.createdChatId()).toBeNull();
   });
 
+  it('applyEnd_AfterAStopOfTheFirstTurnOfANewChat_OpensTheNewChat', async () => {
+    const { store, http } = setup();
+    store.send({ text: 'Hello', links: [] });
+    await vi.waitFor(() => {
+      expect(http.match(CHATS).length).toBe(1);
+    });
+    store.stop();
+
+    store.applyEnd({ chatId: 'new1', messageId: 'a1', state: ChatMessageState.Cancelled });
+
+    expect(store.openChatId()).toBe('new1');
+    http.expectOne(`${CHATS}/new1`);
+    http.expectOne((request) => request.url === `${CHATS}/new1/messages` && request.method === 'GET');
+  });
+
   it('viewMessages_AfterReopeningAChatWhileItsSendRuns_HoldsEachMessageOnce', async () => {
     const { store, http } = setup();
     await openEmptyChat(store, http);
-    store.send('Hello', []);
+    store.send({ text: 'Hello', links: [] });
     await vi.waitFor(() => {
       http.expectOne(`${CHATS}/c1/messages`);
     });
@@ -466,7 +590,7 @@ describe('ChatStore', { tags: ['Chat'] }, () => {
         ],
         nextBefore: null,
       });
-    store.applyUpdate({ chatId: 'c1', messageId: 'a2', sequence: 1, text: 'Part', activity: null });
+    store.applyUpdate({ chatId: 'c1', messageId: 'a2', sequence: 1, html: 'Part', activity: null });
 
     expect(store.viewMessages().map((item) => item.id)).toEqual(['a2', 'u1']);
   });

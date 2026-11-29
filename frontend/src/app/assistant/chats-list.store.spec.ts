@@ -53,6 +53,24 @@ describe('ChatsListStore', { tags: ['Chat'] }, () => {
     expect(store.items()).toEqual([]);
   });
 
+  it('applyRename_WithAChatOfTheList_ChangesItsTitleInPlaceAndKeepsTheOrder', () => {
+    const { store, http } = setup();
+    http.expectOne(SEARCH).flush({ items: [item('a'), item('b'), item('c')], totalCount: 3, nextPosition: null });
+
+    store.applyRename('b', 'New');
+
+    expect(store.items().map((row) => row.title)).toEqual(['a', 'New', 'c']);
+  });
+
+  it('remove_WithAChatOfTheList_DropsOnlyThatRow', () => {
+    const { store, http } = setup();
+    http.expectOne(SEARCH).flush({ items: [item('a'), item('b')], totalCount: 2, nextPosition: null });
+
+    store.remove('a');
+
+    expect(store.items().map((row) => row.id)).toEqual(['b']);
+  });
+
   it('reload_DuringANextPageLoad_EndsWithTheFirstPageOnly', () => {
     const { store, http } = setup();
     const position = toKeysetPosition({ key: 'p1' });
@@ -69,20 +87,19 @@ describe('ChatsListStore', { tags: ['Chat'] }, () => {
 });
 
 describe('createListReloadRule', { tags: ['Chat'] }, () => {
-  it('rule_WhenATurnEndsOrANewChatIsDeleted_ReloadsOnceForEach', () => {
-    const shouldReload = createListReloadRule(0, null);
+  it('rule_WhenATurnEndsOrTheListGoesStale_ReloadsOnceForEach', () => {
+    const shouldReload = createListReloadRule(0, 0);
 
-    expect(shouldReload(0, null)).toBe(false);
-    expect(shouldReload(1, null)).toBe(true);
-    expect(shouldReload(1, null)).toBe(false);
-    expect(shouldReload(1, 'c1')).toBe(true);
-    expect(shouldReload(1, 'c1')).toBe(false);
-    expect(shouldReload(1, 'c2')).toBe(true);
+    expect(shouldReload(0, 0)).toBe(false);
+    expect(shouldReload(1, 0)).toBe(true);
+    expect(shouldReload(1, 0)).toBe(false);
+    expect(shouldReload(1, 1)).toBe(true);
+    expect(shouldReload(1, 1)).toBe(false);
   });
 
-  it('rule_WhenTheHostOpensWithADeletedChat_DoesNotReloadForIt', () => {
-    const shouldReload = createListReloadRule(2, 'c1');
+  it('rule_WhenTheHostOpensAfterAStaleList_DoesNotReloadForIt', () => {
+    const shouldReload = createListReloadRule(2, 3);
 
-    expect(shouldReload(2, 'c1')).toBe(false);
+    expect(shouldReload(2, 3)).toBe(false);
   });
 });

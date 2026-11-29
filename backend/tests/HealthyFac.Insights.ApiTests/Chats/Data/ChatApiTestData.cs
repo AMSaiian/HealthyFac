@@ -24,6 +24,8 @@ public static class ChatApiTestData
 
     public static string ByIdPath(string encryptedId) => $"{BasePath}/{encryptedId}";
 
+    public static string TitlePath(string encryptedId) => $"{BasePath}/{encryptedId}/title";
+
     public static string MessagesPath(string encryptedId) => $"{BasePath}/{encryptedId}/messages?limit=10";
 
     public static string MessagesBasePath(string encryptedId) => $"{BasePath}/{encryptedId}/messages";

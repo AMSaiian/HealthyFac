@@ -18,18 +18,45 @@
       let-slot
     >
       <div
-        class="border-surface min-w-0 border-b px-3 py-2"
+        class="border-surface min-w-0 border-b py-0.5"
         [style.height.px]="rowHeight"
       >
         @if (slot && !(isLoading() && showSkeleton())) {
-          <a
-            class="flex h-full min-w-0 flex-col justify-center gap-1 rounded px-2 hover:bg-emphasis"
+          <div
+            class="group hover:bg-emphasis flex h-full min-w-0 items-center gap-1 rounded px-2"
+            [attr.data-chat-row]="slot.id"
             [class.bg-highlight]="slot.id === selectedId()"
-            [routerLink]="[assistantPath, slot.id]"
           >
-            <span class="truncate font-semibold">{{ slot.title }}</span>
-            <span class="text-muted-color text-sm">{{ slot.updatedAt | localDateTime }}</span>
-          </a>
+            @if (editingId() === slot.id) {
+              <hf-chat-title-editor
+                [title]="slot.title"
+                (saved)="onSaved(slot.id, $event)"
+                (cancelled)="editingId.set(null)"
+                (editEnded)="onEditEnded(slot.id, $event)"
+              />
+            } @else {
+              <a
+                class="min-w-0 flex-1 truncate"
+                [routerLink]="[assistantPath, slot.id]"
+                >{{ slot.title }}</a
+              >
+              @if (canWrite()) {
+                <div
+                  class="flex-none"
+                  [class]="
+                    isMenuShown(slot.id) ? '' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'
+                  "
+                >
+                  <hf-chat-row-menu
+                    [chatId]="slot.id"
+                    (renameRequested)="menuRowId.set(null); editingId.set($event)"
+                    (deleteRequested)="deleteRequested.emit($event)"
+                    (menuOpenChange)="menuRowId.set($event ? slot.id : null)"
+                  />
+                </div>
+              }
+            }
+          </div>
         } @else if (showSkeleton()) {
           <p-skeleton
             height="100%"

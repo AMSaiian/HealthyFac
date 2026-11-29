@@ -29,7 +29,8 @@ public static class ChatFixtureExtensions
             int turnCount,
             string? title = null,
             Action<Chat>? arrange = null,
-            DateTime? startedAt = null
+            DateTime? startedAt = null,
+            string? answer = null
         )
         {
             var start = startedAt ?? ChatTestData.Now;
@@ -50,7 +51,7 @@ public static class ChatFixtureExtensions
                             targetMachineId: null));
                 }
 
-                reply.Complete(ChatMessageKind.Answer, $"{ChatTestData.Answer} {turn}");
+                reply.Complete(ChatMessageKind.Answer, answer ?? $"{ChatTestData.Answer} {turn}");
             }
 
             arrange?.Invoke(chat);

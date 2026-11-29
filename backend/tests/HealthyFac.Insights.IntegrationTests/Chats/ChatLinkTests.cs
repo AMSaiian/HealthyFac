@@ -31,7 +31,7 @@ public sealed class ChatLinkTests(ChatTurnFixture fixture)
 
         var response = await _fixture.CreateAsync(
             ChatTestData.OwnerId,
-            ChatTestData.Question,
+            ChatTestData.QuestionWithLinks(3),
             [
                 Link(ChatLinkKind.Machine, ChatTestData.MachineId, position: 0),
                 Link(ChatLinkKind.Employee, EmployeeId, position: 1),
@@ -44,13 +44,35 @@ public sealed class ChatLinkTests(ChatTurnFixture fixture)
     }
 
     [Fact]
+    public async Task Create_WithTwoPlaceholdersAndTwoLinks_StoresTheTextWithBothPlaceholdersAndThePositions()
+    {
+        _fixture.Fakes.Reads.EmployeeAnswer = new ChatEmployee { Id = EmployeeId, DisplayName = "Ann Brown" };
+        var text = $"Fix {ChatMessageText.Placeholder} for {ChatMessageText.Placeholder}";
+
+        var response = await _fixture.CreateAsync(
+            ChatTestData.OwnerId,
+            text,
+            [
+                Link(ChatLinkKind.Machine, ChatTestData.MachineId, position: 0),
+                Link(ChatLinkKind.Employee, EmployeeId, position: 1),
+            ],
+            TestContext.Current.CancellationToken);
+
+        var stored = await _fixture.Inner.LoadChatAsync(response.Chat.Id);
+        var positions = await ReadStoredPositionsAsync(response.Chat.Id);
+        stored.Messages.Single(message => message.Role == ChatMessageRole.User).Text.Should().Be(text);
+        positions.Should().Equal(0, 1);
+        stored.Title.Should().Be($"Fix @{ChatTestData.MachineName} for @Ann Brown");
+    }
+
+    [Fact]
     public async Task Create_WithAMachineThatTheUserMayNotRead_ThrowsTheLinkKeyAndStoresNothing()
     {
         _fixture.Fakes.Reads.Failure = new NotFoundException(ChatToolErrors.NotFoundOrNotAllowed);
 
         var act = () => _fixture.CreateAsync(
             ChatTestData.OwnerId,
-            ChatTestData.Question,
+            ChatTestData.QuestionWithLinks(1),
             [Link(ChatLinkKind.Machine, ChatTestData.MachineId, position: 0)],
             TestContext.Current.CancellationToken);
 
@@ -69,7 +91,7 @@ public sealed class ChatLinkTests(ChatTurnFixture fixture)
         var act = () => _fixture.SendAsync(
             ChatTestData.OwnerId,
             chat.Id,
-            ChatTestData.Question,
+            ChatTestData.QuestionWithLinks(1),
             [Link(ChatLinkKind.WorkOrder, WorkOrderId, position: 0)]);
 
         var thrown = await act.Should().ThrowAsync<AppValidationException>();
@@ -87,7 +109,7 @@ public sealed class ChatLinkTests(ChatTurnFixture fixture)
         var act = () => _fixture.SendAsync(
             ChatTestData.OwnerId,
             chat.Id,
-            ChatTestData.Question,
+            ChatTestData.QuestionWithLinks(2),
             [
                 Link(ChatLinkKind.Machine, ChatTestData.MachineId, position: 0),
                 Link(ChatLinkKind.Employee, EmployeeId, position: 1),
@@ -104,7 +126,7 @@ public sealed class ChatLinkTests(ChatTurnFixture fixture)
 
         var response = await _fixture.CreateAsync(
             ChatTestData.OwnerId,
-            ChatTestData.Question,
+            ChatTestData.QuestionWithLinks(1),
             [Link(ChatLinkKind.MaintenanceCase, caseId, position: 0)],
             TestContext.Current.CancellationToken);
 
@@ -120,7 +142,7 @@ public sealed class ChatLinkTests(ChatTurnFixture fixture)
 
         var response = await _fixture.CreateAsync(
             ChatTestData.OwnerId,
-            ChatTestData.Question,
+            ChatTestData.QuestionWithLinks(1),
             [Link(ChatLinkKind.MaintenanceCase, caseId, position: 0)],
             TestContext.Current.CancellationToken);
 
@@ -135,7 +157,7 @@ public sealed class ChatLinkTests(ChatTurnFixture fixture)
 
         var act = () => _fixture.CreateAsync(
             ChatTestData.OwnerId,
-            ChatTestData.Question,
+            ChatTestData.QuestionWithLinks(1),
             [Link(ChatLinkKind.MaintenanceCase, caseId, position: 0)],
             TestContext.Current.CancellationToken);
 
@@ -151,7 +173,7 @@ public sealed class ChatLinkTests(ChatTurnFixture fixture)
 
         var act = () => _fixture.CreateAsync(
             ChatTestData.OwnerId,
-            ChatTestData.Question,
+            ChatTestData.QuestionWithLinks(1),
             [Link(ChatLinkKind.MaintenanceCase, caseId, position: 0)],
             TestContext.Current.CancellationToken);
 
@@ -169,7 +191,7 @@ public sealed class ChatLinkTests(ChatTurnFixture fixture)
 
         var response = await _fixture.CreateAsync(
             ChatTestData.OwnerId,
-            ChatTestData.Question,
+            ChatTestData.QuestionWithLinks(1),
             [Link(ChatLinkKind.File, fileId, position: 0)],
             TestContext.Current.CancellationToken);
 
@@ -182,7 +204,7 @@ public sealed class ChatLinkTests(ChatTurnFixture fixture)
     {
         var act = () => _fixture.CreateAsync(
             ChatTestData.OwnerId,
-            ChatTestData.Question,
+            ChatTestData.QuestionWithLinks(1),
             [Link(ChatLinkKind.File, Guid.CreateVersion7(), position: 0)],
             TestContext.Current.CancellationToken);
 
@@ -195,7 +217,7 @@ public sealed class ChatLinkTests(ChatTurnFixture fixture)
     {
         await _fixture.CreateAsync(
             ChatTestData.OwnerId,
-            ChatTestData.Question,
+            ChatTestData.QuestionWithLinks(1),
             [Link(ChatLinkKind.Machine, ChatTestData.MachineId, position: 0)],
             TestContext.Current.CancellationToken);
 
@@ -249,6 +271,19 @@ public sealed class ChatLinkTests(ChatTurnFixture fixture)
             CreatedAt = ChatTestData.Now,
             History = [],
         };
+
+    private async Task<IReadOnlyList<int>> ReadStoredPositionsAsync(Guid chatId)
+    {
+        using var scope = _fixture.Inner.ScopeFactory.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<IInsightsDbContext>();
+
+        var messages = await dbContext.ChatMessages
+            .Include(message => message.Links)
+            .Where(message => message.ChatId == chatId)
+            .ToListAsync();
+
+        return [.. messages.SelectMany(message => message.Links).Select(link => link.Position).Order()];
+    }
 
     private async Task<IReadOnlyList<string>> ReadStoredLabelsAsync(Guid chatId)
     {

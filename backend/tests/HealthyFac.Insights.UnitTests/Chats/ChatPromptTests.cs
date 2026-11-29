@@ -18,6 +18,13 @@ public sealed class ChatPromptTests
         _text.Split(separator: '\n').Should().Contain(heading, caseName);
     }
 
+    [Fact]
+    public void ChatPrompt_HasTheMarkdownVersionAndNoPlainTextRule()
+    {
+        EmbeddedAgentPrompts.ChatVersion.Should().Be("chat-v8");
+        _text.Should().NotContain("Do not use Markdown");
+    }
+
     [Theory]
     [MemberData(nameof(ChatPromptTestData.Rules), MemberType = typeof(ChatPromptTestData))]
     public void ChatPrompt_HoldsEachRule(string caseName, string rule)

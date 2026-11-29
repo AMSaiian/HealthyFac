@@ -127,6 +127,53 @@ public sealed class ChatHistoryBuilderTests
     }
 
     [Fact]
+    public async Task Build_WithAnEarlierMarkdownAnswer_SendsTheStoredMarkdown()
+    {
+        const string markdown = "**a**\n- b";
+        var small = new Chat(ChatTestData.OwnerId, ChatTestData.CompanyId, ChatTestData.Now);
+        small.AddTurn(text: "question", [], ChatTestData.Now).Assistant.Complete(ChatMessageKind.Answer, markdown);
+
+        var (messages, _) = await BuildAsync(small);
+
+        messages.Select(message => message.Text).Should().Equal("question", markdown, NewText);
+
+        var longChat = new Chat(ChatTestData.OwnerId, ChatTestData.CompanyId, ChatTestData.Now);
+        longChat.AddTurn(text: "first", [], ChatTestData.Now).Assistant.Complete(ChatMessageKind.Answer, markdown);
+
+        for (var turn = 2; turn <= 16; turn++)
+        {
+            longChat.AddTurn($"question {turn}", [], ChatTestData.Now)
+                .Assistant.Complete(ChatMessageKind.Answer, $"answer {turn}");
+        }
+
+        await BuildAsync(longChat);
+
+        _summaryModel.SentMessages.Select(message => message.Text).Should().Contain(markdown);
+    }
+
+    [Fact]
+    public async Task BuildAsync_WithPlaceholders_SendsTheRenderedEarlierAndNewUserTexts()
+    {
+        var chat = new Chat(ChatTestData.OwnerId, ChatTestData.CompanyId, ChatTestData.Now);
+
+        var earlierLink = new ChatMessageLink(
+            ChatLinkKind.Machine, Guid.CreateVersion7(), label: "MTC-420", position: 0);
+
+        var newLink = new ChatMessageLink(
+            ChatLinkKind.Employee, Guid.CreateVersion7(), label: "Petro Melnyk", position: 0);
+
+        chat.AddTurn($"Check {ChatMessageText.Placeholder}", [earlierLink], ChatTestData.Now)
+            .Assistant.Complete(ChatMessageKind.Answer, text: "ok");
+
+        var (user, assistant) = chat.AddTurn($"Ask {ChatMessageText.Placeholder}", [newLink], ChatTestData.Now);
+
+        var messages = await _builder.BuildAsync(
+            chat, user, assistant, [], TestContext.Current.CancellationToken);
+
+        messages.Select(message => message.Text).Should().Equal("Check @MTC-420", "ok", "Ask @Petro Melnyk");
+    }
+
+    [Fact]
     public async Task BuildAsync_WithLinks_AppendsTheirContextBlocksToTheNewMessage()
     {
         var chat = new Chat(ChatTestData.OwnerId, ChatTestData.CompanyId, ChatTestData.Now);

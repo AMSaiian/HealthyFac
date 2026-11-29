@@ -33,6 +33,37 @@
     font-weight: 600;
   }
 
+  .hf-shimmer-text {
+    color: transparent;
+    background-image: linear-gradient(
+      90deg,
+      var(--p-text-muted-color) 0%,
+      var(--p-text-color) 50%,
+      var(--p-text-muted-color) 100%
+    );
+    background-size: 200% 100%;
+    background-clip: text;
+    animation: hf-shimmer 1.5s linear infinite;
+  }
+
+  @keyframes hf-shimmer {
+    from {
+      background-position: 200% 0;
+    }
+
+    to {
+      background-position: -200% 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hf-shimmer-text {
+      color: var(--p-text-muted-color);
+      background-image: none;
+      animation: none;
+    }
+  }
+
   .hf-field-text {
     display: block;
     min-width: 0;
@@ -178,6 +209,38 @@
     color: var(--p-text-color);
   }
 
+  .hf-chat-mention {
+    display: inline-block;
+    vertical-align: middle;
+    user-select: none;
+    white-space: nowrap;
+  }
+
+  .hf-chat-link-machine {
+    color: var(--p-surface-0);
+    background-color: var(--p-chat-link-machine);
+  }
+
+  .hf-chat-link-maintenanceCase {
+    color: var(--p-surface-0);
+    background-color: var(--p-chat-link-maintenance-case);
+  }
+
+  .hf-chat-link-file {
+    color: var(--p-surface-0);
+    background-color: var(--p-chat-link-file);
+  }
+
+  .hf-chat-link-employee {
+    color: var(--p-surface-0);
+    background-color: var(--p-chat-link-employee);
+  }
+
+  .hf-chat-link-workOrder {
+    color: var(--p-surface-0);
+    background-color: var(--p-chat-link-work-order);
+  }
+
   .hf-file-type-pdf {
     color: var(--p-surface-0);
     background-color: var(--p-file-type-pdf);
@@ -305,4 +368,23 @@
     --p-textarea-invalid-border-color: var(--p-textarea-border-color);
     --p-textarea-invalid-placeholder-color: var(--p-textarea-placeholder-color);
   }
+}
+
+/* Unlayered: it must beat the Quill sheet that the PrimeNG editor loads outside the layers. */
+.hf-chat-composer .ql-editor.ql-blank::before {
+  color: var(--p-text-muted-color);
+  font-style: normal;
+}
+
+/* The composer box (the wrapper) carries the field border; the text area is 3 text lines high and has no border. */
+hf-chat-composer .ql-container {
+  height: auto;
+  border: 0;
+}
+
+hf-chat-composer .ql-editor {
+  background: transparent;
+  box-sizing: content-box;
+  height: calc(3 * 1.5em);
+  overflow-y: auto;
 }

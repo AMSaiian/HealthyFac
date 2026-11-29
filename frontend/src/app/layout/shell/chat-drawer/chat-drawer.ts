@@ -32,11 +32,29 @@ export class ChatDrawer {
   protected readonly drawerStyle = { top: '3.75rem', bottom: '0', height: 'auto' };
 
   private readonly _router = inject(Router);
-  private readonly _shouldReloadList = createListReloadRule(this.chat.endedCount(), this.chat.deletedChatId());
+  private readonly _shouldReloadList = createListReloadRule(this.chat.endedCount(), this.chat.listStale());
 
   constructor() {
     effect(() => {
-      if (!this._shouldReloadList(this.chat.endedCount(), this.chat.deletedChatId())) {
+      const deleted = this.chat.deletedChat();
+      if (deleted === null) {
+        return;
+      }
+      untracked(() => {
+        this.list.remove(deleted.chatId);
+      });
+    });
+    effect(() => {
+      const renamed = this.chat.renamedChat();
+      if (renamed === null) {
+        return;
+      }
+      untracked(() => {
+        this.list.applyRename(renamed.chatId, renamed.title);
+      });
+    });
+    effect(() => {
+      if (!this._shouldReloadList(this.chat.endedCount(), this.chat.listStale())) {
         return;
       }
       untracked(() => {

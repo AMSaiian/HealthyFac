@@ -39,4 +39,21 @@ public sealed class HtmlSanitizerRichTextPolicyTests
         inspection.IsAllowed.Should().BeTrue();
         inspection.VisibleLength.Should().Be(expectedLength);
     }
+
+    [Theory]
+    [MemberData(nameof(RichTextTestData.SanitizeCases), MemberType = typeof(RichTextTestData))]
+    public void Sanitize_WithHtml_KeepsOnlyTheAllowList(string html, string expected)
+    {
+        var sanitized = _policy.Sanitize(html);
+
+        sanitized.Should().Be(expected);
+    }
+
+    [Fact]
+    public void Sanitize_WithAScriptTag_RemovesTheTag()
+    {
+        var sanitized = _policy.Sanitize(html: "<script>alert(1)</script>");
+
+        sanitized.Should().NotContain("<script");
+    }
 }
