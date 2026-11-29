@@ -7,6 +7,7 @@ import zoomPlugin from 'chartjs-plugin-zoom';
 import { ChartModule } from 'primeng/chart';
 
 import { cssColor } from '@shared/theme/css-color';
+import { cssFontFamily } from '@shared/theme/css-font';
 import { CLOCK } from '@shared/time/clock';
 import { Temporal } from '@shared/time/temporal';
 
@@ -136,6 +137,7 @@ export class MetricChart {
   protected readonly options = computed((): ChartOptions => {
     this.isDark();
     const muted = cssColor(this._document, '--p-text-muted-color');
+    const font = { family: cssFontFamily(this._document) };
     const grid = cssColor(this._document, '--p-content-border-color');
     const zone = this._clock.timeZoneId();
     const view = this.view();
@@ -150,6 +152,7 @@ export class MetricChart {
           position: 'bottom' as const,
           labels: {
             color: muted,
+            font,
             filter: (item: LegendItem, data) => isLegendEntry(data.datasets[item.datasetIndex ?? 0] as ChartDataset),
           },
           onClick: (_event, item) => {
@@ -160,6 +163,9 @@ export class MetricChart {
           },
         },
         tooltip: {
+          titleFont: font,
+          bodyFont: font,
+          footerFont: font,
           callbacks: {
             labelColor: (item: TooltipItem<keyof ChartTypeRegistry>) =>
               tooltipSwatch(item.dataset as unknown as ChartDataset),
@@ -203,6 +209,7 @@ export class MetricChart {
           },
           ticks: {
             color: muted,
+            font,
             maxTicksLimit: MAX_TICKS,
             callback: (value, _index, ticks) =>
               tickLabel(Number(value), zone, Number(ticks.at(-1)?.value ?? 0) - Number(ticks[0]?.value ?? 0)),
@@ -210,8 +217,8 @@ export class MetricChart {
           grid: { color: grid },
         },
         y: {
-          title: { display: this.unit() !== '', text: this.unit(), color: muted },
-          ticks: { color: muted },
+          title: { display: this.unit() !== '', text: this.unit(), color: muted, font },
+          ticks: { color: muted, font },
           grid: { color: grid },
         },
         [EPISODE_AXIS_ID]: { display: false, min: 0, max: 1, grid: { display: false } },
