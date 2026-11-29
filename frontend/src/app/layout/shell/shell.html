@@ -37,13 +37,13 @@
       @if (shellStore.isChatButtonShown()) {
         <button
           pButton
-          [pTooltip]="'CHAT.DRAWER.OPEN' | translate"
+          [pTooltip]="(chatStore.isDrawerOpen() ? 'CHAT.DRAWER.CLOSE' : 'CHAT.DRAWER.OPEN') | translate"
           tooltipPosition="bottom"
           type="button"
           iconOnly
           severity="secondary"
           [text]="true"
-          [attr.aria-label]="'CHAT.DRAWER.OPEN' | translate"
+          [attr.aria-label]="(chatStore.isDrawerOpen() ? 'CHAT.DRAWER.CLOSE' : 'CHAT.DRAWER.OPEN') | translate"
           [attr.aria-expanded]="chatStore.isDrawerOpen()"
           (click)="chatStore.toggleDrawer()"
         >

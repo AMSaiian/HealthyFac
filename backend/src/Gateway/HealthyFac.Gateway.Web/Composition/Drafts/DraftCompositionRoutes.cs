@@ -12,7 +12,9 @@ public static class DraftCompositionRoutes
     public const string AttemptIdParameter = "attemptId";
     public const string ChatIdParameter = "chatId";
 
-    public const string CorePrefix = "/api/core/{" + VersionParameter + ":regex(^v[0-9]+([.][0-9]+)?$)}";
+    public const string VersionSegment = "{" + VersionParameter + ":regex(^v[0-9]+([.][0-9]+)?$)}";
+
+    public const string CorePrefix = "/api/core/" + VersionSegment;
 
     public const string MachineDraftSearch = CorePrefix + "/machines/{" + MachineIdParameter + "}/drafts/search";
     public const string AttemptDraftSearch = CorePrefix + "/ingest-attempts/{" + AttemptIdParameter + "}/drafts/search";

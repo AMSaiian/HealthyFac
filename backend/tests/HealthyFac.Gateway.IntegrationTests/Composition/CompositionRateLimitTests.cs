@@ -45,4 +45,26 @@ public sealed class CompositionRateLimitTests(GatewayEnvironment environment) : 
 
         statusCodes[^1].Should().Be(HttpStatusCode.TooManyRequests);
     }
+
+    [Fact]
+    public async Task HomeSummary_AboveTheDefaultLimit_Returns429AfterTheLimitIsServed()
+    {
+        await using var gateway = _stubs.CreateGateway(_environment, RateLimitTestData.DefaultLimitOfTwo);
+        using var client = gateway.CreateAuthenticatedClient();
+        var statusCodes = new List<HttpStatusCode>();
+
+        for (var attempt = 0; attempt <= RateLimitTestData.DefaultPermitLimit; attempt++)
+        {
+            using var response = await client.GetAsync(
+                HomeSummaryCompositionTestData.PublicPathWithDate, TestContext.Current.CancellationToken);
+
+            statusCodes.Add(response.StatusCode);
+        }
+
+        statusCodes.Take(RateLimitTestData.DefaultPermitLimit)
+            .Should()
+            .OnlyContain(status => status == HttpStatusCode.OK);
+
+        statusCodes[^1].Should().Be(HttpStatusCode.TooManyRequests);
+    }
 }

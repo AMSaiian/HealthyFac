@@ -1,6 +1,7 @@
 import type { MenuItem } from 'primeng/api';
 
 import { ASSISTANT_PATH } from '@assistant/assistant-paths';
+import { ownSchedulePath } from '@employees/employee-links';
 import { Language } from '@shared/i18n/i18n.constants';
 import { Permission } from '@shared/security/permissions';
 
@@ -18,7 +19,6 @@ const LANGUAGE_KEYS: Readonly<Record<Language, string>> = {
   [Language.English]: 'LANGUAGE.EN',
   [Language.Ukrainian]: 'LANGUAGE.UK',
 };
-const OWN_SCHEDULE_PATH = (employeeId: string): string => `/employees/${encodeURIComponent(employeeId)}/schedule`;
 
 export const SHELL_NAV_ITEMS: readonly ShellNavItem[] = [
   { labelKey: 'TITLES.HOME', icon: 'pi pi-home', path: '/' },
@@ -60,9 +60,7 @@ export function visibleNavItems(
     .filter((item) => item.permission === undefined || hasPermission(item.permission))
     .filter((item) => item.isOwnSchedule !== true || ownEmployeeId !== null)
     .map((item) =>
-      item.isOwnSchedule === true && ownEmployeeId !== null
-        ? { ...item, path: OWN_SCHEDULE_PATH(ownEmployeeId) }
-        : item,
+      item.isOwnSchedule === true && ownEmployeeId !== null ? { ...item, path: ownSchedulePath(ownEmployeeId) } : item,
     );
 }
 

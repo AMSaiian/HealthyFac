@@ -36,6 +36,8 @@ public sealed class CompositionStubs : IAsyncDisposable
 
     public StubApiServer Telemetry { get; } = new();
 
+    public StubApiServer Insights { get; } = new();
+
     public static string CoreAttemptDrafts => $"/v1/ingest-attempts/{AttemptId}/drafts";
 
     public static string TelemetryAttemptDrafts => $"/v1/ingest-attempts/{AttemptId}/definition-drafts";
@@ -60,6 +62,11 @@ public sealed class CompositionStubs : IAsyncDisposable
 
     public static string TelemetryChatSearch => $"/v1/chats/{ChatId}/definition-drafts/search";
 
+    public const string EmployeeId = "v1.employee";
+    public const string CoreCurrentEmployee = "/v1/employees/me";
+    public const string CoreEmployeeSchedule = "/v1/employees/" + EmployeeId + "/schedule";
+    public const string InsightsCaseSearch = "/v1/cases/search";
+    public const string CoreWorkOrderDraftSearch = "/v1/work-order-drafts/search";
     public const string CoreMachineSearch = "/v1/machines/search";
     public const string TelemetryPendingCounts = "/v1/definition-drafts/pending-counts";
 
@@ -67,6 +74,7 @@ public sealed class CompositionStubs : IAsyncDisposable
     {
         await Core.StartAsync();
         await Telemetry.StartAsync();
+        await Insights.StartAsync();
         ServeDefaults();
     }
 
@@ -80,12 +88,15 @@ public sealed class CompositionStubs : IAsyncDisposable
             {
                 [GatewaySettingKeys.TelemetryAddress] = Telemetry.Address,
                 [GatewaySettingKeys.TelemetryHealthAddress] = Telemetry.Address,
+                [GatewaySettingKeys.InsightsAddress] = Insights.Address,
+                [GatewaySettingKeys.InsightsHealthAddress] = Insights.Address,
             });
 
     public async ValueTask DisposeAsync()
     {
         await Core.DisposeAsync();
         await Telemetry.DisposeAsync();
+        await Insights.DisposeAsync();
     }
 
     private void ServeDefaults()
@@ -119,5 +130,24 @@ public sealed class CompositionStubs : IAsyncDisposable
         Telemetry.Respond(HttpMethod.Post, TelemetryAttemptDismiss, status: 200, json: "{\"dismissedCount\":0}");
         Core.Respond(HttpMethod.Post, CoreMachineSearch, status: 200, json: "{\"items\":[],\"totalCount\":0}");
         Telemetry.Respond(HttpMethod.Get, TelemetryPendingCounts, status: 200, json: "{\"counts\":[]}");
+
+        Core.Respond(
+            HttpMethod.Get,
+            CoreCurrentEmployee,
+            status: 200,
+            "{\"id\":\"v1.employee\",\"firstName\":\"Ada\","
+            + "\"lastName\":\"Lovelace\",\"roleCode\":\"supervisor\"}");
+
+        Core.Respond(
+            HttpMethod.Get,
+            CoreEmployeeSchedule,
+            status: 200,
+            "{\"date\":\"2026-11-29\",\"timeZoneId\":\"Europe/Kyiv\",\"source\":\"template\","
+            + "\"blocks\":[],\"workOrders\":[]}");
+
+        Insights.Respond(HttpMethod.Post, InsightsCaseSearch, status: 200, json: "{\"items\":[],\"totalCount\":0}");
+
+        Core.Respond(
+            HttpMethod.Post, CoreWorkOrderDraftSearch, status: 200, json: "{\"items\":[],\"totalCount\":0}");
     }
 }

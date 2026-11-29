@@ -7,4 +7,5 @@ public static class ComposedClusters
 {
     public const string Core = "core";
     public const string Telemetry = "telemetry";
+    public const string Insights = "insights";
 }

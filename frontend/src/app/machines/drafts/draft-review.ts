@@ -5,6 +5,7 @@ import type { AppAction } from '@shared/actions/app-action';
 import { draftScopeOf, type DraftScopeRef } from '@machines/drafts/draft';
 import { DraftActionType } from '@machines/drafts/draft-actions';
 import { MachineActionType } from '@machines/machine-actions';
+import { MACHINES_PATH } from '@machines/machine-links';
 
 /**
  * Opens the review of one status draft. The dialog creates the status when the machine has no status with the code,
@@ -41,7 +42,6 @@ export function reviewMachineDraft(
   );
 }
 
-const MACHINES_PATH = '/machines';
 const METRICS_PATH = 'metrics';
 const DRAFT_ATTEMPT_PARAM = 'draftAttemptId';
 const DRAFT_CHAT_PARAM = 'draftChatId';

@@ -11,14 +11,9 @@ namespace HealthyFac.Gateway.Web.Composition.Machines;
 public sealed class MachineSearchComposer(DownstreamClient downstreamClient)
 {
     private const string FilterProperty = "filter";
-    private const string HasPendingDraftsProperty = "hasPendingDrafts";
-    private const string PendingMachineIdsProperty = "pendingDefinitionDraftMachineIds";
     private const string ItemsProperty = "items";
     private const string IdProperty = "id";
     private const string PendingDraftCountProperty = "pendingDraftCount";
-    private const string CountsProperty = "counts";
-    private const string MachineIdProperty = "machineId";
-    private const string CountProperty = "count";
 
     private readonly DownstreamClient _downstreamClient = downstreamClient;
 
@@ -46,8 +41,10 @@ public sealed class MachineSearchComposer(DownstreamClient downstreamClient)
 
         var coreBody = (JsonObject)body.DeepClone();
         var filter = coreBody[FilterProperty] as JsonObject;
-        filter?.Remove(PendingMachineIdsProperty);
-        var isFilteredByDrafts = filter?[HasPendingDraftsProperty] is JsonValue flag && flag.TryGetValue<bool>(out _);
+        filter?.Remove(PendingDraftCounts.MachineIdsFilterProperty);
+
+        var isFilteredByDrafts = filter?[PendingDraftCounts.HasPendingDraftsFilterProperty] is JsonValue flag
+            && flag.TryGetValue<bool>(out _);
 
         var countsTask = _downstreamClient.SendAsync(
             ComposedClusters.Telemetry,
@@ -68,8 +65,8 @@ public sealed class MachineSearchComposer(DownstreamClient downstreamClient)
                 return ComposedResults.Problem(countsFailure.Status, countsFailure.Problem);
             }
 
-            filter![PendingMachineIdsProperty] = new JsonArray(
-                [.. ReadCounts(counts).Select(count => JsonValue.Create(count.MachineId))]);
+            filter![PendingDraftCounts.MachineIdsFilterProperty] = new JsonArray(
+                [.. (PendingDraftCounts.Read(counts) ?? []).Select(count => JsonValue.Create(count.MachineId))]);
 
             results = [await CallCoreAsync(version, coreBody, incoming, cancellationToken), counts];
         }
@@ -103,7 +100,8 @@ public sealed class MachineSearchComposer(DownstreamClient downstreamClient)
 
     private static JsonObject AddCounts(JsonObject page, DownstreamResult countsResult)
     {
-        var counts = ReadCounts(countsResult).ToDictionary(count => count.MachineId, count => count.Count);
+        var counts = (PendingDraftCounts.Read(countsResult) ?? []).ToDictionary(
+            count => count.MachineId, count => count.Count);
 
         foreach (var row in (page[ItemsProperty] as JsonArray ?? []).OfType<JsonObject>())
         {
@@ -118,12 +116,4 @@ public sealed class MachineSearchComposer(DownstreamClient downstreamClient)
 
         return page;
     }
-
-    private static IEnumerable<(string MachineId, int Count)> ReadCounts(DownstreamResult result) =>
-        result is DownstreamResult.Success success
-            ? (success.Body[CountsProperty] as JsonArray ?? [])
-            .OfType<JsonObject>()
-            .Where(item => item[MachineIdProperty] is JsonValue && item[CountProperty] is JsonValue)
-            .Select(item => (item[MachineIdProperty]!.GetValue<string>(), item[CountProperty]!.GetValue<int>()))
-            : [];
 }

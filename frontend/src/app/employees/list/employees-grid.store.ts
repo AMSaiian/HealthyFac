@@ -12,12 +12,12 @@ import { Permission } from '@shared/security/permissions';
 
 import type { EmployeeColumn, EmployeeFilter, EmployeeSortColumn } from '@employees/employee';
 import { EmployeeActionType } from '@employees/employee-actions';
+import { EMPLOYEES_PATH } from '@employees/employee-links';
 import { EmployeesApi } from '@employees/employees-api';
 import { INITIAL_GRID, toSearchBody } from '@employees/list/employees-grid.store.utils';
 
 import { withStoreDevtools } from '@shared/devtools/with-store-devtools';
 
-const EMPLOYEES_PATH = '/employees';
 const SHIFTS_SEGMENT = 'shifts';
 const SCHEDULE_SEGMENT = 'schedule';
 

@@ -19,6 +19,7 @@ import { withToasts } from '@shared/toasts/with-toasts';
 import type { MachineColumn, MachineSortColumn } from '@machines/machine';
 import { type Machine, type MachineFilter } from '@machines/machine';
 import { MachineActionType } from '@machines/machine-actions';
+import { MACHINES_PATH } from '@machines/machine-links';
 import { DraftActionType } from '@machines/drafts/draft-actions';
 import { toSearchBody } from '@machines/list/machine-query';
 import { INITIAL_GRID } from '@machines/list/machines-grid.store.utils';
@@ -29,7 +30,6 @@ import { withRealtimeReload } from '@shared/realtime/with-realtime-reload';
 
 import { withStoreDevtools } from '@shared/devtools/with-store-devtools';
 
-const MACHINES_PATH = '/machines';
 const STATUSES_PATH = 'statuses';
 const PHASES_PATH = 'phases';
 const SIGNALS_PATH = 'signals';

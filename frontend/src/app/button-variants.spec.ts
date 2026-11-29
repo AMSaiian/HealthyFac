@@ -88,6 +88,21 @@ function dialogWithoutHiddenClosePt(template: string, component: string): boolea
   return DIALOG_START.test(template) && !component.includes(HIDDEN_CLOSE_BUTTON_PT_NAME);
 }
 
+const CHAT_DRAWER_TEMPLATE = 'layout/shell/chat-drawer/chat-drawer.html';
+const CROSS_CLASS = 'pi-times';
+const DRAWER_OR_DIALOG = /<p-(drawer|dialog)(?=[\s>])/g;
+
+/** True when a close cross (`pi-times`) stands inside a `p-drawer` or `p-dialog`, except in the chat drawer. */
+function crossInDrawerOrDialog(path: string, source: string): boolean {
+  if (path.endsWith(CHAT_DRAWER_TEMPLATE)) {
+    return false;
+  }
+  return [...source.matchAll(DRAWER_OR_DIALOG)].some((match) => {
+    const end = source.indexOf(`</p-${match[1]}>`, match.index);
+    return source.slice(match.index, end === -1 ? source.length : end).includes(CROSS_CLASS);
+  });
+}
+
 /** The `file:line` of each `pButton` start tag that `isOffender` accepts. */
 function pButtonOffenders(path: string, source: string, isOffender: (startTag: string) => boolean): string[] {
   const found: string[] = [];
@@ -192,6 +207,39 @@ describe('button variants', { tags: ['Conventions'] }, () => {
 
     const offenders = Object.entries(templates)
       .filter(([path, source]) => dialogWithoutHiddenClosePt(source, components[path.replace(/\.html$/, '.ts')] ?? ''))
+      .map(([path]) => path);
+
+    expect(offenders).toEqual([]);
+  });
+
+  it('crossInDrawerOrDialog_WithACrossInADrawerOrDialog_IsTrue', () => {
+    const drawer = '<p-drawer><button pButton><i class="pi pi-times"></i></button></p-drawer>';
+    const dialog = '<p-dialog><button pButton><i class="pi pi-times"></i></button></p-dialog>';
+
+    expect(crossInDrawerOrDialog('a/other.html', drawer)).toBe(true);
+    expect(crossInDrawerOrDialog('a/other.html', dialog)).toBe(true);
+  });
+
+  it('crossInDrawerOrDialog_InTheChatDrawerTemplate_IsFalse', () => {
+    const drawer = '<p-drawer><button pButton><i class="pi pi-times"></i></button></p-drawer>';
+
+    expect(crossInDrawerOrDialog(`./${CHAT_DRAWER_TEMPLATE}`, drawer)).toBe(false);
+  });
+
+  it('crossInDrawerOrDialog_WithACrossAfterTheEndTag_IsFalse', () => {
+    const source = '<p-drawer></p-drawer><button pButton><i class="pi pi-times"></i></button>';
+
+    expect(crossInDrawerOrDialog('a/other.html', source)).toBe(false);
+  });
+
+  it('everyDrawerAndDialog_ShowsNoCloseCrossExceptTheChatDrawer', () => {
+    const templates = import.meta.glob('./**/*.html', { query: '?raw', import: 'default', eager: true }) as Record<
+      string,
+      string
+    >;
+
+    const offenders = Object.entries(templates)
+      .filter(([path, source]) => crossInDrawerOrDialog(path, source))
       .map(([path]) => path);
 
     expect(offenders).toEqual([]);
