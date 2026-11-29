@@ -73,10 +73,84 @@
     "UK": "Українська"
   },
   "HOME": {
-    "INTRO": "HealthyFac connects machines with maintenance staff",
-    "DISMISS": "Got it",
-    "TOOLTIPS": {
-      "DISMISS": "Hide this message"
+    "EMPTY": "Nothing to show yet. Your modules appear here when you get access to them",
+    "GREETING": "Welcome, {{name}}",
+    "GREETING_ANONYMOUS": "Welcome",
+    "UNAVAILABLE": "We could not load this right now",
+    "CARDS": {
+      "FAILED": {
+        "TITLE": "Your overview is taking a break",
+        "TEXT": "We could not load your overview. The other modules are still one click away"
+      },
+      "MY_DAY": {
+        "TITLE": "Your day at a glance",
+        "TEXT": "Know your shift and your work before the first coffee",
+        "SHIFT": "Shift today",
+        "NO_SHIFT": "No shift today",
+        "WORK_ORDERS": "Work orders today",
+        "DELAYED": "Running late",
+        "OPEN": "See my day",
+        "OPEN_TOOLTIP": "Open your schedule for today"
+      },
+      "CASES": {
+        "TITLE": "Never miss a failing machine",
+        "TEXT": "The signals of your machines become cases, and the alarms come first",
+        "OPEN_COUNT": "Open cases",
+        "ALARM_COUNT": "Alarms",
+        "OPEN": "Review cases",
+        "OPEN_TOOLTIP": "Open the maintenance cases"
+      },
+      "DRAFTS": {
+        "TITLE": "Ready-made work, waiting for you",
+        "TEXT": "The assistant and the ingest prepare drafts. Check them and apply them in one click",
+        "WORK_ORDER_COUNT": "Work order drafts",
+        "MACHINE_COUNT": "Machines with drafts",
+        "OPEN_WORK_ORDERS": "Review work order drafts",
+        "OPEN_WORK_ORDERS_TOOLTIP": "Open the pending work order drafts",
+        "OPEN_MACHINES": "Review machines",
+        "OPEN_MACHINES_TOOLTIP": "Open the machines and their drafts"
+      },
+      "MACHINES": {
+        "TITLE": "Your fleet, in one look",
+        "TEXT": "See which machines run, which get care, and which wait for you",
+        "OPERATIONAL": "Operational",
+        "IN_MAINTENANCE": "In maintenance",
+        "OUT_OF_SERVICE": "Out of service",
+        "OPEN": "Open machines",
+        "OPEN_TOOLTIP": "Open the list of machines"
+      },
+      "ASSISTANT": {
+        "TITLE": "Ask, and get answers from your own data",
+        "TEXT": "Your personal assistant knows your machines, cases, work orders, and manuals. Just ask",
+        "OPEN": "Ask the assistant",
+        "OPEN_TOOLTIP": "Open the personal assistant"
+      },
+      "UPLOADS": {
+        "TITLE": "Turn manuals into machine setups",
+        "TEXT": "Upload a manual or a datasheet, and HealthyFac proposes the machine, its metrics, and its statuses",
+        "OPEN": "Upload documents",
+        "OPEN_TOOLTIP": "Open the files of the company"
+      },
+      "INVITES": {
+        "TITLE": "Bring your team on board",
+        "TEXT": "Invite your staff by email. They get their role and their schedule from the first day",
+        "OPEN": "Invite employees",
+        "OPEN_TOOLTIP": "Open the employees and their invites"
+      },
+      "SHIFT_PLANNING": {
+        "TITLE": "Plan shifts in minutes",
+        "TEXT": "Set the weekly shifts of each employee, and the work orders find their place",
+        "OPEN": "Plan shifts",
+        "OPEN_TOOLTIP": "Open the employees to plan their shifts"
+      },
+      "RICH_TEXT": {
+        "TITLE": "Say it your way",
+        "TEXT": "Every description takes rich text: bold, lists, links, and images. Explain a file, a machine, or a work order the way you think"
+      },
+      "NOTIFICATIONS": {
+        "TITLE": "Stay in the loop",
+        "TEXT": "The bell at the top tells you what changed for you. The badge counts the unread ones, and the arrow takes you right to the item"
+      }
     }
   },
   "NOT_FOUND": {

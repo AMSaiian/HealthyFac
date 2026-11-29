@@ -17,10 +17,9 @@ import { AuthStore } from '@shared/security/auth-store/auth.store';
 import { Permission } from '@shared/security/permissions';
 
 import type { CaseColumn, CaseFilter, CaseSortColumn } from '@maintenance/case';
+import { CASES_PATH } from '@maintenance/case-links';
 import { CasesApi } from '@maintenance/cases-api';
 import { INITIAL_GRID, toSearchBody } from '@maintenance/list/cases-grid.store.utils';
-
-const CASES_PATH = '/maintenance/cases';
 
 export const CasesGridStore = signalStore(
   withGridState<CaseFilter, CaseSortColumn, CaseColumn>(INITIAL_GRID),
