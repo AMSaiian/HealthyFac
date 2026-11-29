@@ -15,6 +15,13 @@ public sealed record SmtpOptions
 
     public SmtpSecurity Security { get; init; } = SmtpSecurity.StartTls;
 
+    /// <summary>
+    /// MailKit checks the revocation of the server certificate while this is <see langword="true"/>. The Mailpit
+    /// setups set <see langword="false"/>, because an mkcert certificate has no CRL or OCSP address. Every other
+    /// deployment keeps the default.
+    /// </summary>
+    public bool IsRevocationCheckEnabled { get; init; } = true;
+
     public string? UserName { get; init; }
 
     public string? Password { get; init; }

@@ -1,9 +1,12 @@
 using System.Diagnostics;
 using HealthyFac.Shared.Application.Observability;
+using HealthyFac.Shared.Infrastructure.Email;
+using HealthyFac.Shared.Infrastructure.Email.Smtp;
 using HealthyFac.Shared.IntegrationTests.Email.Data;
 using HealthyFac.Shared.IntegrationTests.Email.Smtp.Data;
 using HealthyFac.Testing.Features;
 using HealthyFac.Testing.Tracing;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace HealthyFac.Shared.IntegrationTests.Email.Smtp;
 
@@ -75,4 +78,50 @@ public sealed class SmtpEmailSenderTests(MailpitFixture fixture) : IClassFixture
         message.FromAddress.Should().Be(EmailTestData.FromAddress);
         message.FromName.Should().Be(EmailTestData.FromName);
     }
+
+    [Fact]
+    public async Task SendAsync_WithoutTls_FailsAgainstMailpit()
+    {
+        var sender = CreateSender(
+            new SmtpOptions
+            {
+                Host = _fixture.Server.SmtpHost,
+                Port = _fixture.Server.SmtpPort,
+                Security = SmtpSecurity.None,
+                TimeoutSeconds = EmailConstants.Timeout.MinSeconds,
+            });
+
+        var act = () => sender.SendAsync(
+            EmailTestData.MessageFor(EmailTestData.PlainRecipient),
+            CancellationToken.None);
+
+        await act.Should().ThrowAsync<TimeoutException>();
+        var messages = await _fixture.Server.GetMessagesAsync();
+
+        messages.Should().NotContain(stored => stored.To.Contains(EmailTestData.PlainRecipient));
+    }
+
+    [Fact]
+    public async Task SendAsync_WithRevocationCheck_FailsOnMkcertCertificate()
+    {
+        var sender = CreateSender(
+            new SmtpOptions
+            {
+                Host = _fixture.Server.SmtpHost,
+                Port = _fixture.Server.SmtpPort,
+                Security = SmtpSecurity.SslOnConnect,
+            });
+
+        var act = () => sender.SendAsync(
+            EmailTestData.MessageFor(EmailTestData.RevocationRecipient),
+            CancellationToken.None);
+
+        await act.Should().ThrowAsync<Exception>().WithMessage("*revocation*");
+        var messages = await _fixture.Server.GetMessagesAsync();
+
+        messages.Should().NotContain(stored => stored.To.Contains(EmailTestData.RevocationRecipient));
+    }
+
+    private static SmtpEmailSender CreateSender(SmtpOptions smtp) =>
+        SmtpSenders.Create(smtp, NullLogger<SmtpEmailSender>.Instance);
 }

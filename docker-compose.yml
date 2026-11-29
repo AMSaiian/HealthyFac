@@ -65,6 +65,15 @@ services:
       KC_HOSTNAME_ADMIN: http://localhost:${KEYCLOAK_PORT:-8081}
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       KC_PROXY_HEADERS: xforwarded
+    # Keycloak loads the files of conf/truststores as trusted roots, so it trusts the Mailpit certificate of the mkcert
+    # root for the realm SMTP server.
+    volumes:
+      - type: bind
+        source: ./docker/certs/mkcert-root-ca.pem
+        target: /opt/keycloak/conf/truststores/mkcert-root-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
     ports:
       - "${KEYCLOAK_PORT:-8081}:8080"
     # The image has no curl. Bash opens a TCP connection to the management port and reads the readiness answer.
@@ -224,10 +233,28 @@ services:
     # `docker compose down -v` removes them. The image has no /data directory, and a new volume at /data belongs to
     # root, so Mailpit (user 65534) gets "permission denied" there. The volume mounts at /tmp instead: the image
     # directory /tmp has mode 1777, and Docker copies that mode into a new named volume, so user 65534 can write.
+    # Mailpit accepts only implicit TLS on the SMTP port, as the Resend relay does on port 465. scripts/new-mailpit-cert.ps1
+    # creates the certificate files (docker/certs/README.md). The long form of the binds stops `up` with an error when a
+    # file is missing, so Docker creates no folder in its place.
     environment:
       MP_DATABASE: /tmp/mailpit.db
+      MP_SMTP_TLS_CERT: /certs/mailpit.pem
+      MP_SMTP_TLS_KEY: /certs/mailpit-key.pem
+      MP_SMTP_REQUIRE_TLS: "true"
     volumes:
       - mailpit-data:/tmp
+      - type: bind
+        source: ./docker/certs/mailpit.pem
+        target: /certs/mailpit.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./docker/certs/mailpit-key.pem
+        target: /certs/mailpit-key.pem
+        read_only: true
+        bind:
+          create_host_path: false
     ports:
       - "${MAILPIT_UI_PORT:-8025}:8025"
       - "${MAILPIT_SMTP_PORT:-1025}:1025"
@@ -257,10 +284,18 @@ services:
       # The fixed values of the Compose network (docker/config/README.md). The service reads the file as
       # appsettings.Deployment.json; an environment variable below still overrides it.
       - ./docker/config/core.json:/app/appsettings.Deployment.json:ro
+      - type: bind
+        source: ./docker/certs/mkcert-root-ca.pem
+        target: /certs/ca/mkcert-root-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      # .NET reads the trusted roots from SSL_CERT_DIR; the system folder stays first.
+      SSL_CERT_DIR: /etc/ssl/certs:/certs/ca
       ConnectionStrings__Database: >-
         Host=postgres;Port=5432;Database=${POSTGRES_DB:-healthyfac_core};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
       IdEncryption__Keys__0__Key: ${IdEncryption__Keys__0__Key:?set IdEncryption__Keys__0__Key in .env}
@@ -327,7 +362,15 @@ services:
       - ./docker/config/document.json:/app/services/document/appsettings.Deployment.json:ro
       - ./docker/config/insights.json:/app/services/insights/appsettings.Deployment.json:ro
       - ./docker/config/auth.json:/app/services/auth/appsettings.Deployment.json:ro
+      - type: bind
+        source: ./docker/certs/mkcert-root-ca.pem
+        target: /certs/ca/mkcert-root-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
     environment:
+      # .NET reads the trusted roots from SSL_CERT_DIR; the system folder stays first.
+      SSL_CERT_DIR: /etc/ssl/certs:/certs/ca
       Services__Core__ConnectionStrings__Database: >-
         Host=postgres;Port=5432;Database=${POSTGRES_DB:-healthyfac_core};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
       Services__Core__ConnectionStrings__RabbitMq: >-

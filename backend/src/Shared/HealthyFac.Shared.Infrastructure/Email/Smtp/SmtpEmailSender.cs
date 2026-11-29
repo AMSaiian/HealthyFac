@@ -21,6 +21,7 @@ namespace HealthyFac.Shared.Infrastructure.Email.Smtp;
 /// so a disconnect failure does not change it. The span holds no recipient, subject, or body. Each SMTP operation
 /// has the timeout <see cref="SmtpOptions.TimeoutSeconds"/>, because the send runs inside the inbox transaction,
 /// and a stalled server holds the row lock until the timeout.
+/// The revocation check of the server certificate follows <see cref="SmtpOptions.IsRevocationCheckEnabled"/>.
 /// </remarks>
 /// <param name="options">The validated SMTP settings.</param>
 /// <param name="emailOptions">The validated sender address of the deployment.</param>
@@ -46,6 +47,7 @@ public sealed class SmtpEmailSender(
         {
             using var client = new SmtpClient();
             client.Timeout = (int)TimeSpan.FromSeconds(smtp.TimeoutSeconds).TotalMilliseconds;
+            client.CheckCertificateRevocation = smtp.IsRevocationCheckEnabled;
             await client.ConnectAsync(smtp.Host, smtp.Port, MapSecurity(smtp.Security), cancellationToken);
 
             if (!string.IsNullOrWhiteSpace(smtp.UserName) && smtp.Password is { } password)

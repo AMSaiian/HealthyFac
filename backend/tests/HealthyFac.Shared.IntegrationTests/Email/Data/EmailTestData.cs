@@ -13,6 +13,8 @@ public static class EmailTestData
     public const int ShortTimeoutSeconds = 1;
     public const string SpanRecipient = "span-check@example.test";
     public const string FromCheckRecipient = "from-check@example.test";
+    public const string PlainRecipient = "plain-check@example.test";
+    public const string RevocationRecipient = "revocation-check@example.test";
     public const string ParentName = "test-parent";
 
     public static readonly TimeSpan TimeoutTolerance = TimeSpan.FromSeconds(seconds: 15);

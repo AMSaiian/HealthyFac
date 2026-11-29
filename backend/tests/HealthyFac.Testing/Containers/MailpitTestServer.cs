@@ -8,7 +8,8 @@ namespace HealthyFac.Testing.Containers;
 
 /// <summary>
 /// Runs a Mailpit container for integration tests, with the image from <see cref="TestImages"/>. Mailpit accepts
-/// every email on its SMTP port and lists the messages through its HTTP API.
+/// only implicit TLS on its SMTP port, with the mkcert certificate of <c>docker/certs</c>
+/// (<see cref="MailpitCertificates"/>), and lists the messages through its HTTP API.
 /// </summary>
 public sealed class MailpitTestServer : IAsyncDisposable
 {
@@ -16,11 +17,12 @@ public sealed class MailpitTestServer : IAsyncDisposable
     /// The name under which a container on the same network reaches Mailpit: the <c>mailpit</c> service of
     /// <c>docker-compose.yml</c>, which the SMTP server of the realm file names.
     /// </summary>
-    private const string NetworkAlias = "mailpit";
+    internal const string NetworkAlias = "mailpit";
 
-    private const ushort SmtpContainerPort = 1025;
+    internal const ushort SmtpContainerPort = 1025;
 
     private const ushort ApiContainerPort = 8025;
+    private const string CertificateDirectory = "/certs/";
     private const string ReadinessPath = "/livez";
     private const string MessagesPath = "/api/v1/messages";
     private const string MessagePathFormat = "/api/v1/message/{0}";
@@ -108,6 +110,13 @@ public sealed class MailpitTestServer : IAsyncDisposable
         new ContainerBuilder(TestImages.Mailpit)
             .WithPortBinding(SmtpContainerPort, assignRandomHostPort: true)
             .WithPortBinding(ApiContainerPort, assignRandomHostPort: true)
+            .WithResourceMapping(
+                MailpitCertificates.Find(MailpitCertificates.CertificateFileName), CertificateDirectory)
+            .WithResourceMapping(MailpitCertificates.Find(MailpitCertificates.KeyFileName), CertificateDirectory)
+            .WithEnvironment(
+                name: "MP_SMTP_TLS_CERT", $"{CertificateDirectory}{MailpitCertificates.CertificateFileName}")
+            .WithEnvironment(name: "MP_SMTP_TLS_KEY", $"{CertificateDirectory}{MailpitCertificates.KeyFileName}")
+            .WithEnvironment(name: "MP_SMTP_REQUIRE_TLS", bool.TrueString.ToLowerInvariant())
             .WithWaitStrategy(
                 Wait.ForUnixContainer()
                     .UntilHttpRequestIsSucceeded(request => request

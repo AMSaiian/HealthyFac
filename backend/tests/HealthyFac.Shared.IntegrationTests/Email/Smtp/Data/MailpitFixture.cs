@@ -28,7 +28,8 @@ public sealed class MailpitFixture : IAsyncLifetime
                 {
                     [$"{SmtpOptions.SectionName}:{nameof(SmtpOptions.Host)}"] = _server.SmtpHost,
                     [$"{SmtpOptions.SectionName}:{nameof(SmtpOptions.Port)}"] = _server.SmtpPort.ToString(),
-                    [$"{SmtpOptions.SectionName}:{nameof(SmtpOptions.Security)}"] = nameof(SmtpSecurity.None),
+                    [$"{SmtpOptions.SectionName}:{nameof(SmtpOptions.Security)}"] = nameof(SmtpSecurity.SslOnConnect),
+                    [$"{SmtpOptions.SectionName}:{nameof(SmtpOptions.IsRevocationCheckEnabled)}"] = bool.FalseString,
                     [$"{EmailOptions.SectionName}:{nameof(EmailOptions.Provider)}"] = nameof(EmailProvider.Smtp),
                     [$"{EmailOptions.SectionName}:{nameof(EmailOptions.FromAddress)}"] = EmailTestData.FromAddress,
                     [$"{EmailOptions.SectionName}:{nameof(EmailOptions.FromName)}"] = EmailTestData.FromName,
