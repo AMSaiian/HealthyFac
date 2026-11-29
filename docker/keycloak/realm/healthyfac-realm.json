@@ -18,10 +18,15 @@
   "refreshTokenMaxReuse": 0,
   "passwordPolicy": "length(12) and notUsername",
   "smtpServer": {
-    "host": "mailpit",
-    "port": "1025",
-    "from": "noreply@healthyfac.local",
-    "fromDisplayName": "HealthyFac"
+    "host": "${KEYCLOAK_SMTP_HOST}",
+    "port": "${KEYCLOAK_SMTP_PORT}",
+    "ssl": "${KEYCLOAK_SMTP_SSL}",
+    "starttls": "false",
+    "auth": "${KEYCLOAK_SMTP_AUTH}",
+    "user": "${KEYCLOAK_SMTP_USER}",
+    "password": "${KEYCLOAK_SMTP_PASSWORD}",
+    "from": "${EMAIL_FROM_ADDRESS}",
+    "fromDisplayName": "${EMAIL_FROM_NAME}"
   },
   "components": {
     "org.keycloak.userprofile.UserProfileProvider": [

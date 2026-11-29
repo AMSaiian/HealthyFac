@@ -2,7 +2,7 @@ namespace HealthyFac.Shared.Application.Email;
 
 /// <summary>
 /// Sends one email through the mail provider of the deployment. The host picks the implementation at registration
-/// (see <c>AddSmtpEmail</c>), so a use case does not depend on a provider.
+/// (see <c>AddEmail</c>), so a use case does not depend on a provider.
 /// </summary>
 public interface IEmailSender
 {

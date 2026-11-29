@@ -8,7 +8,8 @@ namespace HealthyFac.Testing.Containers;
 
 /// <summary>
 /// Runs a Mailpit container for integration tests, with the image from <see cref="TestImages"/>. Mailpit accepts
-/// every email on its SMTP port and lists the messages through its HTTP API.
+/// only implicit TLS on its SMTP port, with the mkcert certificate of <c>docker/certs</c>
+/// (<see cref="MailpitCertificates"/>), and lists the messages through its HTTP API.
 /// </summary>
 public sealed class MailpitTestServer : IAsyncDisposable
 {
@@ -16,11 +17,12 @@ public sealed class MailpitTestServer : IAsyncDisposable
     /// The name under which a container on the same network reaches Mailpit: the <c>mailpit</c> service of
     /// <c>docker-compose.yml</c>, which the SMTP server of the realm file names.
     /// </summary>
-    private const string NetworkAlias = "mailpit";
+    internal const string NetworkAlias = "mailpit";
 
-    private const ushort SmtpContainerPort = 1025;
+    internal const ushort SmtpContainerPort = 1025;
 
     private const ushort ApiContainerPort = 8025;
+    private const string CertificateDirectory = "/certs/";
     private const string ReadinessPath = "/livez";
     private const string MessagesPath = "/api/v1/messages";
     private const string MessagePathFormat = "/api/v1/message/{0}";
@@ -71,7 +73,9 @@ public sealed class MailpitTestServer : IAsyncDisposable
                 .Select(message => new MailpitMessage(
                     message.Id,
                     [.. message.To.Select(address => address.Address)],
-                    message.Subject)),
+                    message.Subject,
+                    message.From.Address,
+                    message.From.Name)),
         ];
     }
 
@@ -106,6 +110,13 @@ public sealed class MailpitTestServer : IAsyncDisposable
         new ContainerBuilder(TestImages.Mailpit)
             .WithPortBinding(SmtpContainerPort, assignRandomHostPort: true)
             .WithPortBinding(ApiContainerPort, assignRandomHostPort: true)
+            .WithResourceMapping(
+                MailpitCertificates.Find(MailpitCertificates.CertificateFileName), CertificateDirectory)
+            .WithResourceMapping(MailpitCertificates.Find(MailpitCertificates.KeyFileName), CertificateDirectory)
+            .WithEnvironment(
+                name: "MP_SMTP_TLS_CERT", $"{CertificateDirectory}{MailpitCertificates.CertificateFileName}")
+            .WithEnvironment(name: "MP_SMTP_TLS_KEY", $"{CertificateDirectory}{MailpitCertificates.KeyFileName}")
+            .WithEnvironment(name: "MP_SMTP_REQUIRE_TLS", bool.TrueString.ToLowerInvariant())
             .WithWaitStrategy(
                 Wait.ForUnixContainer()
                     .UntilHttpRequestIsSucceeded(request => request
@@ -131,6 +142,9 @@ public sealed class MailpitTestServer : IAsyncDisposable
         [JsonPropertyName(name: "ID")]
         public required string Id { get; init; }
 
+        [JsonPropertyName(name: "From")]
+        public required MailpitAddress From { get; init; }
+
         [JsonPropertyName(name: "To")]
         public required IReadOnlyList<MailpitAddress> To { get; init; }
 
@@ -142,6 +156,9 @@ public sealed class MailpitTestServer : IAsyncDisposable
     {
         [JsonPropertyName(name: "Address")]
         public required string Address { get; init; }
+
+        [JsonPropertyName(name: "Name")]
+        public required string Name { get; init; }
     }
 
     private sealed record MailpitMessageDetail
@@ -160,4 +177,12 @@ public sealed class MailpitTestServer : IAsyncDisposable
 /// <param name="Id">The Mailpit message ID.</param>
 /// <param name="To">The recipient addresses.</param>
 /// <param name="Subject">The subject line.</param>
-public sealed record MailpitMessage(string Id, IReadOnlyList<string> To, string Subject);
+/// <param name="FromAddress">The sender address.</param>
+/// <param name="FromName">The sender display name.</param>
+public sealed record MailpitMessage(
+    string Id,
+    IReadOnlyList<string> To,
+    string Subject,
+    string FromAddress,
+    string FromName
+);

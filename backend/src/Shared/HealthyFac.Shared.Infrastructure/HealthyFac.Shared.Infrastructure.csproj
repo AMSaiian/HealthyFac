@@ -25,6 +25,7 @@
     <PackageReference Include="Rebus" />
     <PackageReference Include="Rebus.RabbitMq" />
     <PackageReference Include="Rebus.ServiceProvider" />
+    <PackageReference Include="Resend" />
     <PackageReference Include="StackExchange.Redis" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" />
   </ItemGroup>

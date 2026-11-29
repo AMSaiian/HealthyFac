@@ -7,7 +7,8 @@
   "Smtp": {
     "Host": "mailpit",
     "Port": 1025,
-    "Security": "None"
+    "Security": "SslOnConnect",
+    "IsRevocationCheckEnabled": false
   },
   "Jwt": {
     "MetadataAddress": "http://keycloak:8080/realms/healthyfac/.well-known/openid-configuration",

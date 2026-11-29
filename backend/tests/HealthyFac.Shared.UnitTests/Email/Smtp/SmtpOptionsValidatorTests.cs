@@ -1,8 +1,8 @@
-using HealthyFac.Shared.Infrastructure.Email;
-using HealthyFac.Shared.UnitTests.Email.Data;
+using HealthyFac.Shared.Infrastructure.Email.Smtp;
+using HealthyFac.Shared.UnitTests.Email.Smtp.Data;
 using HealthyFac.Testing.Features;
 
-namespace HealthyFac.Shared.UnitTests.Email;
+namespace HealthyFac.Shared.UnitTests.Email.Smtp;
 
 [Feature(TestFeatures.Companies)]
 public sealed class SmtpOptionsValidatorTests

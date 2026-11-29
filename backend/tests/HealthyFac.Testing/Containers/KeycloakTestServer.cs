@@ -27,6 +27,30 @@ public sealed class KeycloakTestServer : IAsyncDisposable
     /// </summary>
     public const string HostGatewayName = "host.docker.internal";
 
+    /// <summary>The sender address of the Keycloak email in <see cref="MailpitSmtpEnvironment"/>.</summary>
+    public const string MailpitFromAddress = "noreply@healthyfac.local";
+
+    /// <summary>The sender name of the Keycloak email in <see cref="MailpitSmtpEnvironment"/>.</summary>
+    public const string MailpitFromName = "HealthyFac";
+
+    /// <summary>
+    /// The values of the <c>smtpServer</c> placeholders of the realm file, pointing at Mailpit. The user and the
+    /// password are not blank, because <see cref="StartAsync"/> rejects a blank value, and Keycloak ignores both
+    /// while <c>auth</c> is <c>false</c>. Mailpit accepts only implicit TLS, so <c>ssl</c> is <c>true</c>: Keycloak
+    /// trusts the Mailpit certificate through the mkcert root in <c>conf/truststores</c>.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> MailpitSmtpEnvironment { get; } = new Dictionary<string, string>
+    {
+        ["KEYCLOAK_SMTP_HOST"] = MailpitTestServer.NetworkAlias,
+        ["KEYCLOAK_SMTP_PORT"] = MailpitTestServer.SmtpContainerPort.ToString(),
+        ["KEYCLOAK_SMTP_SSL"] = "true",
+        ["KEYCLOAK_SMTP_AUTH"] = "false",
+        ["KEYCLOAK_SMTP_USER"] = "unused",
+        ["KEYCLOAK_SMTP_PASSWORD"] = "unused",
+        ["EMAIL_FROM_ADDRESS"] = MailpitFromAddress,
+        ["EMAIL_FROM_NAME"] = MailpitFromName,
+    };
+
     private const string HostGatewayAddress = "host-gateway";
     private const string AdminUsername = "admin";
     private const string AdminPassword = "test-admin-password";
@@ -43,6 +67,7 @@ public sealed class KeycloakTestServer : IAsyncDisposable
     private const string KeycloakNetworkAlias = "keycloak";
     private const string KeycloakInternalAddress = $"http://{KeycloakNetworkAlias}:8080";
     private const string ConfigDirectory = "/config";
+    private const string TruststoreDirectory = "/opt/keycloak/conf/truststores/";
     private const string TokenPathFormat = "realms/{0}/protocol/openid-connect/token";
     private const string ClientsPath = $"admin/realms/{RealmName}/clients";
     private const string UsersPath = $"admin/realms/{RealmName}/users";
@@ -130,6 +155,7 @@ public sealed class KeycloakTestServer : IAsyncDisposable
             .WithNetwork(network)
             .WithNetworkAliases(KeycloakNetworkAlias)
             .WithRealm(KeycloakFiles.FindTestFile(BootstrapFileName))
+            .WithResourceMapping(MailpitCertificates.Find(MailpitCertificates.RootCaFileName), TruststoreDirectory)
             .WithEnvironment(environment.Where(IsKeycloakVariable).ToDictionary())
             .Build();
 

@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MimeKit;
 
-namespace HealthyFac.Shared.Infrastructure.Email;
+namespace HealthyFac.Shared.Infrastructure.Email.Smtp;
 
 /// <summary>
 /// Sends email through an SMTP server with MailKit. It opens one connection for each message, so it holds no state
@@ -21,18 +21,25 @@ namespace HealthyFac.Shared.Infrastructure.Email;
 /// so a disconnect failure does not change it. The span holds no recipient, subject, or body. Each SMTP operation
 /// has the timeout <see cref="SmtpOptions.TimeoutSeconds"/>, because the send runs inside the inbox transaction,
 /// and a stalled server holds the row lock until the timeout.
+/// The revocation check of the server certificate follows <see cref="SmtpOptions.IsRevocationCheckEnabled"/>.
 /// </remarks>
 /// <param name="options">The validated SMTP settings.</param>
+/// <param name="emailOptions">The validated sender address of the deployment.</param>
 /// <param name="logger">Logs a failed disconnect.</param>
-public sealed class SmtpEmailSender(IOptions<SmtpOptions> options, ILogger<SmtpEmailSender> logger) : IEmailSender
+public sealed class SmtpEmailSender(
+    IOptions<SmtpOptions> options,
+    IOptions<EmailOptions> emailOptions,
+    ILogger<SmtpEmailSender> logger
+) : IEmailSender
 {
     private readonly IOptions<SmtpOptions> _options = options;
+    private readonly IOptions<EmailOptions> _emailOptions = emailOptions;
     private readonly ILogger<SmtpEmailSender> _logger = logger;
 
     public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
     {
         var smtp = _options.Value;
-        var mimeMessage = CreateMimeMessage(smtp, message);
+        var mimeMessage = CreateMimeMessage(_emailOptions.Value, message);
 
         using var activity = EmailActivitySource.Instance.StartActivity(ObservabilityConstants.Spans.EmailSend);
 
@@ -40,6 +47,7 @@ public sealed class SmtpEmailSender(IOptions<SmtpOptions> options, ILogger<SmtpE
         {
             using var client = new SmtpClient();
             client.Timeout = (int)TimeSpan.FromSeconds(smtp.TimeoutSeconds).TotalMilliseconds;
+            client.CheckCertificateRevocation = smtp.IsRevocationCheckEnabled;
             await client.ConnectAsync(smtp.Host, smtp.Port, MapSecurity(smtp.Security), cancellationToken);
 
             if (!string.IsNullOrWhiteSpace(smtp.UserName) && smtp.Password is { } password)
@@ -71,11 +79,11 @@ public sealed class SmtpEmailSender(IOptions<SmtpOptions> options, ILogger<SmtpE
         }
     }
 
-    private static MimeMessage CreateMimeMessage(SmtpOptions smtp, EmailMessage message)
+    private static MimeMessage CreateMimeMessage(EmailOptions email, EmailMessage message)
     {
         var body = new BodyBuilder { TextBody = message.TextBody, HtmlBody = message.HtmlBody };
         var mimeMessage = new MimeMessage { Subject = message.Subject, Body = body.ToMessageBody() };
-        mimeMessage.From.Add(new MailboxAddress(smtp.FromName, smtp.FromAddress));
+        mimeMessage.From.Add(new MailboxAddress(email.FromName, email.FromAddress));
         mimeMessage.To.Add(MailboxAddress.Parse(message.To));
 
         return mimeMessage;

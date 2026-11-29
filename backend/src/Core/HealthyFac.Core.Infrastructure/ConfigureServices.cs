@@ -94,7 +94,7 @@ public static class ConfigureServices
 
             services.AddSingleton<IInviteTokenService, HmacInviteTokenService>();
 
-            services.AddSmtpEmail(configuration);
+            services.AddEmail(configuration);
 
             services.AddValidatedOptions<InviteLinkOptions, InviteLinkOptionsValidator>(
                 InviteLinkOptions.SectionName, configuration);

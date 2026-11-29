@@ -37,6 +37,7 @@
 #     127.0.0.1 <api|auth|app>.s<n>.hfverify.test for every slot n (a missing name makes `up` print the full line)
 # - mkcert must be installed (docker/certs/README.md). The script creates the wildcard certificate for
 #   *.s<n>.hfverify.test for every slot when it is missing or lacks a slot name.
+# - The script creates the Mailpit certificate files with mkcert when they are missing (scripts/new-mailpit-cert.ps1).
 # - .env must exist in the worktree or in the main checkout (copy .env.example).
 #Requires -Version 7.4
 param(
@@ -192,22 +193,9 @@ function Assert-HostNames([string[]]$hostNames) {
   }
 }
 
-function Get-CertificateDnsNames {
-  if (-not ((Test-Path $certFile) -and (Test-Path $keyFile))) { return @() }
-  $certificate = [System.Security.Cryptography.X509Certificates.X509Certificate2]::CreateFromPemFile($certFile, $keyFile)
-  try {
-    $extension = $certificate.Extensions |
-      Where-Object { $_ -is [System.Security.Cryptography.X509Certificates.X509SubjectAlternativeNameExtension] } |
-      Select-Object -First 1
-    if (-not $extension) { return @() }
-    return @($extension.EnumerateDnsNames())
-  }
-  finally { $certificate.Dispose() }
-}
-
 function Assert-Certificate {
   $wanted = $SlotNumbers | ForEach-Object { "*.$((Get-VerifySlotValues -Slot $_).Domain)" }
-  $present = @(Get-CertificateDnsNames)
+  $present = @(Get-CertificateNames -CertFile $certFile -KeyFile $keyFile)
   if (-not ($wanted | Where-Object { $_ -notin $present })) { return }
   if (-not (Get-Command mkcert -ErrorAction SilentlyContinue)) {
     Write-Error 'The verify certificate is missing or lacks a slot name, and mkcert is not installed. See docker/certs/README.md.'
@@ -303,6 +291,7 @@ switch ($Command) {
     $config = Get-ResolvedConfig
     Assert-HostNames (Get-SlotHostNames @($slotNumber))
     Assert-Certificate
+    & (Join-Path $PSScriptRoot 'new-mailpit-cert.ps1')
     Assert-PortFree $config.GatewayPort 'the gateway port'
     Assert-PortFree $config.MailpitPort 'the Mailpit port'
     Assert-PortFree $values.GrafanaPort 'the Grafana port'

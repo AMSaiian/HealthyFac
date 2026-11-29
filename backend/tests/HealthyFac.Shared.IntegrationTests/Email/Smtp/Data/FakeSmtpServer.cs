@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 
-namespace HealthyFac.Shared.IntegrationTests.Email.Data;
+namespace HealthyFac.Shared.IntegrationTests.Email.Smtp.Data;
 
 /// <summary>
 /// A minimal SMTP server on the loopback address for failure tests. It reaches cases that Mailpit cannot reach: a

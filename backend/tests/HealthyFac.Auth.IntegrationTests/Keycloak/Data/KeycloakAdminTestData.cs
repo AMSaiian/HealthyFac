@@ -1,5 +1,6 @@
 using Bogus;
 using HealthyFac.Auth.Application.Identities.IdentityAdmin;
+using HealthyFac.Testing.Containers;
 
 namespace HealthyFac.Auth.IntegrationTests.Keycloak.Data;
 
@@ -37,7 +38,9 @@ public static class KeycloakAdminTestData
 
     public static readonly Guid SupervisorEmployeeId = Guid.Parse(input: "0190f3a0-0000-7000-8000-000000000003");
 
-    public static IReadOnlyDictionary<string, string> RealmEnvironment { get; } = new Dictionary<string, string>
+    public static IReadOnlyDictionary<string, string> RealmEnvironment { get; } = new Dictionary<string, string>(
+        KeycloakTestServer.MailpitSmtpEnvironment
+    )
     {
         ["HEALTHYFAC_SPA_URL"] = SpaUrl,
         ["HEALTHYFAC_TEST_COMPANY_ID"] = CompanyId.ToString(),

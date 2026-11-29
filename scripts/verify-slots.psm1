@@ -204,4 +204,20 @@ function Get-VerifyTelemetryUsageError {
   return $null
 }
 
-Export-ModuleMember -Function Get-VerifyUpComposeCalls, Get-VerifyTelemetryUsageError, Get-SeedSignIn, Get-VerifySlotLocks, Request-VerifySlotLock, Get-StaleVerifySlotLocks, Merge-VerifyOwners, Assert-VerifySlot, Get-VerifySlotNumbers, Get-VerifySlotValues, ConvertTo-VerifyProjects, Select-VerifySlot, Resolve-VerifyEnvFile
+# The DNS names and the IP addresses of the subject alternative name extension of a certificate, as strings. The list is
+# empty when a file is missing or the certificate has no such extension.
+function Get-CertificateNames {
+  param([Parameter(Mandatory)][string]$CertFile, [Parameter(Mandatory)][string]$KeyFile)
+  if (-not ((Test-Path $CertFile) -and (Test-Path $KeyFile))) { return @() }
+  $certificate = [System.Security.Cryptography.X509Certificates.X509Certificate2]::CreateFromPemFile($CertFile, $KeyFile)
+  try {
+    $extension = $certificate.Extensions |
+      Where-Object { $_ -is [System.Security.Cryptography.X509Certificates.X509SubjectAlternativeNameExtension] } |
+      Select-Object -First 1
+    if (-not $extension) { return @() }
+    return @($extension.EnumerateDnsNames()) + @($extension.EnumerateIPAddresses() | ForEach-Object { $_.ToString() })
+  }
+  finally { $certificate.Dispose() }
+}
+
+Export-ModuleMember -Function Get-CertificateNames, Get-VerifyUpComposeCalls, Get-VerifyTelemetryUsageError, Get-SeedSignIn, Get-VerifySlotLocks, Request-VerifySlotLock, Get-StaleVerifySlotLocks, Merge-VerifyOwners, Assert-VerifySlot, Get-VerifySlotNumbers, Get-VerifySlotValues, ConvertTo-VerifyProjects, Select-VerifySlot, Resolve-VerifyEnvFile

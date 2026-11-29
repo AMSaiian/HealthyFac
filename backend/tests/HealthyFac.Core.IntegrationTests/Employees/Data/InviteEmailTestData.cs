@@ -4,6 +4,9 @@ public static class InviteEmailTestData
 {
     public const string OpenInviteEmail = "email-open@plant.com";
     public const string RenewedInviteEmail = "email-renewed@plant.com";
+    public const string KeyedInviteEmail = "email-keyed@plant.com";
+    public const string RepeatedInviteEmail = "email-repeated@plant.com";
+    public const string RenewedKeyInviteEmail = "email-renewed-key@plant.com";
     public const string AcceptedInviteEmail = "email-accepted@plant.com";
     public const string UnknownInviteEmail = "email-unknown@plant.com";
     public const string ExpiredInviteEmail = "email-expired@plant.com";

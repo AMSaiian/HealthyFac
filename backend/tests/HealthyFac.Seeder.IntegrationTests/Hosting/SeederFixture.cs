@@ -5,6 +5,7 @@ using HealthyFac.Insights.Infrastructure.Database;
 using HealthyFac.Seeder.Accounts;
 using HealthyFac.Seeder.ServiceHosts;
 using HealthyFac.Seeder.Timeline;
+using HealthyFac.Shared.Infrastructure.Email.Smtp;
 using HealthyFac.Telemetry.Infrastructure.Database;
 using HealthyFac.Testing.Containers;
 using HealthyFac.Testing.Persistence;
@@ -213,8 +214,11 @@ public sealed class SeederFixture : IAsyncLifetime, IResetBeforeEachTest
             case "core":
                 Set(key: "InviteTokens:LifetimeHours", value: "72");
                 Set(key: "InviteTokens:Keys:0:Secret", SeederTestData.InviteTokenSecret);
+                Set(key: "Email:Provider", value: "Smtp");
                 Set(key: "Smtp:Host", _mailpit.SmtpHost);
                 Set(key: "Smtp:Port", _mailpit.SmtpPort.ToString());
+                Set(key: "Smtp:Security", nameof(SmtpSecurity.SslOnConnect));
+                Set(key: "Smtp:IsRevocationCheckEnabled", bool.FalseString);
 
                 break;
             case "document":

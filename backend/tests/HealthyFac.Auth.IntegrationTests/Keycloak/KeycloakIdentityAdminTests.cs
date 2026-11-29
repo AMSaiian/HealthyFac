@@ -3,6 +3,7 @@ using HealthyFac.Auth.Application.Identities.IdentityAdmin;
 using HealthyFac.Auth.Application.Locales;
 using HealthyFac.Auth.IntegrationTests.Identities.Data;
 using HealthyFac.Auth.IntegrationTests.Keycloak.Data;
+using HealthyFac.Testing.Containers;
 using HealthyFac.Testing.Features;
 
 namespace HealthyFac.Auth.IntegrationTests.Keycloak;
@@ -146,6 +147,8 @@ public sealed class KeycloakIdentityAdminTests(ProvisioningFixture fixture)
         var message = await _fixture.WaitForMailToAsync(identity.Email);
 
         message.To.Should().ContainSingle().Which.Should().Be(identity.Email);
+        message.FromAddress.Should().Be(KeycloakTestServer.MailpitFromAddress);
+        message.FromName.Should().Be(KeycloakTestServer.MailpitFromName);
     }
 
     [Fact]

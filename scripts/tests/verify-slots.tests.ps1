@@ -11,6 +11,8 @@
 # - Settings split (docker/config/README.md): each .NET service of docker-compose.yml mounts its docker/config file,
 #   has no fixed "__" entry in its environment, and its file names no secret.
 # - Compose: slot 2 renders slot 2 names, ports, and URLs; no VERIFY_SLOT fails with the ":?" message.
+# - Mailpit certificate (scripts/new-mailpit-cert.ps1): creates the 3 files with a test mkcert, changes nothing when they
+#   are complete, renews an incomplete certificate, copies a missing root, and fails without mkcert.
 # - SPA build: spa builds the Angular development configuration by default, and production with
 #   HEALTHYFAC_SPA_BUILD=production.
 # Run:  pwsh scripts/tests/verify-slots.tests.ps1
@@ -235,19 +237,12 @@ foreach ($settingsFile in $grpcSettings) {
   Assert-That ([bool]($dockerfileText -match "(?m)^EXPOSE[\d ]*\b$grpcPort\b")) "$serviceName exposes the gRPC port $grpcPort"
 }
 
-Write-Host 'Compose'
-$composeArgs = @(
-  'compose', '-p', 'healthyfac-verify-2', '--profile', 'simulator', '--project-directory', $repo,
-  '--env-file', (Join-Path $repo '.env.example'), '--env-file', (Join-Path $repo '.env.verify'),
-  '-f', (Join-Path $repo 'docker-compose.yml'), '-f', (Join-Path $repo 'docker\verify\docker-compose.verify.yml'),
-  'config', '--format', 'json'
+$slotVariableNames = @(
+  'VERIFY_SLOT', 'HEALTHYFAC_DOMAIN', 'GATEWAY_PORT', 'MAILPIT_UI_PORT', 'GRAFANA_PORT', 'RABBITMQ_MANAGEMENT_PORT',
+  'KEYCLOAK_PORT', 'SIMULATOR_PORT', 'HEALTHYFAC_SPA_BUILD'
 )
-$saved = @{}
-foreach ($name in 'VERIFY_SLOT', 'HEALTHYFAC_DOMAIN', 'GATEWAY_PORT', 'MAILPIT_UI_PORT', 'GRAFANA_PORT', 'RABBITMQ_MANAGEMENT_PORT', 'KEYCLOAK_PORT', 'SIMULATOR_PORT', 'HEALTHYFAC_SPA_BUILD') {
-  $saved[$name] = [Environment]::GetEnvironmentVariable($name)
-}
-try {
-  [Environment]::SetEnvironmentVariable('HEALTHYFAC_SPA_BUILD', $null)
+
+function Set-Slot2Variables {
   $s = Get-VerifySlotValues -Slot 2
   $env:VERIFY_SLOT = '2'
   $env:HEALTHYFAC_DOMAIN = $s.Domain
@@ -257,9 +252,30 @@ try {
   $env:RABBITMQ_MANAGEMENT_PORT = "$($s.RabbitMqUiPort)"
   $env:KEYCLOAK_PORT = "$($s.KeycloakPort)"
   $env:SIMULATOR_PORT = "$($s.SimulatorPort)"
-  $json = & docker @composeArgs 2>&1
-  Assert-That ($LASTEXITCODE -eq 0) 'compose config renders for slot 2'
-  $c = ($json -join "`n") | ConvertFrom-Json
+}
+
+function Get-ComposeJson([string] $project, [string[]] $envFiles, [string[]] $composeFiles) {
+  $a = @('compose', '-p', $project, '--profile', 'simulator', '--project-directory', $repo)
+  foreach ($f in $envFiles) { $a += @('--env-file', $f) }
+  foreach ($f in $composeFiles) { $a += @('-f', $f) }
+  $a += @('config', '--format', 'json')
+  $out = & docker @a 2>&1
+  [pscustomobject]@{ ExitCode = $LASTEXITCODE; Text = ($out -join "`n") }
+}
+
+Write-Host 'Compose'
+$verifyEnvFiles = @((Join-Path $repo '.env.example'), (Join-Path $repo '.env.verify'))
+$verifyComposeFiles = @((Join-Path $repo 'docker-compose.yml'), (Join-Path $repo 'docker\verify\docker-compose.verify.yml'))
+$saved = @{}
+foreach ($name in $slotVariableNames) {
+  $saved[$name] = [Environment]::GetEnvironmentVariable($name)
+}
+try {
+  [Environment]::SetEnvironmentVariable('HEALTHYFAC_SPA_BUILD', $null)
+  Set-Slot2Variables
+  $rendered = Get-ComposeJson 'healthyfac-verify-2' $verifyEnvFiles $verifyComposeFiles
+  Assert-That ($rendered.ExitCode -eq 0) 'compose config renders for slot 2'
+  $c = $rendered.Text | ConvertFrom-Json
   Assert-That ($c.name -eq 'healthyfac-verify-2') 'project name'
   $names = $c.services.PSObject.Properties | ForEach-Object { $_.Value.container_name }
   Assert-That (@($names | Where-Object { $_ -notmatch '^healthyfac-verify-2-' }).Count -eq 0) 'every container name starts with healthyfac-verify-2-'
@@ -280,17 +296,203 @@ try {
   Assert-That ($c.services.spa.build.args.SPA_BUILD_CONFIGURATION -eq 'development') 'spa builds the development configuration without HEALTHYFAC_SPA_BUILD'
 
   $env:HEALTHYFAC_SPA_BUILD = 'production'
-  $production = (& docker @composeArgs 2>&1) -join "`n" | ConvertFrom-Json
+  $production = (Get-ComposeJson 'healthyfac-verify-2' $verifyEnvFiles $verifyComposeFiles).Text | ConvertFrom-Json
   Assert-That ($production.services.spa.build.args.SPA_BUILD_CONFIGURATION -eq 'production') 'spa builds the production configuration with HEALTHYFAC_SPA_BUILD=production'
   [Environment]::SetEnvironmentVariable('HEALTHYFAC_SPA_BUILD', $null)
 
   Remove-Item Env:VERIFY_SLOT
-  $out = & docker @composeArgs 2>&1
-  Assert-That ($LASTEXITCODE -ne 0 -and ($out -join ' ') -match 'run scripts/verify-stack.ps1') 'no VERIFY_SLOT fails with the ":?" message'
+  $withoutSlot = Get-ComposeJson 'healthyfac-verify-2' $verifyEnvFiles $verifyComposeFiles
+  Assert-That ($withoutSlot.ExitCode -ne 0 -and $withoutSlot.Text -match 'run scripts/verify-stack.ps1') 'no VERIFY_SLOT fails with the ":?" message'
 }
 finally {
   foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
 }
+
+Write-Host 'Email variables'
+$emailProject = 'healthyfac-email-check'
+$devEnv = Join-Path $repo '.env.example'
+$devCompose = Join-Path $repo 'docker-compose.yml'
+$verifyEnv = Join-Path $repo '.env.verify'
+$verifyCompose = Join-Path $repo 'docker\verify\docker-compose.verify.yml'
+$emailDir = Join-Path ([System.IO.Path]::GetTempPath()) "hf-email-vars-$([guid]::NewGuid().ToString('N'))"
+$emailSaved = @{}
+$emailVariableNames = @(
+  'EMAIL_PROVIDER', 'EMAIL_FROM_ADDRESS', 'EMAIL_FROM_NAME', 'RESEND_API_KEY', 'KEYCLOAK_SMTP_HOST', 'KEYCLOAK_SMTP_PORT',
+  'KEYCLOAK_SMTP_SSL', 'KEYCLOAK_SMTP_AUTH', 'KEYCLOAK_SMTP_USER', 'KEYCLOAK_SMTP_PASSWORD'
+)
+foreach ($name in ($emailVariableNames + $slotVariableNames)) {
+  $emailSaved[$name] = [Environment]::GetEnvironmentVariable($name)
+}
+try {
+  New-Item -ItemType Directory -Path $emailDir | Out-Null
+  foreach ($name in $emailSaved.Keys) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
+  $mailpitKeycloak = [ordered]@{
+    KEYCLOAK_SMTP_HOST = 'mailpit'; KEYCLOAK_SMTP_PORT = '1025'; KEYCLOAK_SMTP_SSL = 'true'; KEYCLOAK_SMTP_AUTH = 'false'
+    KEYCLOAK_SMTP_USER = ''; KEYCLOAK_SMTP_PASSWORD = ''; EMAIL_FROM_ADDRESS = 'noreply@healthyfac.local'; EMAIL_FROM_NAME = 'HealthyFac'
+  }
+
+  $dev = Get-ComposeJson $emailProject @($devEnv) @($devCompose)
+  Assert-That ($dev.ExitCode -eq 0) 'AC13: compose config renders with .env.example and docker-compose.yml only'
+  $d = $dev.Text | ConvertFrom-Json
+  foreach ($key in $mailpitKeycloak.Keys) {
+    Assert-That ([string]$d.services.'keycloak-config'.environment.$key -eq $mailpitKeycloak[$key]) "AC13: keycloak-config $key has the Mailpit value"
+  }
+  Assert-That ($d.services.core.environment.Email__Provider -eq 'Smtp') 'AC13: core Email__Provider is Smtp'
+  Assert-That ($d.services.core.environment.Email__FromAddress -eq $mailpitKeycloak.EMAIL_FROM_ADDRESS) 'AC13: core Email__FromAddress'
+  Assert-That ($d.services.core.environment.Email__FromName -eq $mailpitKeycloak.EMAIL_FROM_NAME) 'AC13: core Email__FromName'
+  Assert-That ([string]$d.services.core.environment.Resend__ApiToken -eq '') 'AC13: core Resend__ApiToken is empty'
+  Assert-That ($d.services.seeder.environment.Services__Core__Email__Provider -eq 'Smtp') 'AC13: seeder Services__Core__Email__Provider is Smtp'
+  Assert-That ($d.services.seeder.environment.Services__Core__Email__FromAddress -eq $mailpitKeycloak.EMAIL_FROM_ADDRESS) 'AC13: seeder Services__Core__Email__FromAddress'
+  Assert-That ($d.services.seeder.environment.Services__Core__Email__FromName -eq $mailpitKeycloak.EMAIL_FROM_NAME) 'AC13: seeder Services__Core__Email__FromName'
+  Assert-That ([string]$d.services.seeder.environment.Services__Core__Resend__ApiToken -eq '') 'AC13: seeder Services__Core__Resend__ApiToken is empty'
+
+  function Test-ReadOnlyBind($service, [string] $target, [string] $sourceSuffix) {
+    $bind = @($service.volumes | Where-Object { $_.type -eq 'bind' -and $_.target -eq $target })
+    $bind.Count -eq 1 -and $bind[0].read_only -eq $true -and (($bind[0].source -replace '\\', '/') -like "*$sourceSuffix")
+  }
+  $mailpit = $d.services.mailpit
+  Assert-That ($mailpit.environment.MP_SMTP_TLS_CERT -eq '/certs/mailpit.pem' -and $mailpit.environment.MP_SMTP_TLS_KEY -eq '/certs/mailpit-key.pem' -and $mailpit.environment.MP_SMTP_REQUIRE_TLS -eq 'true') 'AC24: mailpit takes the TLS certificate and requires TLS'
+  Assert-That ((Test-ReadOnlyBind $mailpit '/certs/mailpit.pem' 'docker/certs/mailpit.pem') -and (Test-ReadOnlyBind $mailpit '/certs/mailpit-key.pem' 'docker/certs/mailpit-key.pem')) 'AC24: mailpit mounts the certificate and the key read-only'
+  Assert-That (Test-ReadOnlyBind $d.services.keycloak '/opt/keycloak/conf/truststores/mkcert-root-ca.pem' 'docker/certs/mkcert-root-ca.pem') 'AC24: keycloak mounts the mkcert root in its truststores read-only'
+  Assert-That ($d.services.core.environment.SSL_CERT_DIR -eq '/etc/ssl/certs:/certs/ca' -and (Test-ReadOnlyBind $d.services.core '/certs/ca/mkcert-root-ca.pem' 'docker/certs/mkcert-root-ca.pem')) 'AC24: core trusts the mkcert root through SSL_CERT_DIR'
+  Assert-That ($d.services.seeder.environment.SSL_CERT_DIR -eq '/etc/ssl/certs:/certs/ca' -and (Test-ReadOnlyBind $d.services.seeder '/certs/ca/mkcert-root-ca.pem' 'docker/certs/mkcert-root-ca.pem')) 'AC24: seeder trusts the mkcert root through SSL_CERT_DIR'
+
+  $coreSettings = Get-Content (Join-Path $repo 'docker\config\core.json') -Raw | ConvertFrom-Json
+  $webSettings = Get-Content (Join-Path $repo 'backend\src\Core\HealthyFac.Core.Web\appsettings.json') -Raw | ConvertFrom-Json
+  Assert-That ($coreSettings.Smtp.Security -eq 'SslOnConnect' -and $coreSettings.Smtp.IsRevocationCheckEnabled -eq $false) 'AC28: docker/config/core.json uses SslOnConnect without the revocation check'
+  Assert-That ($null -eq $webSettings.Smtp.IsRevocationCheckEnabled) 'AC28: appsettings.json of Core sets no IsRevocationCheckEnabled'
+
+  $noProvider = Join-Path $emailDir 'no-provider.env'
+  Get-Content $devEnv | Where-Object { $_ -notmatch '^EMAIL_PROVIDER=' } | Set-Content $noProvider
+  $missing = Get-ComposeJson $emailProject @($noProvider) @($devCompose)
+  Assert-That ($missing.ExitCode -ne 0 -and $missing.Text -match 'set EMAIL_PROVIDER in \.env') 'AC14: a missing EMAIL_PROVIDER fails with the ":?" message'
+
+  $resendEnv = Join-Path $emailDir 'resend.env'
+  $resendLines = @(Get-Content $devEnv | Where-Object { $_ -notmatch '^(EMAIL_PROVIDER|EMAIL_FROM_ADDRESS|RESEND_API_KEY|KEYCLOAK_SMTP_[A-Z]+)=' })
+  $resendLines += @(
+    'EMAIL_PROVIDER=Resend', 'EMAIL_FROM_ADDRESS=onboarding@resend.dev', 'RESEND_API_KEY=re_test_token',
+    'KEYCLOAK_SMTP_HOST=smtp.resend.com', 'KEYCLOAK_SMTP_PORT=465', 'KEYCLOAK_SMTP_SSL=true', 'KEYCLOAK_SMTP_AUTH=true',
+    'KEYCLOAK_SMTP_USER=resend', 'KEYCLOAK_SMTP_PASSWORD=${RESEND_API_KEY}'
+  )
+  Set-Content $resendEnv $resendLines
+  $resend = Get-ComposeJson $emailProject @($resendEnv) @($devCompose)
+  Assert-That ($resend.ExitCode -eq 0) 'AC15: compose config renders with the Resend values'
+  $r = $resend.Text | ConvertFrom-Json
+  Assert-That ($r.services.core.environment.Email__Provider -eq 'Resend') 'AC15: core Email__Provider is Resend'
+  Assert-That ($r.services.core.environment.Resend__ApiToken -eq 're_test_token') 'AC15: core Resend__ApiToken holds the key'
+  Assert-That ($r.services.'keycloak-config'.environment.KEYCLOAK_SMTP_PASSWORD -eq 're_test_token') 'AC15: keycloak-config KEYCLOAK_SMTP_PASSWORD holds the key'
+
+  Set-Slot2Variables
+  $verify = Get-ComposeJson $emailProject @($resendEnv, $verifyEnv) @($devCompose, $verifyCompose)
+  Assert-That ($verify.ExitCode -eq 0) 'AC15: compose config renders with the Resend values and the verify files'
+  $v = $verify.Text | ConvertFrom-Json
+  foreach ($key in $mailpitKeycloak.Keys) {
+    Assert-That ([string]$v.services.'keycloak-config'.environment.$key -eq $mailpitKeycloak[$key]) "AC15: the verify files give keycloak-config $key the Mailpit value"
+  }
+  Assert-That ($v.services.core.environment.Email__Provider -eq 'Smtp') 'AC15: the verify files give core Email__Provider Smtp'
+  Assert-That ($v.services.core.environment.Email__FromAddress -eq $mailpitKeycloak.EMAIL_FROM_ADDRESS) 'AC15: the verify files give core Email__FromAddress the Mailpit value'
+  Assert-That ($v.services.core.environment.Email__FromName -eq $mailpitKeycloak.EMAIL_FROM_NAME) 'AC15: the verify files give core Email__FromName'
+  Assert-That ([string]$v.services.core.environment.Resend__ApiToken -eq '') 'AC15: the verify files give core Resend__ApiToken the empty value'
+  Assert-That ($v.services.seeder.environment.Services__Core__Email__Provider -eq 'Smtp') 'AC15: the verify files give seeder Services__Core__Email__Provider Smtp'
+  Assert-That ($v.services.seeder.environment.Services__Core__Email__FromAddress -eq $mailpitKeycloak.EMAIL_FROM_ADDRESS) 'AC15: the verify files give seeder Services__Core__Email__FromAddress'
+  Assert-That ($v.services.seeder.environment.Services__Core__Email__FromName -eq $mailpitKeycloak.EMAIL_FROM_NAME) 'AC15: the verify files give seeder Services__Core__Email__FromName'
+  Assert-That ([string]$v.services.seeder.environment.Services__Core__Resend__ApiToken -eq '') 'AC15: the verify files give seeder Services__Core__Resend__ApiToken the empty value'
+}
+finally {
+  foreach ($name in $emailSaved.Keys) {
+    if ($null -eq $emailSaved[$name]) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
+    else { [Environment]::SetEnvironmentVariable($name, $emailSaved[$name]) }
+  }
+  if (Test-Path $emailDir) { Remove-Item -Recurse -Force $emailDir }
+}
+
+Write-Host 'Mailpit certificate'
+$certScript = Join-Path $repo 'scripts\new-mailpit-cert.ps1'
+$certDir = Join-Path ([System.IO.Path]::GetTempPath()) "hf-mailpit-cert-$([guid]::NewGuid().ToString('N'))"
+$caDir = Join-Path $certDir 'ca-root'
+$certFolder = Join-Path $certDir 'certs'
+$originalPath = $env:PATH
+$global:mkcertCertCalls = 0
+
+function mkcert {
+  if ($args[0] -eq '-CAROOT') { return $caDir }
+  $global:mkcertCertCalls++
+  $certFile = $args[1]
+  $keyFile = $args[3]
+  $names = @($args | Select-Object -Skip 4)
+  $rsa = [System.Security.Cryptography.RSA]::Create(2048)
+  $request = [System.Security.Cryptography.X509Certificates.CertificateRequest]::new(
+    'CN=test', $rsa, [System.Security.Cryptography.HashAlgorithmName]::SHA256,
+    [System.Security.Cryptography.RSASignaturePadding]::Pkcs1)
+  $san = [System.Security.Cryptography.X509Certificates.SubjectAlternativeNameBuilder]::new()
+  foreach ($name in $names) {
+    $address = $null
+    if ([System.Net.IPAddress]::TryParse($name, [ref]$address)) { $san.AddIpAddress($address) } else { $san.AddDnsName($name) }
+  }
+  $request.CertificateExtensions.Add($san.Build())
+  $certificate = $request.CreateSelfSigned([DateTimeOffset]::UtcNow.AddDays(-1), [DateTimeOffset]::UtcNow.AddDays(30))
+  Set-Content -Path $certFile -Value $certificate.ExportCertificatePem()
+  Set-Content -Path $keyFile -Value $rsa.ExportPkcs8PrivateKeyPem()
+  $global:LASTEXITCODE = 0
+}
+
+function Get-FileStamps([string] $folder) {
+  (Get-ChildItem $folder -File | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.LastWriteTimeUtc.Ticks)" }) -join ';'
+}
+
+try {
+  New-Item -ItemType Directory -Path $caDir, $certFolder | Out-Null
+  Set-Content -Path (Join-Path $caDir 'rootCA.pem') -Value 'test root ca'
+  $wantedNames = @('mailpit', 'localhost', '127.0.0.1')
+  $certPem = Join-Path $certFolder 'mailpit.pem'
+  $keyPem = Join-Path $certFolder 'mailpit-key.pem'
+  $rootPem = Join-Path $certFolder 'mkcert-root-ca.pem'
+
+  & $certScript -Directory $certFolder | Out-Null
+  $created = @(Get-CertificateNames -CertFile $certPem -KeyFile $keyPem)
+  Assert-That ((Test-Path $certPem) -and (Test-Path $keyPem) -and (Test-Path $rootPem)) 'AC22: an empty folder gets the 3 files'
+  Assert-That (($wantedNames | Where-Object { $_ -notin $created }).Count -eq 0) 'AC22: the certificate holds mailpit, localhost, and 127.0.0.1'
+  Assert-That ((Get-Content $rootPem -Raw) -eq (Get-Content (Join-Path $caDir 'rootCA.pem') -Raw)) 'AC22: mkcert-root-ca.pem equals rootCA.pem'
+
+  $callsBefore = $global:mkcertCertCalls
+  $stampsBefore = Get-FileStamps $certFolder
+  & $certScript -Directory $certFolder | Out-Null
+  Assert-That ($global:mkcertCertCalls -eq $callsBefore) 'AC22: a second run makes no certificate'
+  Assert-That ((Get-FileStamps $certFolder) -eq $stampsBefore) 'AC22: a second run keeps the write times of the 3 files'
+
+  & mkcert -cert-file $certPem -key-file $keyPem mailpit localhost
+  $callsBefore = $global:mkcertCertCalls
+  & $certScript -Directory $certFolder | Out-Null
+  $recreated = @(Get-CertificateNames -CertFile $certPem -KeyFile $keyPem)
+  Assert-That ($global:mkcertCertCalls -eq $callsBefore + 1 -and ($wantedNames | Where-Object { $_ -notin $recreated }).Count -eq 0) 'AC22: a certificate without 127.0.0.1 is created again with the 3 names'
+
+  Remove-Item $rootPem
+  $callsBefore = $global:mkcertCertCalls
+  & $certScript -Directory $certFolder | Out-Null
+  Assert-That ((Test-Path $rootPem) -and $global:mkcertCertCalls -eq $callsBefore) 'AC22: a missing root file is copied and no certificate is made'
+
+  Remove-Item Function:\mkcert
+  $emptyPath = Join-Path $certDir 'empty-path'
+  New-Item -ItemType Directory -Path $emptyPath | Out-Null
+  $emptyFolder = Join-Path $certDir 'empty'
+  New-Item -ItemType Directory -Path $emptyFolder | Out-Null
+  $env:PATH = $emptyPath
+  $failure = Get-Failure { & $certScript -Directory $emptyFolder }
+  $env:PATH = $originalPath
+  Assert-That ("$failure" -match 'docker/certs/README.md') 'AC22: no mkcert fails with a message that names docker/certs/README.md'
+}
+finally {
+  $env:PATH = $originalPath
+  if (Test-Path Function:\mkcert) { Remove-Item Function:\mkcert }
+  if (Test-Path $certDir) { Remove-Item -Recurse -Force $certDir }
+}
+
+$stackText = Get-Content (Join-Path $repo 'scripts\verify-stack.ps1') -Raw
+$upBranch = $stackText.Substring($stackText.IndexOf("'up' {", [StringComparison]::Ordinal))
+$assertAt = $upBranch.IndexOf('Assert-Certificate', [StringComparison]::Ordinal)
+$createAt = $upBranch.IndexOf('new-mailpit-cert.ps1', [StringComparison]::Ordinal)
+$composeAt = $upBranch.IndexOf('Get-VerifyUpComposeCalls', [StringComparison]::Ordinal)
+Assert-That ($assertAt -ge 0 -and $createAt -gt $assertAt -and $composeAt -gt $createAt) 'AC23: up creates the Mailpit certificate after Assert-Certificate and before the compose calls'
 
 Write-Host 'Telemetry switch'
 $withTelemetry = @(Get-VerifyUpComposeCalls -Telemetry)

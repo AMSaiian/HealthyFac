@@ -1,4 +1,5 @@
 using HealthyFac.Shared.Application.CurrentUser.Actors;
+using HealthyFac.Testing.Containers;
 
 namespace HealthyFac.Seeder.IntegrationTests.Hosting;
 
@@ -19,7 +20,9 @@ public static class SeederTestData
     public const string SupervisorEmail = "supervisor@healthyfac.local";
     public const string SupervisorPassword = "Sup3rvisor-Passw0rd!";
 
-    public static readonly IReadOnlyDictionary<string, string> RealmEnvironment = new Dictionary<string, string>
+    public static readonly IReadOnlyDictionary<string, string> RealmEnvironment = new Dictionary<string, string>(
+        KeycloakTestServer.MailpitSmtpEnvironment
+    )
     {
         ["HEALTHYFAC_SPA_URL"] = KeycloakSpaUrl,
         ["HEALTHYFAC_TEST_COMPANY_ID"] = "0190f3a0-0000-7000-8000-000000000001",

@@ -65,6 +65,15 @@ services:
       KC_HOSTNAME_ADMIN: http://localhost:${KEYCLOAK_PORT:-8081}
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       KC_PROXY_HEADERS: xforwarded
+    # Keycloak loads the files of conf/truststores as trusted roots, so it trusts the Mailpit certificate of the mkcert
+    # root for the realm SMTP server.
+    volumes:
+      - type: bind
+        source: ./docker/certs/mkcert-root-ca.pem
+        target: /opt/keycloak/conf/truststores/mkcert-root-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
     ports:
       - "${KEYCLOAK_PORT:-8081}:8080"
     # The image has no curl. Bash opens a TCP connection to the management port and reads the readiness answer.
@@ -127,6 +136,14 @@ services:
       KEYCLOAK_TELEMETRY_CLIENT_SECRET: ${KEYCLOAK_TELEMETRY_CLIENT_SECRET:?set KEYCLOAK_TELEMETRY_CLIENT_SECRET in .env}
       KEYCLOAK_DOCUMENT_CLIENT_SECRET: ${KEYCLOAK_DOCUMENT_CLIENT_SECRET:?set KEYCLOAK_DOCUMENT_CLIENT_SECRET in .env}
       KEYCLOAK_INSIGHTS_CLIENT_SECRET: ${KEYCLOAK_INSIGHTS_CLIENT_SECRET:?set KEYCLOAK_INSIGHTS_CLIENT_SECRET in .env}
+      KEYCLOAK_SMTP_HOST: ${KEYCLOAK_SMTP_HOST:?set KEYCLOAK_SMTP_HOST in .env}
+      KEYCLOAK_SMTP_PORT: ${KEYCLOAK_SMTP_PORT:?set KEYCLOAK_SMTP_PORT in .env}
+      KEYCLOAK_SMTP_SSL: ${KEYCLOAK_SMTP_SSL:?set KEYCLOAK_SMTP_SSL in .env}
+      KEYCLOAK_SMTP_AUTH: ${KEYCLOAK_SMTP_AUTH:?set KEYCLOAK_SMTP_AUTH in .env}
+      KEYCLOAK_SMTP_USER: ${KEYCLOAK_SMTP_USER?set KEYCLOAK_SMTP_USER in .env}
+      KEYCLOAK_SMTP_PASSWORD: ${KEYCLOAK_SMTP_PASSWORD?set KEYCLOAK_SMTP_PASSWORD in .env}
+      EMAIL_FROM_ADDRESS: ${EMAIL_FROM_ADDRESS:?set EMAIL_FROM_ADDRESS in .env}
+      EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:?set EMAIL_FROM_NAME in .env}
     depends_on:
       keycloak:
         condition: service_healthy
@@ -216,10 +233,28 @@ services:
     # `docker compose down -v` removes them. The image has no /data directory, and a new volume at /data belongs to
     # root, so Mailpit (user 65534) gets "permission denied" there. The volume mounts at /tmp instead: the image
     # directory /tmp has mode 1777, and Docker copies that mode into a new named volume, so user 65534 can write.
+    # Mailpit accepts only implicit TLS on the SMTP port, as the Resend relay does on port 465. scripts/new-mailpit-cert.ps1
+    # creates the certificate files (docker/certs/README.md). The long form of the binds stops `up` with an error when a
+    # file is missing, so Docker creates no folder in its place.
     environment:
       MP_DATABASE: /tmp/mailpit.db
+      MP_SMTP_TLS_CERT: /certs/mailpit.pem
+      MP_SMTP_TLS_KEY: /certs/mailpit-key.pem
+      MP_SMTP_REQUIRE_TLS: "true"
     volumes:
       - mailpit-data:/tmp
+      - type: bind
+        source: ./docker/certs/mailpit.pem
+        target: /certs/mailpit.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./docker/certs/mailpit-key.pem
+        target: /certs/mailpit-key.pem
+        read_only: true
+        bind:
+          create_host_path: false
     ports:
       - "${MAILPIT_UI_PORT:-8025}:8025"
       - "${MAILPIT_SMTP_PORT:-1025}:1025"
@@ -249,10 +284,18 @@ services:
       # The fixed values of the Compose network (docker/config/README.md). The service reads the file as
       # appsettings.Deployment.json; an environment variable below still overrides it.
       - ./docker/config/core.json:/app/appsettings.Deployment.json:ro
+      - type: bind
+        source: ./docker/certs/mkcert-root-ca.pem
+        target: /certs/ca/mkcert-root-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      # .NET reads the trusted roots from SSL_CERT_DIR; the system folder stays first.
+      SSL_CERT_DIR: /etc/ssl/certs:/certs/ca
       ConnectionStrings__Database: >-
         Host=postgres;Port=5432;Database=${POSTGRES_DB:-healthyfac_core};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
       IdEncryption__Keys__0__Key: ${IdEncryption__Keys__0__Key:?set IdEncryption__Keys__0__Key in .env}
@@ -260,6 +303,11 @@ services:
       ConnectionStrings__RabbitMq: >-
         amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
       InviteLinks__SpaBaseUrl: ${HEALTHYFAC_SPA_URL:-https://app.healthyfac.test:4200}
+      # EMAIL_PROVIDER picks the sender (Smtp: Mailpit through docker/config/core.json; Resend: the Resend API).
+      Email__Provider: ${EMAIL_PROVIDER:?set EMAIL_PROVIDER in .env}
+      Email__FromAddress: ${EMAIL_FROM_ADDRESS:?set EMAIL_FROM_ADDRESS in .env}
+      Email__FromName: ${EMAIL_FROM_NAME:?set EMAIL_FROM_NAME in .env}
+      Resend__ApiToken: ${RESEND_API_KEY?set RESEND_API_KEY in .env}
       # The issuer is the public URL of the realm (the gateway). Core reads the metadata and the signing keys from
       # the internal address of Keycloak (docker/config/core.json).
       Jwt__Issuer: ${HEALTHYFAC_AUTH_URL:-https://auth.healthyfac.test}/realms/healthyfac
@@ -314,7 +362,15 @@ services:
       - ./docker/config/document.json:/app/services/document/appsettings.Deployment.json:ro
       - ./docker/config/insights.json:/app/services/insights/appsettings.Deployment.json:ro
       - ./docker/config/auth.json:/app/services/auth/appsettings.Deployment.json:ro
+      - type: bind
+        source: ./docker/certs/mkcert-root-ca.pem
+        target: /certs/ca/mkcert-root-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
     environment:
+      # .NET reads the trusted roots from SSL_CERT_DIR; the system folder stays first.
+      SSL_CERT_DIR: /etc/ssl/certs:/certs/ca
       Services__Core__ConnectionStrings__Database: >-
         Host=postgres;Port=5432;Database=${POSTGRES_DB:-healthyfac_core};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
       Services__Core__ConnectionStrings__RabbitMq: >-
@@ -322,6 +378,10 @@ services:
       Services__Core__Redis__ConnectionString: redis:6379,password=${REDIS_PASSWORD}
       Services__Core__InviteTokens__Keys__0__Secret: ${InviteTokens__Keys__0__Secret:?set InviteTokens__Keys__0__Secret in .env}
       Services__Core__InviteLinks__SpaBaseUrl: ${HEALTHYFAC_SPA_URL:-https://app.healthyfac.test:4200}
+      Services__Core__Email__Provider: ${EMAIL_PROVIDER:?set EMAIL_PROVIDER in .env}
+      Services__Core__Email__FromAddress: ${EMAIL_FROM_ADDRESS:?set EMAIL_FROM_ADDRESS in .env}
+      Services__Core__Email__FromName: ${EMAIL_FROM_NAME:?set EMAIL_FROM_NAME in .env}
+      Services__Core__Resend__ApiToken: ${RESEND_API_KEY?set RESEND_API_KEY in .env}
       Services__Telemetry__ConnectionStrings__Database: >-
         Host=postgres;Port=5432;Database=healthyfac_telemetry;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
       Services__Telemetry__ConnectionStrings__RabbitMq: >-
