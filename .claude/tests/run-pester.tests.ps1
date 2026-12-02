@@ -35,6 +35,16 @@ Describe 'run-pester.ps1' {
     It 'prints the summary as the last line' { $script:Result.Output[-1] | Should-Be 'Tests fail.tests.ps1: 0 passed, 1 failed' }
   }
 
+  Context 'a Context whose BeforeAll throws' {
+    BeforeAll {
+      $file = New-SampleFile 'block.tests.ps1' "Describe 'outer' { Context 'inner' { BeforeAll { throw 'boom' }; It 'never runs' { 1 | Should-Be 1 } } }"
+      $script:Result = Invoke-TestScript $script:Runner @($file)
+    }
+    It 'exits 1' { $script:Result.Exit | Should-Be 1 }
+    It 'prints a FAIL line with the block name' { $script:Result.Output | Should-ContainCollection 'FAIL inner' }
+    It 'prints the error text under it' { $script:Result.Output | Should-ContainCollection '    boom' }
+  }
+
   Context 'a Pester version that is not installed' {
     BeforeAll {
       $file = New-SampleFile 'pass2.tests.ps1' "Describe 'd' { It 'passes' { 1 | Should-Be 1 } }"

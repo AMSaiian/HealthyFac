@@ -58,12 +58,16 @@ foreach ($test in $result.Failed) {
     foreach ($line in @("$($record.Exception.Message)" -split "`r?`n")) { Write-Host "    $line" }
   }
 }
-foreach ($block in @($result.Containers | ForEach-Object { $_ } | Where-Object { $_.Result -eq 'Failed' -and $_.ErrorRecord.Count -gt 0 })) {
-  Write-Host "FAIL $($block.Name)"
-  foreach ($record in @($block.ErrorRecord)) {
-    foreach ($line in @("$($record.Exception.Message)" -split "`r?`n")) { Write-Host "    $line" }
+function Write-BlockFailure($Block) {
+  if ($Block.ErrorRecord.Count -gt 0) {
+    Write-Host "FAIL $($Block.Name)"
+    foreach ($record in @($Block.ErrorRecord)) {
+      foreach ($line in @("$($record.Exception.Message)" -split "`r?`n")) { Write-Host "    $line" }
+    }
   }
+  foreach ($child in @($Block.Blocks)) { Write-BlockFailure $child }
 }
+foreach ($container in @($result.Containers)) { Write-BlockFailure $container }
 
 $names = ($files | ForEach-Object { Split-Path $_ -Leaf }) -join ', '
 if (($result.PassedCount + $result.FailedCount) -eq 0 -and $result.FailedContainersCount -eq 0 -and $result.FailedBlocksCount -eq 0) {

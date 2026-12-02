@@ -44,13 +44,13 @@ function Get-TreeId([string] $Repo, [string] $Area = 'all', [string] $Ref) {
       git -C $Repo add -A 2>$null | Out-Null
       if ($LASTEXITCODE -ne 0) { throw 'git add failed.' }
     }
-    $excluded = switch ($Area) {
+    $excluded = @(switch ($Area) {
       'backend' { $script:AreaPaths.frontend + $script:AreaPaths.tooling + $script:AreaPaths.noArea }
       'frontend' { @('.') + @($script:AreaPaths.frontend | ForEach-Object { ":(exclude)$_" }) }
       'tooling' { @('.') + @($script:AreaPaths.tooling | ForEach-Object { ":(exclude)$_" }) }
       'all' { @() }
       default { throw "Unknown area: $Area" }
-    }
+    })
     if ($excluded.Count -gt 0) {
       # -f: with -Ref, the copy holds the base content, which differs from HEAD and from the files after a commit on the
       # branch, and git rm refuses such entries without it. --cached on a copy of the index touches no file.
@@ -173,7 +173,7 @@ function Get-SarifDiagnostics(
   foreach ($sarifFile in $sarifFiles) {
     $log = Get-Content -LiteralPath $sarifFile.FullName -Raw | ConvertFrom-Json
     foreach ($result in @($log.runs[0].results)) {
-      if (-not $result -or $result.suppressions -or $result.level -notin 'warning', 'error') { continue }
+      if (-not $result -or $result.PSObject.Properties['suppressions']?.Value -or $result.level -notin 'warning', 'error') { continue }
       $location = @($result.locations)[0].physicalLocation
       if (-not $location) { continue }
       $uri = $location.artifactLocation.uri
@@ -529,7 +529,7 @@ function Read-CSharpString([hashtable] $State) {
   while ($text[$quoteStart] -ne '"') { $quoteStart++ }
   $prefix = $text.Substring($start, $quoteStart - $start)
   $isVerbatim = $prefix.Contains('@')
-  $dollars = ($prefix.ToCharArray() | Where-Object { $_ -eq '$' }).Count
+  $dollars = @($prefix.ToCharArray() | Where-Object { $_ -eq '$' }).Count
   $quotes = 0
   while ($quoteStart + $quotes -lt $length -and $text[$quoteStart + $quotes] -eq '"') { $quotes++ }
   $isRaw = $quotes -ge 3

@@ -2,7 +2,7 @@
 # Deterministic check of the flow scripts: tree-id.ps1, check-plan.ps1, check-handoff.ps1, check-review-routing.ps1,
 # commit-cycle.ps1, format-changed.ps1, and run-area.ps1. It builds throw-away git repositories and feature folders in
 # a temp folder and runs the real scripts, with fake dotnet, npm, and npx commands for the last two. It uses no test
-# framework (same form as .claude/hooks/tests/hook-scope.tests.ps1).
+# framework (the Pester test files use run-pester.ps1).
 #
 # Cases:
 # - tree-id: the same ID twice without a change; a new ID after an edit of a tracked file, a new untracked file, and a
