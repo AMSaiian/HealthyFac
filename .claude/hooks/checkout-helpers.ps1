@@ -9,18 +9,19 @@
 # cleanup-changed.ps1 keeps its own copy of the mutex name (Artur, 2026-11-21: the cleanup stays unchanged); both must
 # build the same name, so the mutex is re-entrant for the hook and the cleanup in one thread.
 
-# The path lists of the test areas, defined once for Get-TreeId and run-area.ps1: the frontend area, the agent tools
-# that the backend area leaves out, and the tooling area.
+# The path lists of the test areas, defined once for Get-TreeId and run-area.ps1: the frontend area, the tooling area,
+# and the paths that belong to no area (the backend area is every other path).
 $script:AreaPaths = @{
   frontend = @('frontend', 'keycloak-theme')
-  agentTools = @('.claude', 'CLAUDE.md')
   tooling = @('.claude', 'CLAUDE.md', 'scripts')
+  noArea = @('docs', 'README.md', '.gitignore')
 }
 
 # One git tree ID for the working tree of a checkout: every tracked and every untracked file that .gitignore does not
 # exclude. Two equal IDs mean the same content. -Area limits the tree to one test area:
 #   frontend  the folders frontend/ and keycloak-theme/;
-#   backend   every other path, except .claude/ and CLAUDE.md (the agent tools: the tooling area covers them);
+#   backend   every other path, except the paths of the frontend and tooling areas and docs/, README.md, and
+#             .gitignore (the paths that belong to no area);
 #   tooling   only .claude/, CLAUDE.md, and scripts/ (the agent tools and the verify stack);
 #   all       the whole tree.
 # -Ref reads the tree of a commit instead of the working tree. The function works on a copy of the index
@@ -44,7 +45,7 @@ function Get-TreeId([string] $Repo, [string] $Area = 'all', [string] $Ref) {
       if ($LASTEXITCODE -ne 0) { throw 'git add failed.' }
     }
     $excluded = switch ($Area) {
-      'backend' { $script:AreaPaths.frontend + $script:AreaPaths.agentTools }
+      'backend' { $script:AreaPaths.frontend + $script:AreaPaths.tooling + $script:AreaPaths.noArea }
       'frontend' { @('.') + @($script:AreaPaths.frontend | ForEach-Object { ":(exclude)$_" }) }
       'tooling' { @('.') + @($script:AreaPaths.tooling | ForEach-Object { ":(exclude)$_" }) }
       'all' { @() }
@@ -265,27 +266,67 @@ $script:ToolSuites = [ordered]@{
   'scripts/tests/agent-chrome.tests.ps1'     = '^scripts/(tests/)?agent-chrome'
 }
 
-# The script test suites (paths relative to the repo) that the changed paths select and that exist in the repo.
-function Get-ToolSuites([string] $Repo, [string[]] $Paths) {
-  @($script:ToolSuites.Keys | Where-Object {
-      $suite = $_
-      $isMatch = @($Paths | Where-Object { $_ -match $script:ToolSuites[$suite] }).Count -gt 0
-      $isMatch -and (Test-Path -LiteralPath (Join-Path $Repo $suite))
-    })
+# The entries of the "# Covers: <path or glob>[, <path or glob>...]" line of a Pester test file, or $null when the file has
+# no such line (a file with the line is a Pester file).
+function Get-PesterCovers([string] $File) {
+  $line = Select-String -LiteralPath $File -Pattern '^#\s*Covers:\s*(.+?)\s*$' | Select-Object -First 1
+  if (-not $line) { return $null }
+  @($line.Matches[0].Groups[1].Value -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 }
 
-# Runs the given script test suites at the same time, each with its own log in the claude-runs folder. It returns an
-# object with Lines (one "<suite>: passed|failed (exit <n>); log <path>" line for each suite) and Failure (the first
-# failing suite with its first FAIL line as "<suite> - <line>", else $null).
+# The script test suites (paths relative to the repo) that the changed paths select and that exist in the repo: the
+# rows of the table above, then each Pester test file under .claude/ and scripts/ whose own path or whose Covers entries
+# match a changed path. An entry is a repo path or a glob. No suite appears twice.
+function Get-ToolSuites([string] $Repo, [string[]] $Paths) {
+  $suites = [Collections.Generic.List[string]]::new()
+  foreach ($suite in $script:ToolSuites.Keys) {
+    $isMatch = @($Paths | Where-Object { $_ -match $script:ToolSuites[$suite] }).Count -gt 0
+    if ($isMatch -and (Test-Path -LiteralPath (Join-Path $Repo $suite))) { $suites.Add($suite) }
+  }
+  foreach ($folder in '.claude', 'scripts') {
+    $root = Join-Path $Repo $folder
+    if (-not (Test-Path -LiteralPath $root)) { continue }
+    foreach ($file in Get-ChildItem -LiteralPath $root -Recurse -File -Filter '*.tests.ps1' | Sort-Object FullName) {
+      $relative = [IO.Path]::GetRelativePath($Repo, $file.FullName).Replace('\', '/')
+      $covers = Get-PesterCovers $file.FullName
+      if ($null -eq $covers -or $suites.Contains($relative)) { continue }
+      $isSelected = @($Paths | Where-Object {
+          $path = $_
+          $path -eq $relative -or @($covers | Where-Object { $path -match (ConvertTo-GlobRegex $_) }).Count -gt 0
+        }).Count -gt 0
+      if ($isSelected) { $suites.Add($relative) }
+    }
+  }
+  @($suites)
+}
+
+# Runs the given script test suites, each in its own process with its own log in the claude-runs folder, at most
+# [Environment]::ProcessorCount at a time. A suite with a "# Covers:" line is a Pester file: it runs through
+# .claude/tests/run-pester.ps1 beside the hooks folder. It returns an object with Lines (one
+# "<suite>: passed|failed (exit <n>); log <path>" line for each suite) and Failure (the first failing suite with its
+# first FAIL line as "<suite> - <line>", else $null).
 function Invoke-ToolSuites([string] $Repo, [string[]] $Suites, [string] $LogPrefix) {
   $logFolder = Get-GitStatePath $Repo 'claude-runs'
   New-Item -ItemType Directory -Force $logFolder | Out-Null
   $stamp = [DateTime]::Now.ToString('yyyyMMdd-HHmmss')
-  $runs = foreach ($suite in $Suites) {
-    $log = Join-Path $logFolder "$LogPrefix-$stamp-$(Split-Path $suite -Leaf).log"
-    $process = Start-Process pwsh -ArgumentList @('-NoProfile', '-File', (Join-Path $Repo $suite)) -WorkingDirectory $Repo `
-      -RedirectStandardOutput $log -RedirectStandardError "$log.err" -NoNewWindow -PassThru
-    [pscustomobject]@{ Suite = $suite; Log = $log; Process = $process }
+  $pesterRunner = Join-Path $PSScriptRoot '../tests/run-pester.ps1'
+  $pending = [Collections.Generic.Queue[string]]::new([string[]]@($Suites))
+  $active = [Collections.Generic.List[object]]::new()
+  $runs = [Collections.Generic.List[object]]::new()
+  while ($pending.Count -gt 0 -or $active.Count -gt 0) {
+    while ($pending.Count -gt 0 -and $active.Count -lt [Environment]::ProcessorCount) {
+      $suite = $pending.Dequeue()
+      $suitePath = Join-Path $Repo $suite
+      $log = Join-Path $logFolder "$LogPrefix-$stamp-$(Split-Path $suite -Leaf).log"
+      $arguments = if ($null -ne (Get-PesterCovers $suitePath)) { @('-NoProfile', '-File', $pesterRunner, $suitePath) } else { @('-NoProfile', '-File', $suitePath) }
+      $process = Start-Process pwsh -ArgumentList $arguments -WorkingDirectory $Repo `
+        -RedirectStandardOutput $log -RedirectStandardError "$log.err" -NoNewWindow -PassThru
+      $run = [pscustomobject]@{ Suite = $suite; Log = $log; Process = $process }
+      $active.Add($run)
+      $runs.Add($run)
+    }
+    foreach ($run in @($active | Where-Object { $_.Process.HasExited })) { [void]$active.Remove($run) }
+    if ($active.Count -gt 0) { Start-Sleep -Milliseconds 100 }
   }
   foreach ($run in $runs) { $run.Process.WaitForExit() }
   $lines = [Collections.Generic.List[string]]::new()
@@ -327,14 +368,15 @@ function Get-RunResults([string] $Repo) {
       ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json })
 }
 
-# True when the repo path (forward slashes) belongs to the test area: backend (every path outside the frontend and the
-# agent tools), frontend, or tooling.
+# True when the repo path (forward slashes) belongs to the test area: backend (every path outside the frontend, tooling,
+# and no-area lists), frontend, or tooling.
 function Test-PathInArea([string] $Path, [string] $Area) {
   $isFrontend = @($script:AreaPaths.frontend | Where-Object { $Path -eq $_ -or $Path -like "$_/*" }).Count -gt 0
   if ($Area -eq 'frontend') { return $isFrontend }
   if ($Area -eq 'tooling') { return @($script:AreaPaths.tooling | Where-Object { $Path -eq $_ -or $Path -like "$_/*" }).Count -gt 0 }
-  $isTool = @($script:AreaPaths.agentTools | Where-Object { $Path -eq $_ -or $Path -like "$_/*" }).Count -gt 0
-  return -not $isFrontend -and -not $isTool
+  $isOtherArea = @($script:AreaPaths.tooling + $script:AreaPaths.noArea |
+      Where-Object { $Path -eq $_ -or $Path -like "$_/*" }).Count -gt 0
+  return -not $isFrontend -and -not $isOtherArea
 }
 
 # The passed count of a test command: the "succeeded:" line of the Microsoft Testing Platform summary, or the

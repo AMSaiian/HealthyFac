@@ -15,7 +15,7 @@ HealthyFac is built using a strict layered Clean Architecture: Domain, Applicati
 
 ## Build and Test
 The repo has three test areas: backend, frontend, and tooling (`.claude/`, `CLAUDE.md`, and `scripts/`). A change in one area needs only the full commands of that area.
-*   **Backend area** (every path outside `frontend/`, `keycloak-theme/`, `.claude/`, and `CLAUDE.md`; the script tests below cover the last two): xUnit v3 on Microsoft Testing Platform (set in `global.json`). A full run is the build and two test commands. `--test-modules` runs the built files and does not build, so the build comes first. Run the integration command only when the unit command passes.
+*   **Backend area** (every path outside `frontend/`, `keycloak-theme/`, `.claude/`, `CLAUDE.md`, `scripts/`, `docs/`, `README.md`, and `.gitignore`; `docs/`, `README.md`, and `.gitignore` belong to no area and need no run): xUnit v3 on Microsoft Testing Platform (set in `global.json`). A full run is the build and two test commands. `--test-modules` runs the built files and does not build, so the build comes first. Run the integration command only when the unit command passes.
     *   Build: `dotnet build backend/HealthyFac.slnx`
     *   Agent build (quiet): `dotnet build backend/HealthyFac.slnx -v:q -nologo -clp:NoSummary`. Each project writes its diagnostics to `<project>.sarif` in its intermediate folder (`obj/<Configuration>/<TargetFramework>/`, e.g. `obj/Debug/net10.0/`). The Stop hook build writes it to `artifacts/claude-verify/obj/<project>/debug/`. The Stop hook and the run scripts print them as typed lines.
     *   Unit and architecture tests (no containers, default limit): `dotnet test --test-modules "backend/tests/**/bin/Debug/net10.0/HealthyFac.*.UnitTests.dll;backend/tests/**/bin/Debug/net10.0/HealthyFac.*.ArchitectureTests.dll"`
@@ -28,7 +28,7 @@ The repo has three test areas: backend, frontend, and tooling (`.claude/`, `CLAU
         *   `pwsh .claude/run-tests.ps1 -Area frontend -Changed`
         *   `pwsh .claude/run-tests.ps1 -Area tooling -Changed`
 *   **Frontend area** (`frontend/`, `keycloak-theme/`): `cd frontend && npm run lint && npx ng build && npx ng test --watch=false`. When `keycloak-theme/` changed, also `cd keycloak-theme && npm run lint && npm test`. `run-tests.ps1 -Area frontend` runs these two commands too when a `keycloak-theme/` path changed.
-*   **Script tests:** after a change under `.claude/` or `scripts/`, run the test script of the changed file: `pwsh .claude/tests/flow-scripts.tests.ps1`, `pwsh .claude/tests/rules.tests.ps1`, `pwsh .claude/hooks/tests/hook-scope.tests.ps1`, `pwsh scripts/tests/verify-slots.tests.ps1`, or `pwsh scripts/tests/agent-chrome.tests.ps1`. While you work, run `-Only <the sections of the scripts you changed>` of `flow-scripts.tests.ps1` and `hook-scope.tests.ps1`. `pwsh .claude/run-tests.ps1 -Area tooling -Changed` runs the whole suites of the changed tool files once per cycle.
+*   **Script tests:** after a change under `.claude/` or `scripts/`, run the test script of the changed file: `pwsh .claude/tests/flow-scripts.tests.ps1`, `pwsh .claude/hooks/tests/hook-scope.tests.ps1`, `pwsh scripts/tests/verify-slots.tests.ps1`, or a Pester file. A test file with a `# Covers:` line is a Pester file. Run it with `pwsh .claude/tests/run-pester.ps1 <test file>` (e.g., `.claude/tests/rules.tests.ps1`, `scripts/tests/agent-chrome.tests.ps1`). While you work, run `-Only <the sections of the scripts you changed>` of `flow-scripts.tests.ps1` and `hook-scope.tests.ps1`. `pwsh .claude/run-tests.ps1 -Area tooling -Changed` runs the whole suites of the changed tool files once per cycle.
 
 ## Rules
 `.claude/rules/` holds every rule, one file per rule, with its full text. That directory is the single source of truth.
@@ -39,7 +39,7 @@ The repo has three test areas: backend, frontend, and tooling (`.claude/`, `CLAU
 *   `backend-general` and `frontend-general` have no `paths` on purpose: no tool checks their rules, so they stay loaded at all times. Keep `frontend-general` short: it also loads in backend sessions.
 *   Before you judge how Claude Code loads or uses a file (rules, imports, hooks, worktrees, memory), read the official docs (code.claude.com/docs).
 *   No rule describes a layout that a tool applies (the JetBrains cleanup, Prettier, ESLint). A rule holds only what no tool applies.
-*   `pwsh .claude/tests/rules.tests.ps1` checks the table, the frontmatter, and the imports.
+*   `pwsh .claude/tests/run-pester.ps1 .claude/tests/rules.tests.ps1` checks the table, the frontmatter, and the imports.
 
 | Rule | Paths |
 | --- | --- |
