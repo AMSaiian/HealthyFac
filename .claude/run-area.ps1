@@ -12,10 +12,10 @@
 # and deletes the file when the run ends (also after RUN FAILED and an exception). A lock file that no run holds open
 # is stale: the next run deletes it. When a run holds the file open, the next run prints "RUN FAILED <area>: another
 # run of <area> is active (pid <id>)", leaves the lock, and exits 1 at once.
-# Area tooling (.claude/, CLAUDE.md, scripts/): no format step, no named index check, no build. It runs each script test
-# suite whose pattern matches a path that changed since the base, once (Get-ToolSuites in checkout-helpers.ps1; the suites run
-# at the same time, each with its own log). Last line: "Full run tooling: tree <id>; suites <names> -> passed" (or
-# "suites none" when no pattern matches), or "RUN FAILED tooling: <suite> - <first FAIL line>". The lock applies to it.
+# Area tooling (.claude/, CLAUDE.md, scripts/): no format step, no named index check, no build. It runs each Pester test
+# file whose "# Covers:" line names a path that changed since the base, once (Get-ToolSuites in checkout-helpers.ps1; the
+# files run at the same time, each with its own log). Last line: "Full run tooling: tree <id>; suites <names> -> passed" (or
+# "suites none" when no "# Covers:" line matches), or "RUN FAILED tooling: <suite> - <first FAIL line>". The lock applies to it.
 # Steps of the other areas, in order; the first failure ends the run:
 # 1. The format script on the existing files of the area that changed since the base (tracked and untracked). Its notes
 #    are printed as "Formatter: <note>".

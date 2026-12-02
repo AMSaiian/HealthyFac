@@ -1,7 +1,7 @@
 #Requires -Version 7
 # Cases of the shared helpers of .claude/hooks/checkout-helpers.ps1: the test areas (the tree ID of an area, the
 # path test of an area) and their use by check-handoff.ps1.
-# Covers: .claude/hooks/checkout-helpers.ps1, .claude/check-handoff.ps1, .claude/tests/test-helpers.ps1
+# Covers: .claude/hooks/checkout-helpers.ps1, .claude/check-handoff.ps1, .claude/tests/test-helpers.ps1, .claude/plan-sections.ps1
 
 BeforeDiscovery {
   $script:NoBackendChange = @('docs/architecture.md', 'README.md', '.gitignore', 'scripts/verify-stack.ps1') |
@@ -59,7 +59,7 @@ Describe 'checkout-helpers.ps1' {
     It 'differs after a change of <Path>' -ForEach $script:BackendChange {
       $script:Changes[$Path].After | Should-NotBe $script:Changes[$Path].Before
     }
-    It 'the tooling tree ID changes with scripts/verify.ps1' {
+    It 'the tooling tree ID of the area helper changes with scripts/verify.ps1' {
       $script:ToolingChange.After | Should-NotBe $script:ToolingChange.Before
     }
   }

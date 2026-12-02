@@ -256,40 +256,26 @@ function Write-HookState([string] $Repo, [string] $Area, [string[]] $BuildOutput
   }
 }
 
-# The test script of each group of tool files (paths relative to the repo; a suite runs once when a changed path
-# matches its pattern).
-$script:ToolSuites = [ordered]@{
-  '.claude/tests/rules.tests.ps1'            = '^(\.claude/.+\.(md|ps1)$|CLAUDE\.md$)'
-  '.claude/hooks/tests/hook-scope.tests.ps1' = '^\.claude/hooks/'
-  '.claude/tests/flow-scripts.tests.ps1'     = '^\.claude/[^/]+\.ps1$|^\.claude/tests/flow-scripts|^\.claude/hooks/(checkout-helpers|command-line-batches|cleanup-changed)\.ps1$'
-  'scripts/tests/verify-slots.tests.ps1'     = '^scripts/(verify-|tests/verify-)'
-  'scripts/tests/agent-chrome.tests.ps1'     = '^scripts/(tests/)?agent-chrome'
-}
-
 # The entries of the "# Covers: <path or glob>[, <path or glob>...]" line of a Pester test file, or $null when the file has
-# no such line (a file with the line is a Pester file).
+# no such line (the convention test of tooling-run.tests.ps1 reports it).
 function Get-PesterCovers([string] $File) {
   $line = Select-String -LiteralPath $File -Pattern '^#\s*Covers:\s*(.+?)\s*$' | Select-Object -First 1
   if (-not $line) { return $null }
   @($line.Matches[0].Groups[1].Value -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 }
 
-# The script test suites (paths relative to the repo) that the changed paths select and that exist in the repo: the
-# rows of the table above, then each Pester test file under .claude/ and scripts/ whose own path or whose Covers entries
-# match a changed path. An entry is a repo path or a glob. No suite appears twice.
+# The script test suites (paths relative to the repo) that the changed paths select: each Pester test file under .claude/ and
+# scripts/ whose own path or whose Covers entries match a changed path. An entry is a repo path or a glob. No suite appears
+# twice.
 function Get-ToolSuites([string] $Repo, [string[]] $Paths) {
   $suites = [Collections.Generic.List[string]]::new()
-  foreach ($suite in $script:ToolSuites.Keys) {
-    $isMatch = @($Paths | Where-Object { $_ -match $script:ToolSuites[$suite] }).Count -gt 0
-    if ($isMatch -and (Test-Path -LiteralPath (Join-Path $Repo $suite))) { $suites.Add($suite) }
-  }
   foreach ($folder in '.claude', 'scripts') {
     $root = Join-Path $Repo $folder
     if (-not (Test-Path -LiteralPath $root)) { continue }
     foreach ($file in Get-ChildItem -LiteralPath $root -Recurse -File -Filter '*.tests.ps1' | Sort-Object FullName) {
       $relative = [IO.Path]::GetRelativePath($Repo, $file.FullName).Replace('\', '/')
-      $covers = Get-PesterCovers $file.FullName
-      if ($null -eq $covers -or $suites.Contains($relative)) { continue }
+      if ($suites.Contains($relative)) { continue }
+      $covers = @(Get-PesterCovers $file.FullName)
       $isSelected = @($Paths | Where-Object {
           $path = $_
           $path -eq $relative -or @($covers | Where-Object { $path -match (ConvertTo-GlobRegex $_) }).Count -gt 0
@@ -301,8 +287,8 @@ function Get-ToolSuites([string] $Repo, [string[]] $Paths) {
 }
 
 # Runs the given script test suites, each in its own process with its own log in the claude-runs folder, at most
-# [Environment]::ProcessorCount at a time. A suite with a "# Covers:" line is a Pester file: it runs through
-# .claude/tests/run-pester.ps1 beside the hooks folder. It returns an object with Lines (one
+# [Environment]::ProcessorCount at a time. Every suite is a Pester file: it runs through .claude/tests/run-pester.ps1
+# beside the hooks folder. It returns an object with Lines (one
 # "<suite>: passed|failed (exit <n>); log <path>" line for each suite) and Failure (the first failing suite with its
 # first FAIL line as "<suite> - <line>", else $null).
 function Invoke-ToolSuites([string] $Repo, [string[]] $Suites, [string] $LogPrefix) {
@@ -316,9 +302,8 @@ function Invoke-ToolSuites([string] $Repo, [string[]] $Suites, [string] $LogPref
   while ($pending.Count -gt 0 -or $active.Count -gt 0) {
     while ($pending.Count -gt 0 -and $active.Count -lt [Environment]::ProcessorCount) {
       $suite = $pending.Dequeue()
-      $suitePath = Join-Path $Repo $suite
       $log = Join-Path $logFolder "$LogPrefix-$stamp-$(Split-Path $suite -Leaf).log"
-      $arguments = if ($null -ne (Get-PesterCovers $suitePath)) { @('-NoProfile', '-File', $pesterRunner, $suitePath) } else { @('-NoProfile', '-File', $suitePath) }
+      $arguments = @('-NoProfile', '-File', $pesterRunner, (Join-Path $Repo $suite))
       $process = Start-Process pwsh -ArgumentList $arguments -WorkingDirectory $Repo `
         -RedirectStandardOutput $log -RedirectStandardError "$log.err" -NoNewWindow -PassThru
       $run = [pscustomobject]@{ Suite = $suite; Log = $log; Process = $process }

@@ -19,6 +19,8 @@ BeforeDiscovery {
   $script:RowCases = @($ruleNames | Where-Object { $_ -in $rowNames } | Sort-Object | ForEach-Object { @{ Name = $_ } })
   $script:GitCommitsFiles = @('.claude/agents/executor.md', '.claude/agents/reviewer.md', '.claude/commands/spec.md',
     '.claude/commands/fix.md', 'CLAUDE.md') | ForEach-Object { @{ Path = $_ } }
+  $script:ReviewerTexts = 'differs from the base', 'never stops at the first', 'Search:', 'Late:' | ForEach-Object { @{ Text = $_ } }
+  $script:Severities = 'BLOCKER:', 'MAJOR:', 'MINOR:' | ForEach-Object { @{ Severity = $_ } }
 }
 
 Describe 'rules.tests.ps1' {
@@ -102,6 +104,38 @@ Describe 'rules.tests.ps1' {
     }
     It 'git-commits.md holds **History:**' {
       $script:HistoryRule | Should-MatchString ([regex]::Escape('**History:**'))
+    }
+  }
+
+  Context 'the test runner in the rules and the scripts' {
+    BeforeAll {
+      $files = @(Get-ChildItem -LiteralPath (Join-Path $Repo '.claude') -Recurse -File |
+          Where-Object { $_.Extension -eq '.md' -or ($_.Extension -eq '.ps1' -and $_.FullName.Replace('\', '/') -notmatch '/tests/') }) +
+        @(Get-Item -LiteralPath (Join-Path $Repo 'CLAUDE.md'))
+      $script:RunnerTexts = @($files | ForEach-Object { @{ Name = $_.Name; Text = (Get-Content -Raw -LiteralPath $_.FullName) } })
+    }
+    It 'no .md file under .claude/, no .ps1 file under .claude/ outside the tests folders, and not CLAUDE.md names the -Only switch of a test file' {
+      $found = @($script:RunnerTexts | Where-Object { $_.Text.Contains('.tests.ps1 -Only') -or $_.Text.Contains('-Only <') } | ForEach-Object { $_.Name })
+      ($found -join ', ') | Should-BeEmptyString
+    }
+    It 'none of those files names flow-scripts.tests.ps1 or hook-scope.tests.ps1' {
+      $found = @($script:RunnerTexts | Where-Object { $_.Text.Contains('flow-scripts.tests.ps1') -or $_.Text.Contains('hook-scope.tests.ps1') } | ForEach-Object { $_.Name })
+      ($found -join ', ') | Should-BeEmptyString
+    }
+  }
+
+  Context 'the reviewer prompt' {
+    BeforeAll {
+      $script:ReviewerText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/agents/reviewer.md')
+    }
+    It 'reviewer.md holds the text <Text>' -ForEach $script:ReviewerTexts {
+      $script:ReviewerText.Contains($Text) | Should-BeTrue
+    }
+    It 'reviewer.md holds one bullet line that starts with <Severity>' -ForEach $script:Severities {
+      [regex]::Matches($script:ReviewerText, "(?m)^\s*[-*]\s+$([regex]::Escape($Severity))").Count | Should-Be 1
+    }
+    It 'reviewer.md does not hold the old report sentence' {
+      $script:ReviewerText.Contains('report that you got it') | Should-BeFalse
     }
   }
 }

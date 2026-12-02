@@ -106,8 +106,8 @@ ACs take the next free numbers (`check-plan.ps1` fails on a duplicate).
   `backend/src/**/*.cs`) only for a group of files too large to list, such as a bulk tool
   fix; it may stand in a `Files:` line or a Deviations entry, and `check-handoff.ps1`
   matches it. Each step's `Verify` names a test filter, never a whole project, unless the step changes
-  shared fixtures. A `Verify` names `run-tests.ps1 -Project <path> -Filter <filter>` or `-Feature <names>`,
-  never a full run: the last cycle of a plan holds the full run of each changed area (`run-area.ps1`),
+  shared fixtures. A `Verify` names `run-tests.ps1 -Project <path> -Filter <filter>` or `-Feature <names>`
+  (of a tool script: `run-pester.ps1 <test file>`), never a full run: the last cycle of a plan holds the full run of each changed area (`run-area.ps1`),
   every cycle before it ends with the affected run (`run-tests.ps1 -Area <area> -Changed`), the scripts
   store the results, and `check-plan.ps1` fails on a full run in a `Verify`.
 - Write only facts in a step (names, paths, values, cases, the order). The reasons stay in

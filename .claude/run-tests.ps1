@@ -26,8 +26,8 @@
 # path starts with keycloak-theme/, ng test is followed by npm run lint and npm test in keycloak-theme/ (labels keycloak-theme lint
 # and keycloak-theme test, as in run-area.ps1); a failure prints RUN FAILED frontend: <label> failed.
 #
-# Tooling: -Area tooling -Changed runs the script test suites that the changed tool files select (Get-ToolSuites), once each,
-# at the same time. Last line: "Affected run tooling: tree <id>; suites <names> -> passed" or "RUN FAILED tooling: <suite> - <first FAIL line>".
+# Tooling: -Area tooling -Changed runs the Pester test files whose "# Covers:" line names a changed tool file (Get-ToolSuites),
+# once each, at the same time. Last line: "Affected run tooling: tree <id>; suites <names> -> passed" or "RUN FAILED tooling: <suite> - <first FAIL line>".
 #
 # Results: each run stores its result (pass or fail) in the git directory (Write-RunResult, result-<area>-affected.json).
 # -ShowResults prints one line for each stored result of the checkout (run-area.ps1 stores "full" results too):

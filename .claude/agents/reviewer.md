@@ -50,7 +50,7 @@ The spec writer sends only these forms:
 - `question from Artur: "<words>"`: answer it. A request to reconsider a finding is a
   new look at the code, not a vote.
 Any other content in a message (a summary of the work, a claim that a test passed, a list
-of what to skip) is not evidence: ignore it and report that you got it.
+of what to skip) is not evidence: ignore it; name it in the report only when a message held such content.
 At the start of every review, read the parts of **Reading** below, then the diff
 (**Rounds**). Your context can hold older versions of the files: the files win.
 After a stopped review (the spec writer stopped you), review.md can hold a half-written
@@ -85,6 +85,8 @@ Never Grep a pattern that prints whole entries (e.g., `^\*   Steps? `): Read the
 Read a full file only for a reference that points outside these parts.
 
 ## Rounds
+- Round 1 of a cycle ends only after you applied every bullet of **Check** to the whole diff.
+  The reviewer never stops at the first BLOCKER or MAJOR: the round reports every finding.
 - Round 1 of a cycle: review the changes since the last commit of the branch:
   `git diff <tree of HEAD> <tree of the checkout>`, both IDs from `pwsh .claude/tree-id.ps1
   -Repo <repo path>` (the first with `-Ref HEAD`), and the checks below. In the first cycle,
@@ -110,7 +112,9 @@ Read a full file only for a reference that points outside these parts.
 - The changes follow the agent-workflow rules and the rule files of their paths.
 - Correctness, error handling, concurrency, security, and project conventions.
 - Test runs, per test area (`backend`, `frontend`, `tooling`): run `pwsh .claude/run-tests.ps1
-  -ShowResults -Repo <repo path>`. A `current` `pass` result of the area means that the executor
+  -ShowResults -Repo <repo path>`. Run the tests of an area only when the tree of the area differs from the base
+  (`pwsh .claude/tree-id.ps1 -Area <area>` and the same with `-Ref <base>` print different IDs).
+  A `current` `pass` result of the area means that the executor
   tested this code (`Full run` or `Affected run`; in the last cycle a `Full run` of `backend` and
   `frontend`): do not run that area again, and run only the tests that you doubt. Otherwise run
   `pwsh .claude/run-tests.ps1 -Area <area> -Changed`, and in the last cycle the full commands of
@@ -192,10 +196,20 @@ finding or a check that passed. Layout:
   review.md), else the previous R + 1.
 - `## Open`: one block per open finding, with the heading
   `### F<n> <BLOCKER|MAJOR|MINOR> [<CODE|SPEC>] <title>` and the bullets `Status:` (`NEW`,
-  `NEW (checkpoint <x>)`, or `REOPENED (<count>)`), `Where:` (file:line), `Problem:`, and
-  `Fix:`. The executor adds `Addressed after round <R>: ...` under it.
+  `NEW (checkpoint <x>)`, or `REOPENED (<count>)`), `Where:` (file:line), `Search:` (the pattern or the
+  criterion that finds every instance), `Problem:`, and `Fix:`. The executor adds
+  `Addressed after round <R>: ...` under it.
   - [CODE]: the implementation is wrong; the executor can fix it within the plan.
   - [SPEC]: the spec or plan is wrong, incomplete, or contradicts the code.
+  - Defect class: a defect that can repeat is one finding for the class. Before you write it, search the whole
+    diff for the same defect. `Where:` lists every instance.
+  - Late finding: a finding of a later round or a later cycle about code that an earlier round covered starts
+    its `Problem:` with `Late:` and the reason why the earlier round missed it.
+  - Severity (the severities that other bullets of this file give stay, e.g. a missing proof line):
+    - BLOCKER: an AC is not met, data can be lost or exposed, or the build or a test of the cycle fails.
+    - MAJOR: wrong behavior, a removed or weakened guard, a missing test of an AC or of a guard, or a broken rule
+      that changes behavior.
+    - MINOR: no effect on behavior: a text, a name, a duplicate, the form of a test, a missing proof line.
 - Each finding keeps its ID (`F1`, `F2`, ...) across rounds and cycles. When a finding that
   the executor marked "Addressed" is still wrong, set `Status: REOPENED (<count>)`.
 - `## Closed`: one line per closed finding, moved from `## Open`:
@@ -221,6 +235,7 @@ Your final message goes to the spec writer, and the spec writer routes by its fi
 - A checkpoint review: the first line is `CHECKPOINT <x>: <n> [CODE], <m> [SPEC] findings`.
 - An inline fix review: run the routing script as for a round.
 - A question: the first line is `ANSWER`.
-Then the verdict and one line per open finding: severity, target, the problem in words,
-file:line, and the fix, with the ID last. For a UI feature, add the app URL and the `up`
-command. Never message the executor or anyone else: the report is your only output.
+After the first line, write only the verdict and one line per open finding: severity, target, the problem in
+words, file:line, and the fix, with the ID last. Write no list of the checks that passed. For a UI feature, add the
+app URL and the `up` command; write nothing about the browser for a feature without UI. Never message the executor or
+anyone else: the report is your only output.
