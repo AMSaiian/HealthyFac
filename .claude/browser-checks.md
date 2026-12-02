@@ -41,6 +41,20 @@ The executor, the reviewer, the spec writer, and `/fix` follow this file for eve
 - For the view during a drag (the preview, the shadow, the drop marker): send `mousedown` and `mousemove` to the
   element at the point, take a screenshot, then send `mouseup`.
 
+## Keys, Uploads, and Users
+- Press keys with the `key` action. A script key event does not reach a document listener (e.g., the Escape of
+  `p-drawer`), so it proves nothing.
+- Upload a file with the `file_upload` tool. It needs no OS dialog.
+- Two users in one Chrome profile share the Keycloak cookie. Sign in the second user in an Incognito window.
+- A flow that looks impossible is often a wrong order of steps. Read the code path before you accept a proxy check
+  (e.g., a work order conflict needs an unsaved edit in tab B first).
+
+## Screenshots to Keep
+- An extension screenshot is a downscaled JPEG with the agent overlay. For a screenshot that I keep (e.g., a
+  figure), start the agent Chrome with `--remote-debugging-port`, open a capture tab through CDP (`/json/new`,
+  outside the agent tab group), set `Emulation.setDeviceMetricsOverride` 1600 x 900 scale 1, call
+  `Page.bringToFront`, then `Page.captureScreenshot` (PNG).
+
 ## Flow Lines
 - One line per flow under its step: `pass: <what you saw>; seen: <size> <theme>, ...` or
   `fail: <what you saw>`. A later round adds `round <R>: ...` lines.

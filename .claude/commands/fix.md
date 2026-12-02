@@ -49,7 +49,8 @@ Do not make a plan item: propose its step in the report. When I answer "inline a
 - Read each file before you change it. The repo rules of each path apply (`CLAUDE.md`, **Rules**).
 - Make the smallest change that does the item. Change nothing outside the items.
 - Run the tests of each changed area:
-  - Frontend: `cd frontend && npx ng test --watch=false --include <folder>`.
+  - Frontend: `cd frontend && npx ng test --watch=false --include <folder>`. After a template
+    change, also include `src/app/*.spec.ts`: these specs check every template of the app.
   - Backend: `dotnet test --project <test project> --filter <filter of the changed use case>`.
 - The Stop hook formats, builds, and lints the changed files: fix each item that it reports.
 

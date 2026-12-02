@@ -10,8 +10,8 @@ HealthyFac is built using a strict layered Clean Architecture: Domain, Applicati
 *   `backend/tests/` — unit and integration test projects.
 *   `docs/` — architecture and design documents.
 *   `frontend/` — Angular 22 app (PrimeNG, Tailwind, ngx-translate, SignalStore).
-*   `.claude/` — rules, commands, agents, hooks, and the flow scripts. `scripts/` — the verify stack.
-*   Feature flow: `/spec <feature>` (`.claude/commands/spec.md`) is the only session of a feature. It runs the executor and the reviewer subagents (`.claude/agents/`) and routes their handoffs; `/fix` stays in that session. Commits, fixups, and the autosquash follow `.claude/rules/git-commits.md`, **History**.
+*   `.claude/` — rules, commands, agents, hooks, and the flow scripts. `scripts/` — the verify stack. The tool scripts are PowerShell 7; do not port them to bash or WSL.
+*   Feature flow: `/spec <feature>` (`.claude/commands/spec.md`) is the only session of a feature. It runs the executor and the reviewer subagents (`.claude/agents/`) and routes their handoffs; `/fix` stays in that session. Never start a role with `claude --agent`: it replaces the whole default system prompt. Commits, fixups, and the autosquash follow `.claude/rules/git-commits.md`, **History**.
 
 ## Build and Test
 The repo has three test areas: backend, frontend, and tooling (`.claude/`, `CLAUDE.md`, and `scripts/`). A change in one area needs only the full commands of that area.
@@ -37,6 +37,7 @@ The repo has three test areas: backend, frontend, and tooling (`.claude/`, `CLAU
 *   A scoped rule loads when Claude reads, writes, or edits a file that its paths match. It can arrive after the first write of a new file. Before you create a file in a path that you did not read yet, read its rule from the table.
 *   Never import a rule body with `@`. Claude Code loads an imported file at launch, also from a scoped rule, so the scope is lost.
 *   `backend-general` and `frontend-general` have no `paths` on purpose: no tool checks their rules, so they stay loaded at all times. Keep `frontend-general` short: it also loads in backend sessions.
+*   Before you judge how Claude Code loads or uses a file (rules, imports, hooks, worktrees, memory), read the official docs (code.claude.com/docs).
 *   No rule describes a layout that a tool applies (the JetBrains cleanup, Prettier, ESLint). A rule holds only what no tool applies.
 *   `pwsh .claude/tests/rules.tests.ps1` checks the table, the frontmatter, and the imports.
 
