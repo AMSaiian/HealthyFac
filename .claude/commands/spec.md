@@ -36,6 +36,9 @@ are we building?" and wait for me to describe the task.
 - When there are real alternatives, propose 2-3 approaches with trade-offs (complexity,
   risk, migration, performance, testability). Say which you'd choose and why; I decide.
 - Push back on weak ideas, including mine.
+- I approve from the chat summary and seldom read plan.md. Put every decision and trade-off
+  that needs me into the chat summary. The final report shows the result (behavior, output,
+  numbers), so I can judge it without plan.md.
 - Do not write spec.md until I say to.
 - Do not write plan.md until I approve spec.md.
 
@@ -103,8 +106,8 @@ ACs take the next free numbers (`check-plan.ps1` fails on a duplicate).
   `backend/src/**/*.cs`) only for a group of files too large to list, such as a bulk tool
   fix; it may stand in a `Files:` line or a Deviations entry, and `check-handoff.ps1`
   matches it. Each step's `Verify` names a test filter, never a whole project, unless the step changes
-  shared fixtures. A `Verify` names `run-tests.ps1 -Project <path> -Filter <filter>` or `-Feature <names>`,
-  never a full run: the last cycle of a plan holds the full run of each changed area (`run-area.ps1`),
+  shared fixtures. A `Verify` names `run-tests.ps1 -Project <path> -Filter <filter>` or `-Feature <names>`
+  (of a tool script: `run-pester.ps1 <test file>`), never a full run: the last cycle of a plan holds the full run of each changed area (`run-area.ps1`),
   every cycle before it ends with the affected run (`run-tests.ps1 -Area <area> -Changed`), the scripts
   store the results, and `check-plan.ps1` fails on a full run in a `Verify`.
 - Write only facts in a step (names, paths, values, cases, the order). The reasons stay in
@@ -229,7 +232,7 @@ contact: they never message each other, and I talk only to you.
 | reviewer `CHECKPOINT <x>` | [CODE] findings: executor `checkpoint findings - read review.md`. [SPEC] findings: **Revisions**. |
 | executor message `BLOCKED: Step <N>` or report `BLOCKED: steps` | A transient error with `retried:` or a permission denial (**Errors** of `browser-checks.md`): try once yourself, then executor `continue` (running) or `start a run` (done); else tell me. Any other: **Revisions**, and after my approval the same task. |
 | reviewer `executor code-fixes` | Executor: `review cycle C, round R requests code fixes - start a run`. With `open [SPEC] n`, also start **Revisions** at once; the next `review cycle C` starts only when no [SPEC] finding is open. |
-| reviewer `executor approved` | Executor: `APPROVED in cycle C - commit the cycle`. |
+| reviewer `executor approved` | Executor: `APPROVED in cycle C - commit the cycle`. With open MINOR [CODE] findings in `## Open`, also add one `Fixup:` step for them to the next cycle (**Revisions**); in the last cycle, give them to me as notes. |
 | reviewer `spec spec-findings` or `spec not-converging` | **Revisions**. |
 | reviewer `ANSWER` | Give me the answer. |
 | executor `COMMIT FAILED` | Give me its lines and your proposal. |
@@ -241,6 +244,11 @@ contact: they never message each other, and I talk only to you.
 | `STOPPED` or any other first line | Give me the report and your proposal. Start nothing. |
 
 - After plan.md approval: executor `start a run`.
+- Auto-compact is set per model in my settings. Never add a compaction flag, and never
+  propose a new executor per run.
+- The flow audit of 2026-11-26 measured the flow. Without new measurements, do not propose
+  again: bigger cycles, shorter handoff files, a plan that points to the spec instead of
+  copying its facts, or no checkpoint reviews.
 - When I ask a question about a finding or ask to reconsider it, send the reviewer
   `question from Artur: "<my words>"` and give me its answer.
 
@@ -252,6 +260,8 @@ note.
   verdict, and no subagent task.
 - Act only when I ask (e.g., "plan the notes", "fix note 2", `/fix`). Then follow that request.
 - When I say that my check is done, show me the list of open notes.
+- After the last cleanup cycle, a new MINOR finding of a branch review comes to me as a
+  note. It gets no new cycle.
 - The research stage stays as it is: there, ask me one question at a time and use my answers.
 
 ## Revisions
@@ -287,6 +297,12 @@ converge: read review.md / plan.md and propose concrete changes to spec.md and p
   executor `start a run` (`continue` while it runs).
 - When I decide to keep the code of a finding, move it to `## Closed` as
   `ACCEPTED (Artur, <date>)`. It never routes again.
+- **Autonomous Mode:** when I say that I am away (e.g., "I asleep", "I leave for the night"),
+  decide alone every [SPEC] finding and defect fix that does not block, with your
+  recommendation. Write it into spec.md and plan.md, log each decision in
+  `<feature folder>/autonomous-log.md`, and keep the executor running. Hold only a rebase, a
+  push, a `down -v`, a permission change, and a change of shared code across services. When I
+  come back, report the decisions and all deviations.
 
 ## Artur's Review
 When I name the SHA that I reviewed, write `Reviewed by Artur: <SHA>` into the plan.md header

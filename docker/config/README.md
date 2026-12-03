@@ -30,7 +30,7 @@ So a value in `docker-compose.yml` or in `docker/verify/docker-compose.verify.ym
 ## Rules
 
 *   Never put a secret in a file of this folder. The files are committed.
-*   Never add a fixed value with `__` in its name to the `environment` of a .NET service in `docker-compose.yml`. Put it here. `scripts/tests/verify-slots.tests.ps1` checks it.
+*   Never add a fixed value with `__` in its name to the `environment` of a .NET service in `docker-compose.yml`. Put it here. `scripts/tests/verify-compose.tests.ps1` checks it.
 *   Compose cannot fill a variable into these files. A value that depends on `.env` stays in `environment`.
 *   `document.json` holds the well-known development account of Azurite and its published key. They are public by design, and Azurite accepts no other account. A real storage account gets its connection string as a secret.
 *   Another deployment (e.g., a cloud environment) mounts its own file at the same path, or sets environment variables.

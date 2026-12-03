@@ -4,10 +4,11 @@
 # change only through the Edit tool, because a script once truncated review.md (2026-11-18).
 # It denies (exit code 2, the reason on stderr) a shell command that names one of these files and holds a known write
 # form: a > or >> redirect or tee to one of the files, sed -i, perl -i, Set-Content, Add-Content, Out-File,
-# writeFileSync, appendFileSync, write_text, .write(, WriteAllText, WriteAllLines, or mv, cp, rm, Move-Item, Copy-Item,
-# or Remove-Item with one of the files. Reads (cat, grep, head, Get-Content, Select-String), a read redirected to
-# another file, and the flow scripts stay allowed. The repo file .claude/commands/spec.md is not a handoff file.
-# The forms that name no file (sed -i through WriteAllLines) come from shell-write-forms.ps1, which the reviewer shell
+# writeFileSync, appendFileSync, write_text, .write(, WriteAllText, WriteAllLines, sd, yq -i, ast-grep -U, or mv, cp,
+# rm, Move-Item, Copy-Item, or Remove-Item with one of the files. Reads (cat, grep, head, Get-Content,
+# Select-String), a read redirected to another file, and the flow scripts stay allowed. The repo file
+# .claude/commands/spec.md is not a handoff file.
+# The forms that name no file (sed -i through ast-grep -U) come from shell-write-forms.ps1, which the reviewer shell
 # hook uses too.
 # Limit: a pattern check. It can deny a valid command that also names a handoff file (then use the Edit tool or split
 # the command), and it misses a write form that is not in the list.

@@ -41,6 +41,20 @@ The executor, the reviewer, the spec writer, and `/fix` follow this file for eve
 - For the view during a drag (the preview, the shadow, the drop marker): send `mousedown` and `mousemove` to the
   element at the point, take a screenshot, then send `mouseup`.
 
+## Keys, Uploads, and Users
+- Press keys with the `key` action. A script key event does not reach a document listener (e.g., the Escape of
+  `p-drawer`), so it proves nothing.
+- Upload a file with the `file_upload` tool. It needs no OS dialog.
+- Two users in one Chrome profile share the Keycloak cookie. Sign in the second user in an Incognito window.
+- A flow that looks impossible is often a wrong order of steps. Read the code path before you accept a proxy check
+  (e.g., a work order conflict needs an unsaved edit in tab B first).
+
+## Screenshots to Keep
+- An extension screenshot is a downscaled JPEG with the agent overlay. For a screenshot that I keep (e.g., a
+  figure), start the agent Chrome with `--remote-debugging-port`, open a capture tab through CDP (`/json/new`,
+  outside the agent tab group), set `Emulation.setDeviceMetricsOverride` 1600 x 900 scale 1, call
+  `Page.bringToFront`, then `Page.captureScreenshot` (PNG).
+
 ## Flow Lines
 - One line per flow under its step: `pass: <what you saw>; seen: <size> <theme>, ...` or
   `fail: <what you saw>`. A later round adds `round <R>: ...` lines.
@@ -64,3 +78,68 @@ The executor, the reviewer, the spec writer, and `/fix` follow this file for eve
   Never plan a deferred or manual-only browser check.
 - A permission denial is no transient error. Never run the command in another form. Report it; the main session runs
   it.
+
+## Executor
+- Waiting browser checks: at the start of each run, try each `[!] ... WAITING:` browser check
+  step of an earlier cycle again (`pwsh scripts/verify-stack.ps1 status`, `pwsh
+  scripts/agent-chrome.ps1 status`). When the environment works, run its flows, write the
+  flow lines, and tick it. A `fail` line marks it `[!] ... BLOCKED: <flow> failed`, and the
+  report names it. A waiting browser check step does not stop the cycle: hand off with
+  `READY FOR REVIEW: cycle C, browser waiting (<error>)`.
+- Browser check: never skip or defer it. The sections **Agent Chrome**, **Sizes**,
+  **Screenshots to Keep**, **Drags**, **Flow Lines**, and **Errors** of this file hold the agent Chrome, the sizes, the
+  screenshots, the drags, the line form, and the retries.
+  Before the handoff to the review:
+  1. Start the isolated stack with `pwsh scripts/verify-stack.ps1 up` yourself. Never use
+     the dev stack, and never run `docker compose down -v` on it.
+  2. Run the flows of the browser check list in the agent Chrome, each in a new
+     tab, signed in with the account that `up` prints. Check the look of each view.
+     - First handoff of a cycle: run every flow.
+     - A later handoff of the same cycle (a fix after a review): run only the flows that
+       your changes since the last flow lines touch, each flow with a `fail` line, and
+       the flow of each finding that you fixed. When a change is in shared code
+       (`frontend/src/app/shared/`, `backend/src/Shared/`, a layout, a store feature), run
+       every flow that uses it. When you cannot tell which flows a change touches, run
+       every flow.
+  3. Under the step, write one line per flow that you ran (**Flow Lines** of
+     this file): what you saw (the console errors, the toast text, the request URL
+     when it matters) and `seen:`. A later handoff adds its lines with the round and keeps
+     the earlier lines, so every flow of the list has a line.
+  4. A failed flow counts like a failing test: diagnose it with the console and the code,
+     fix it within the plan, and run the flow again.
+  5. Stop the stack with `pwsh scripts/verify-stack.ps1 stop`. It keeps the images, so the
+     reviewer's `reset` and `up` rebuild only the changed images.
+  If the script is missing, or the stack or the browser does not work after one retry
+  (**Errors** of this file), mark the step `[!] ... WAITING: <error>; retried:
+  <what>` (`executor.md`, **When a step is blocked**). Never tick it without the flow lines.
+
+## Reviewer
+- Browser scope (UI feature): never run every flow of the browser check list again. The
+  executor ran the list, and you check its log. You run only the flows that the next two
+  bullets name, in the agent Chrome; do not trust the executor's log for them. Follow
+  the sections **Agent Chrome**, **Sizes**, **Screenshots to Keep**, **Drags**, and **Errors** of this file.
+- For a UI feature in a later round of a cycle: run the flows of the open findings and a
+  few edge flows of the views that the diff since `Reviewed tree:` touches, with their
+  layout checks, on the slot (`up` starts a stopped slot with its data). The next bullet
+  describes round 1.
+- For a UI feature, round 1: the browser check list has a `pass` or `fail` line for every
+  flow. A missing or partial log is a MAJOR [CODE] finding. Then start a clean isolated
+  stack: run `pwsh scripts/verify-stack.ps1 reset`, then `up`, because data that earlier
+  users left (moved cards, deleted rows, an old seed) changes the expected results. On the
+  app page, run `localStorage.clear(); sessionStorage.clear(); location.reload()` with the
+  JavaScript tool: it clears only the app origin, and the sign-in session stays. Then run
+  only: the flows with a `fail` line in the executor's log, the flows of the open findings
+  (checkpoint findings too), each flow with a drag, the views of each step with a `Look:`
+  line, and a few edge flows outside the list (back navigation, an undo, a double click, a
+  long input). The browser writes only to the isolated stack;
+  this does not break the "no repo changes" rule. When the round is done, run
+  `pwsh scripts/verify-stack.ps1 stop`: it frees the memory and keeps the data. `up`
+  starts it again for Artur's test and `/fix`. Give the app URL and that `up` command in
+  the report.
+- Layout checks (UI feature): check each view of each flow that you run by **Looking** of
+  this file. Each failure is a [CODE] finding with the flow, the size, and
+  the theme. A view that differs from its `Look:` reference is a [CODE] finding; a step
+  that changes a look without a `Look:` line, or with a look that Artur did not ask for,
+  is a [SPEC] finding.
+- A flow that you could not run as written after one retry (**Errors**) is no pass: name
+  it in the report with the error. Never write a pass from a script measurement alone.

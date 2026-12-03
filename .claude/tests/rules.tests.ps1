@@ -5,77 +5,309 @@
 # - no rule file imports another file with `@`;
 # - CLAUDE.md imports no file with `@` (each import loads in every session);
 # - the rule table of CLAUDE.md has one row per rule file, with the same paths ("always loaded" for no paths).
-# Run:  pwsh .claude/tests/rules.tests.ps1 [-Repo <path>]
-# It exits 1 when a check fails.
-param([string]$Repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..')))
+# Run:  pwsh .claude/tests/run-pester.ps1 .claude/tests/rules.tests.ps1 [-Data @{ Repo = '<path>' }]
+# Covers: .claude/**/*.md, .claude/**/*.ps1, CLAUDE.md, scripts/*.ps1
+param([string] $Repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..')))
 
-$ErrorActionPreference = 'Stop'
-$failures = [Collections.Generic.List[string]]::new()
-function Assert-That([bool] $condition, [string] $message) {
-  if ($condition) { Write-Host "  ok   $message" } else {
-    Write-Host "  FAIL $message" -ForegroundColor Red
-    $failures.Add($message)
-  }
+BeforeDiscovery {
+  $script:RuleCases = @(Get-ChildItem -LiteralPath (Join-Path $Repo '.claude/rules') -Filter '*.md' -Recurse |
+      Sort-Object BaseName | ForEach-Object { @{ Name = $_.BaseName } })
+  $ruleNames = @($script:RuleCases | ForEach-Object { $_.Name })
+  $rowNames = @(Get-Content -LiteralPath (Join-Path $Repo 'CLAUDE.md') |
+      ForEach-Object { [regex]::Match($_, '^\|\s*`([a-z0-9-]+)`\s*\|\s*([^|]+?)\s*\|\s*$') } |
+      Where-Object { $_.Success } | ForEach-Object { $_.Groups[1].Value })
+  $script:RowCases = @($ruleNames | Where-Object { $_ -in $rowNames } | Sort-Object | ForEach-Object { @{ Name = $_ } })
+  $script:GitCommitsFiles = @('.claude/agents/executor.md', '.claude/agents/reviewer.md', '.claude/commands/spec.md',
+    '.claude/commands/fix.md', 'CLAUDE.md') | ForEach-Object { @{ Path = $_ } }
+  $script:ReviewerTexts = 'differs from the base', 'never stops at the first', 'Search:', 'Late:' | ForEach-Object { @{ Text = $_ } }
+  $script:Severities = 'BLOCKER:', 'MAJOR:', 'MINOR:' | ForEach-Object { @{ Severity = $_ } }
 }
 
-$rules = @{}
-foreach ($file in Get-ChildItem -LiteralPath (Join-Path $Repo '.claude/rules') -Filter '*.md' -Recurse) {
-  $lines = @(Get-Content -LiteralPath $file.FullName)
-  $name = $file.BaseName
-  $paths = @()
-  $bodyStart = 0
-  $isFrontmatterValid = $true
-  if ($lines.Count -gt 0 -and $lines[0] -eq '---') {
-    $close = [Array]::IndexOf($lines, '---', 1)
-    if ($close -lt 2 -or $lines[1] -ne 'paths:') { $isFrontmatterValid = $false } else {
-      foreach ($line in $lines[2..($close - 1)]) {
-        $item = [regex]::Match($line, '^  - "([^"]+)"\s*$')
-        if ($item.Success) { $paths += $item.Groups[1].Value } else { $isFrontmatterValid = $false }
+Describe 'rules.tests.ps1' {
+  BeforeAll {
+    $script:Rules = @{}
+    foreach ($file in Get-ChildItem -LiteralPath (Join-Path $Repo '.claude/rules') -Filter '*.md' -Recurse) {
+      $lines = @(Get-Content -LiteralPath $file.FullName)
+      $paths = @()
+      $bodyStart = 0
+      $isFrontmatterValid = $true
+      if ($lines.Count -gt 0 -and $lines[0] -eq '---') {
+        $close = [Array]::IndexOf($lines, '---', 1)
+        if ($close -lt 2 -or $lines[1] -ne 'paths:') { $isFrontmatterValid = $false } else {
+          foreach ($line in $lines[2..($close - 1)]) {
+            $item = [regex]::Match($line, '^  - "([^"]+)"\s*$')
+            if ($item.Success) { $paths += $item.Groups[1].Value } else { $isFrontmatterValid = $false }
+          }
+          $bodyStart = $close + 1
+        }
+        if ($paths.Count -eq 0) { $isFrontmatterValid = $false }
       }
-      $bodyStart = $close + 1
+      $imports = @($lines | Select-Object -Skip $bodyStart | Where-Object { $_ -match '^\s*@\S' })
+      $script:Rules[$file.BaseName] = @{ Paths = $paths; IsFrontmatterValid = $isFrontmatterValid; ImportCount = $imports.Count }
     }
-    if ($paths.Count -eq 0) { $isFrontmatterValid = $false }
+
+    $script:Claude = @(Get-Content -LiteralPath (Join-Path $Repo 'CLAUDE.md'))
+    $script:Rows = @{}
+    foreach ($line in $script:Claude) {
+      $row = [regex]::Match($line, '^\|\s*`([a-z0-9-]+)`\s*\|\s*([^|]+?)\s*\|\s*$')
+      if (-not $row.Success) { continue }
+      $cell = $row.Groups[2].Value
+      $script:Rows[$row.Groups[1].Value] = if ($cell -eq 'always loaded') { @() } else {
+        @([regex]::Matches($cell, '`([^`]+)`') | ForEach-Object { $_.Groups[1].Value })
+      }
+    }
   }
-  Assert-That $isFrontmatterValid "$name`: the frontmatter is absent, or holds only 'paths:' with a list of quoted patterns"
-  $imports = @($lines | Select-Object -Skip $bodyStart | Where-Object { $_ -match '^\s*@\S' })
-  Assert-That ($imports.Count -eq 0) "$name`: no @ import"
-  $rules[$name] = $paths
-}
 
-$claude = @(Get-Content -LiteralPath (Join-Path $Repo 'CLAUDE.md'))
-Assert-That (@($claude | Where-Object { $_ -match '^\s*@\S' }).Count -eq 0) 'CLAUDE.md imports no file with @'
+  Context 'each rule file' {
+    It '<Name>: the frontmatter is absent, or holds only ''paths:'' with a list of quoted patterns' -ForEach $script:RuleCases {
+      $script:Rules[$Name].IsFrontmatterValid | Should-BeTrue
+    }
+    It '<Name>: no @ import' -ForEach $script:RuleCases {
+      $script:Rules[$Name].ImportCount | Should-Be 0
+    }
+  }
 
-$rows = @{}
-foreach ($line in $claude) {
-  $row = [regex]::Match($line, '^\|\s*`([a-z0-9-]+)`\s*\|\s*(.+?)\s*\|\s*$')
-  if (-not $row.Success) { continue }
-  $cell = $row.Groups[2].Value
-  $rows[$row.Groups[1].Value] = if ($cell -eq 'always loaded') { @() } else {
-    @([regex]::Matches($cell, '`([^`]+)`') | ForEach-Object { $_.Groups[1].Value })
+  Context 'CLAUDE.md' {
+    It 'CLAUDE.md imports no file with @' {
+      @($script:Claude | Where-Object { $_ -match '^\s*@\S' }).Count | Should-Be 0
+    }
+  }
+
+  Context 'the rule table' {
+    BeforeAll {
+      $script:MissingRows = @($script:Rules.Keys | Where-Object { -not $script:Rows.ContainsKey($_) } | Sort-Object)
+      $script:ExtraRows = @($script:Rows.Keys | Where-Object { -not $script:Rules.ContainsKey($_) } | Sort-Object)
+    }
+    It 'every rule file has a row in the table of CLAUDE.md' {
+      ($script:MissingRows -join ', ') | Should-BeEmptyString
+    }
+    It 'every row of the table names a rule file' {
+      ($script:ExtraRows -join ', ') | Should-BeEmptyString
+    }
+    It '<Name>: the table row equals the paths of the file' -ForEach $script:RowCases {
+      (@($script:Rules[$Name].Paths) -join '|') | Should-Be (@($script:Rows[$Name]) -join '|')
+    }
+  }
+
+  Context 'git-commits.md' {
+    BeforeAll {
+      $script:CommitAfterStep = @(Get-ChildItem -LiteralPath (Join-Path $Repo '.claude') -Recurse -File -Include '*.md', '*.ps1' |
+          Where-Object { $_.Name -ne 'git-commits.md' -and $_.Name -ne 'rules.tests.ps1' } |
+          Select-String -Pattern 'commit after each step' -SimpleMatch)
+      $script:HistoryRule = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/rules/git-commits.md')
+    }
+    It '<Path> names git-commits.md' -ForEach $script:GitCommitsFiles {
+      (Get-Content -Raw -LiteralPath (Join-Path $Repo $Path)) | Should-MatchString 'git-commits\.md'
+    }
+    It 'no file under .claude/ except git-commits.md holds the text "commit after each step"' {
+      $script:CommitAfterStep.Count | Should-Be 0
+    }
+    It 'git-commits.md holds **History:**' {
+      $script:HistoryRule | Should-MatchString ([regex]::Escape('**History:**'))
+    }
+  }
+
+  Context 'the test runner in the rules and the scripts' {
+    BeforeAll {
+      $files = @(Get-ChildItem -LiteralPath (Join-Path $Repo '.claude') -Recurse -File |
+          Where-Object { $_.Extension -eq '.md' -or ($_.Extension -eq '.ps1' -and $_.FullName.Replace('\', '/') -notmatch '/tests/') }) +
+        @(Get-Item -LiteralPath (Join-Path $Repo 'CLAUDE.md'))
+      $script:RunnerTexts = @($files | ForEach-Object { @{ Name = $_.Name; Text = (Get-Content -Raw -LiteralPath $_.FullName) } })
+    }
+    It 'no .md file under .claude/, no .ps1 file under .claude/ outside the tests folders, and not CLAUDE.md names the -Only switch of a test file' {
+      $found = @($script:RunnerTexts | Where-Object { $_.Text.Contains('.tests.ps1 -Only') -or $_.Text.Contains('-Only <') } | ForEach-Object { $_.Name })
+      ($found -join ', ') | Should-BeEmptyString
+    }
+    It 'none of those files names flow-scripts.tests.ps1 or hook-scope.tests.ps1' {
+      $found = @($script:RunnerTexts | Where-Object { $_.Text.Contains('flow-scripts.tests.ps1') -or $_.Text.Contains('hook-scope.tests.ps1') } | ForEach-Object { $_.Name })
+      ($found -join ', ') | Should-BeEmptyString
+    }
+  }
+
+  Context 'the reviewer prompt' {
+    BeforeAll {
+      $script:ReviewerText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/agents/reviewer.md')
+    }
+    It 'reviewer.md holds the text <Text>' -ForEach $script:ReviewerTexts {
+      $script:ReviewerText.Contains($Text) | Should-BeTrue
+    }
+    It 'reviewer.md holds one bullet line that starts with <Severity>' -ForEach $script:Severities {
+      [regex]::Matches($script:ReviewerText, "(?m)^\s*[-*]\s+$([regex]::Escape($Severity))").Count | Should-Be 1
+    }
+    It 'reviewer.md does not hold the old report sentence' {
+      $script:ReviewerText.Contains('report that you got it') | Should-BeFalse
+    }
+    It 'reviewer.md holds the text <Text>' -ForEach @(@{ Text = '-NoFormat' }, @{ Text = '-ShowResults -Folder' }) {
+      $script:ReviewerText.Contains($Text) | Should-BeTrue
+    }
+    It 'reviewer.md does not hold the text <Text>' -ForEach @(@{ Text = 'dotnet test --test-modules' }, @{ Text = 'the full commands of' }) {
+      $script:ReviewerText.Contains($Text) | Should-BeFalse
+    }
+  }
+
+  Context 'the texts of the other roles and of the repo for the run scripts' {
+    BeforeAll {
+      $script:RoleTexts = @{}
+      foreach ($path in '.claude/commands/fix.md', '.claude/agents/executor.md', 'CLAUDE.md', 'docs/setup.md') {
+        $script:RoleTexts[$path] = Get-Content -Raw -LiteralPath (Join-Path $Repo $path)
+      }
+    }
+    It '<Path> holds the text <Text>' -ForEach @(
+      @{ Path = '.claude/commands/fix.md'; Text = 'run-tests.ps1 -Area backend -Project' },
+      @{ Path = '.claude/agents/executor.md'; Text = '-ShowResults -Folder' },
+      @{ Path = '.claude/agents/executor.md'; Text = 'Filtered run' },
+      @{ Path = '.claude/agents/executor.md'; Text = 'run-pester.ps1' },
+      @{ Path = 'docs/setup.md'; Text = 'Install-Module Pester -RequiredVersion 6.2.0 -Scope CurrentUser -Force -SkipPublisherCheck' },
+      @{ Path = 'CLAUDE.md'; Text = 'Filtered run' },
+      @{ Path = 'CLAUDE.md'; Text = '-NoFormat' },
+      @{ Path = 'CLAUDE.md'; Text = 'result-<area>-<mode>.json' }) {
+      $script:RoleTexts[$Path].Contains($Text) | Should-BeTrue
+    }
+    It '<Path> does not hold the text <Text>' -ForEach @(
+      @{ Path = 'CLAUDE.md'; Text = 'Write-HookState' },
+      @{ Path = 'CLAUDE.md'; Text = 'claude-verify-' },
+      @{ Path = 'docs/setup.md'; Text = 'Write-HookState' },
+      @{ Path = 'docs/setup.md'; Text = 'claude-verify-' }) {
+      $script:RoleTexts[$Path].Contains($Text) | Should-BeFalse
+    }
+  }
+
+  Context 'the executor prompt, the browser procedures, and the routing rule' {
+    BeforeAll {
+      $script:ExecutorText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/agents/executor.md')
+      $script:ReviewerPrompt = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/agents/reviewer.md')
+      $script:BrowserChecksText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/browser-checks.md')
+      $script:SpecText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/commands/spec.md')
+    }
+    It 'executor.md holds the text <Text>' -ForEach @(@{ Text = 'BLOCKED: environment' }, @{ Text = 'Search:' }, @{ Text = 'check tool' }) {
+      $script:ExecutorText.Contains($Text) | Should-BeTrue
+    }
+    It 'executor.md holds the definition of the base once' {
+      [regex]::Matches($script:ExecutorText, [regex]::Escape('git merge-base HEAD origin/develop')).Count | Should-Be 1
+    }
+    It '<File> does not hold the text <Text>' -ForEach @(
+      @{ File = 'executor'; Text = 'verify-stack.ps1 reset' }, @{ File = 'executor'; Text = 'localStorage.clear' },
+      @{ File = 'reviewer'; Text = 'verify-stack.ps1 reset' }, @{ File = 'reviewer'; Text = 'localStorage.clear' }) {
+      $source = if ($File -eq 'executor') { $script:ExecutorText } else { $script:ReviewerPrompt }
+      $source.Contains($Text) | Should-BeFalse
+    }
+    It 'browser-checks.md has the heading <Heading>' -ForEach @(@{ Heading = '## Executor' }, @{ Heading = '## Reviewer' }) {
+      [regex]::IsMatch($script:BrowserChecksText, "(?m)^$([regex]::Escape($Heading))\s*$") | Should-BeTrue
+    }
+    It 'spec.md holds the routing text for open MINOR [CODE] findings' {
+      $script:SpecText.Contains('open MINOR [CODE]') | Should-BeTrue
+    }
+  }
+
+  Context 'the shortened rules of backend-general.md and frontend-angular.md' {
+    BeforeAll {
+      $script:BackendGeneralText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/rules/backend-general.md')
+      $script:FrontendAngularText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/rules/frontend-angular.md')
+    }
+    It 'backend-general.md holds the new bullet <Text>' -ForEach @(
+      @{ Text = '*   **Screaming Architecture:** Name folders after what the code does, not after its technical type. Services and Web group by feature; shared projects group by intent (`/IdEncryption/`). A use case is one file in its feature folder (`/Machines/CreateMachine.cs`), or a folder when it has 2 or more files. Feature-wide definitions (`MachineErrors`) stay at the feature root. Root folders are plural (`/Machines/`), so they do not collide with the singular entity (CS0118). Never create technical root folders (`/Services/`, `/Models/`, `/Handlers/`; architecture tests check the names). Move 2 or more files of one narrower sub-intent (a use case, a mechanism, a technical matter such as `Persistence/`) into a sub-folder named after it. Never create a sub-folder for one file, except `Persistence/` and `Seeding/`.' }
+      @{ Text = '*   **Documentation (All or Nothing):** Document a type, a member, or a constant only when the code cannot show the reason: a constraint, a unit of measure, a side effect, an ordering requirement, a workaround, or complex logic. Then write all of it: a `<summary>`, a `<typeparam>` and a `<param>` for each one, and a `<returns>` for a non-void result. Never restate the name or the code. Reference symbols with `<see cref="..."/>`. Document only the exceptions that the method throws itself, each with an `<exception cref="...">` and its exact condition. Write no `//` comments that explain what code does, unless the user asks.' }
+      @{ Text = '*   **Interfaces vs. Base Classes:** Use an interface to label a type, define a contract, or limit the types an API accepts (`IEntity`). Use a base class only to lock steps that every derived class must follow, never to reuse logic: its public method is non-virtual and calls the `protected abstract` step named with `Internal` before `Async` (`HandleAsync` calls `HandleInternalAsync`; architecture tests check it). `PassThroughPreHandlerCheck<TRequest>` is the one other allowed base class: it labels "no scope rule".' }
+      @{ Text = '*   **Formatting:** The verification stage (the Stop hook and the run scripts) runs the JetBrains cleanup on every changed C# file (`.editorconfig`, profile `HealthyFac`): it lays out the code and orders the type members. The build reports the style warnings. Write no layout by hand. Split a string or a one-line XML doc comment over 120 characters by hand (S103): the cleanup never splits them.' }
+      @{ Text = '*   **Method Groups:** Pass a method group instead of a lambda that only forwards its parameters, in order, to one method (`.Select(ToResponse)`). The build reports it (IDE0200).' }) {
+      $script:BackendGeneralText.Contains($Text) | Should-BeTrue
+    }
+    It 'backend-general.md does not hold the bullet Method Order' {
+      $script:BackendGeneralText.Contains('**Method Order:**') | Should-BeFalse
+    }
+    It 'backend-general.md still holds the text <Text>' -ForEach @(
+      @{ Text = '**Variable Inlining:**' }, @{ Text = '**Early Returns:**' }, @{ Text = '**Blank Lines:**' },
+      @{ Text = '**Constant Grouping:**' }, @{ Text = 'Numbers as Digits' }) {
+      $script:BackendGeneralText.Contains($Text) | Should-BeTrue
+    }
+    It 'frontend-angular.md holds the new bullet <Text>' -ForEach @(
+      @{ Text = '*   **Tooltips:** Give every `pButton` and `p-tab` a `pTooltip` with `tooltipPosition="bottom"`, and every menu item a `tooltip` field. A field gets no tooltip. Generic actions use `ACTIONS.TOOLTIPS.*`. `tooltips.spec.ts` and `translation-files.spec.ts` check it.' }
+      @{ Text = '*   **Field Labels:** A field label and each label of a read-only view carry `hf-field-label`; a choice label after its checkbox, radio, or toggle, and a `<label pButton>`, do not. `field-labels.spec.ts` checks it.' }
+      @{ Text = '*   **Field Separators:** A `p-divider` separates every two neighbour field groups of a form or a read-only view: `<p-divider />` in a column, `<p-divider layout="vertical" />` between columns (`grid-cols-[1fr_auto_1fr]`). The parent `gap-4` gives the space. `field-separators.spec.ts` checks it.' }
+      @{ Text = '*   **Readable Grids:** Every `p-table` has resizable columns (`[resizableColumns]="true"`, `columnResizeMode="expand"`, `pResizableColumn` on each header cell with a label), and a text cell uses `hf-cell-text`. `grid-resize.spec.ts` checks it.' }
+      @{ Text = '*   **Refresh:** A grid store composes `withGridRefresh`, and its grid shows `hf-grid-refresh-button` in the last header cell, bound to `[refreshSecondsLeft]` and `(refreshRequested)`. A hint or an action result reloads the resource directly. `grid-refresh.spec.ts` checks it.' }
+      @{ Text = '*   **Select Forms:** A select shows a value in the same form in `#item` and `#selectedItem`: a value with a tag color is a `p-tag` in `#item` and `hf-chip-summary` with the tag appearance in `#selectedItem`; a plain value is plain text in both. `select-templates.spec.ts` checks it.' }
+      @{ Text = '*   **Overlays:** Set `appendTo="body"` on every overlay, and `appendTo="self"` inside a column filter menu; the shared pickers take an `appendTo` input. An action opens in a modal `ActionDialog`. `overlay-append.spec.ts` checks it.' }) {
+      $script:FrontendAngularText.Contains($Text) | Should-BeTrue
+    }
+    It 'frontend-angular.md still holds the text <Text>' -ForEach @(
+      @{ Text = 'Write the hex colors of' }, @{ Text = '**`@apply`:**' }, @{ Text = '**Component Size:**' },
+      @{ Text = '**Confirmations:**' }) {
+      $script:FrontendAngularText.Contains($Text) | Should-BeTrue
+    }
+  }
+
+  Context 'the file names of docs' {
+    It 'each file under docs/ has a kebab-case name' {
+      $wrong = @(git -C $Repo ls-files docs | Where-Object { $_ -cnotmatch '^docs/[a-z0-9]+(-[a-z0-9]+)*\.md$' })
+      ($wrong -join ', ') | Should-BeEmptyString
+    }
+  }
+
+  Context 'the workflow document' {
+    It 'docs/workflow.md names the script <Name>' -ForEach @(
+      Get-ChildItem -LiteralPath (Join-Path $Repo '.claude'), (Join-Path $Repo 'scripts') -Filter '*.ps1' -File |
+        ForEach-Object { @{ Name = $_.Name } }) {
+      $workflow = Get-Content -Raw -LiteralPath (Join-Path $Repo 'docs/workflow.md')
+      $workflow.Contains($Name) | Should-BeTrue
+    }
+  }
+
+  Context 'the slot test file names in the script headers' {
+    It '<Path> names the test file <TestFile>' -ForEach @(
+      foreach ($path in 'scripts/verify-stack.ps1', 'scripts/verify-slots.psm1') {
+        foreach ($testFile in 'verify-slots.tests.ps1', 'verify-compose.tests.ps1', 'new-mailpit-cert.tests.ps1') {
+          @{ Path = $path; TestFile = $testFile }
+        }
+      }) {
+      $header = (Get-Content -LiteralPath (Join-Path $Repo $Path) | Where-Object { $_.StartsWith('#') }) -join "`n"
+      $header.Contains($TestFile) | Should-BeTrue
+    }
+  }
+
+  Context 'the names of the slot test files' {
+    It '<Path> holds the text <Text>' -ForEach @(
+      @{ Path = '.claude/rules/container.md'; Text = 'scripts/tests/verify-compose.tests.ps1' },
+      @{ Path = 'docker/config/README.md'; Text = 'scripts/tests/verify-compose.tests.ps1' },
+      @{ Path = 'docs/setup.md'; Text = 'run-pester.ps1 scripts/tests/verify-slots.tests.ps1' }) {
+      (Get-Content -Raw -LiteralPath (Join-Path $Repo $Path)).Contains($Text) | Should-BeTrue
+    }
+    It '<Path> does not hold the text verify-slots.tests.ps1' -ForEach @(
+      @{ Path = '.claude/rules/container.md' }, @{ Path = 'docker/config/README.md' }) {
+      (Get-Content -Raw -LiteralPath (Join-Path $Repo $Path)).Contains('verify-slots.tests.ps1') | Should-BeFalse
+    }
+  }
+
+  Context 'the Command Line Tools section and the reviewer shell list' {
+    BeforeAll {
+      $script:ClaudeText = Get-Content -Raw -LiteralPath (Join-Path $Repo 'CLAUDE.md')
+      $script:ReviewerShellText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/agents/reviewer.md')
+      $script:ReviewerShellList = [regex]::Match($script:ReviewerShellText, '(?ms)^- Test runs.*?(?=^- )').Value
+    }
+    It 'CLAUDE.md holds the heading Command Line Tools' {
+      [regex]::IsMatch($script:ClaudeText, '(?m)^## Command Line Tools\s*$') | Should-BeTrue
+    }
+    It 'CLAUDE.md holds a table row that starts with the tool <Tool>' -ForEach (
+      'fd', 'jq', 'yq', 'duckdb', 'sd', 'ast-grep', 'bun' | ForEach-Object { @{ Tool = $_ } }) {
+      [regex]::IsMatch($script:ClaudeText, "(?m)^\|\s*``$([regex]::Escape($Tool))``\s*\|") | Should-BeTrue
+    }
+    It 'CLAUDE.md holds the text <Text>' -ForEach (
+      '# python-lib:', 'prefer-cli-tools.ps1', 'Zero hits prove nothing alone', 'git diff --stat' |
+        ForEach-Object { @{ Text = $_ } }) {
+      $script:ClaudeText.Contains($Text) | Should-BeTrue
+    }
+    It 'CLAUDE.md does not hold the text built-in tool first' {
+      $script:ClaudeText.Contains('built-in tool first') | Should-BeFalse
+    }
+    It 'reviewer.md names the tool <Tool> in its shell list' -ForEach (
+      'fd', 'jq', 'yq', 'duckdb', 'ast-grep' | ForEach-Object { @{ Tool = $_ } }) {
+      [string]::IsNullOrEmpty($script:ReviewerShellList) | Should-BeFalse
+      [regex]::IsMatch($script:ReviewerShellList, "(?<![\w-])$([regex]::Escape($Tool))(?![\w-])") | Should-BeTrue
+    }
+    It 'reviewer.md holds the text <Text>' -ForEach (
+      'never a regex with wildcards', 'two searches of different forms', 'Never change the git index' |
+        ForEach-Object { @{ Text = $_ } }) {
+      $script:ReviewerShellText.Contains($Text) | Should-BeTrue
+    }
   }
 }
-$missingRows = @($rules.Keys | Where-Object { -not $rows.ContainsKey($_) } | Sort-Object)
-$extraRows = @($rows.Keys | Where-Object { -not $rules.ContainsKey($_) } | Sort-Object)
-Assert-That ($missingRows.Count -eq 0) "every rule file has a row in the table of CLAUDE.md (missing: $($missingRows -join ', '))"
-Assert-That ($extraRows.Count -eq 0) "every row of the table names a rule file (extra: $($extraRows -join ', '))"
-foreach ($name in $rules.Keys | Where-Object { $rows.ContainsKey($_) } | Sort-Object) {
-  Assert-That ((@($rules[$name]) -join '|') -eq (@($rows[$name]) -join '|')) "$name`: the table row equals the paths of the file"
-}
-
-foreach ($path in @('.claude/agents/executor.md', '.claude/agents/reviewer.md', '.claude/commands/spec.md',
-    '.claude/commands/fix.md', 'CLAUDE.md')) {
-  $text = Get-Content -Raw -LiteralPath (Join-Path $Repo $path)
-  Assert-That ($text -match 'git-commits\.md') "$path names git-commits.md"
-}
-$commitAfterStep = @(Get-ChildItem -LiteralPath (Join-Path $Repo '.claude') -Recurse -File -Include '*.md', '*.ps1' |
-    Where-Object { $_.Name -ne 'git-commits.md' -and $_.Name -ne 'rules.tests.ps1' } |
-    Select-String -Pattern 'commit after each step' -SimpleMatch)
-Assert-That ($commitAfterStep.Count -eq 0) 'no file under .claude/ except git-commits.md holds the text "commit after each step"'
-$historyRule = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/rules/git-commits.md')
-Assert-That ($historyRule -match [regex]::Escape('**History:**')) 'git-commits.md holds **History:**'
-
-if ($failures.Count -gt 0) {
-  Write-Host "`n$($failures.Count) check(s) failed." -ForegroundColor Red
-  exit 1
-}
-Write-Host "`nAll checks passed."
