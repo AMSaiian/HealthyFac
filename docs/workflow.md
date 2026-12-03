@@ -86,7 +86,9 @@ A person seldom runs these scripts. The agents of `.claude/agents/` call them ar
 *   `.claude/check-handoff.ps1`: the check before a review: ticked steps, proof lines, Deviations, file lists, and the stored test results.
 *   `.claude/check-review-routing.ps1`: prints the one allowed next target for a `review.md`.
 *   `.claude/commit-cycle.ps1`: commits an approved cycle, one commit for each group of files, and folds the fixup commits.
-*   `.claude/plan-sections.ps1`: a helper file that the three scripts above read. It reads one cycle of a plan.
+*   `.claude/commit-helpers.ps1`: a helper file of the two commit scripts (the commit of a path set, the autosquash, and its checks).
+*   `.claude/commit-quick.ps1`: commits one item of the quick lane as a new commit or as a fixup, and refuses a tree without a passed run of each changed area.
+*   `.claude/plan-sections.ps1`: a helper file that `check-plan.ps1`, `check-handoff.ps1`, `commit-cycle.ps1`, `commit-quick.ps1`, and `run-tests.ps1` read. It reads one cycle of a plan.
 *   `.claude/run-helpers.ps1`: a helper file of the run scripts (the stored run results, the run need of the areas, the run lock).
 *   `scripts/agent-chrome.ps1`: starts a second Chrome with its own profile for the browser checks of the agents.
 
