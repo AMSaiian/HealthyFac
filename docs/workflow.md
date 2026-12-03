@@ -8,12 +8,13 @@ Run every script with PowerShell 7 (`pwsh`) from any folder. A script acts on th
 
 ### `start-feature.ps1`
 
-Opens the Claude Code session of one feature in its own worktree. Source: `.claude/start-feature.ps1`.
+Opens the Claude Code session of one branch in its own worktree: a `/spec` session, or a quick session with `-Quick`. Source: `.claude/start-feature.ps1`.
 
-*   Purpose: creates the worktree `../HealthyFac-worktrees/<feature>` on the branch `feature/<feature>` from `develop`, and opens the session `<feature>-spec` in a Windows Terminal tab.
-*   Parameters: `<feature>` (kebab-case name), `-Resume` (open the session of an existing feature again), `-TerminalProfile`, `-MainBranch`.
-*   Examples: `pwsh .claude/start-feature.ps1 late-fees`; `pwsh .claude/start-feature.ps1 late-fees -Resume`.
-*   Look for: the line `Created the worktree ...`. Work without an agent needs only the worktree: `git worktree add` gives the same result.
+*   Purpose: the first argument is the branch name, used as written; the script adds no prefix. The folder name is the branch name without a leading `feature/`, with `-` for each `/`. It names the worktree `../HealthyFac-worktrees/<folder name>`, the feature folder, and the session (`<folder name>`, or `<folder name>-quick` for a quick session).
+*   Parameters: `<branch>`; `-Quick` (a quick session, `/quick`); `-BaseBranch <ref>` (the start point of a new branch; `develop` without it, and with a note when git does not know `<ref>`); `-ReuseBranch` (the branch must exist, the session makes only new commits; needs `-Quick`); `-Resume` (open the session again); `-NoSession` (every step, no terminal tab); `-TerminalProfile`.
+*   Examples: `pwsh .claude/start-feature.ps1 feature/late-fees`; `pwsh .claude/start-feature.ps1 feature/late-fees -Resume`; `pwsh .claude/start-feature.ps1 hotfix/0.9.1 -Quick -BaseBranch main`; `pwsh .claude/start-feature.ps1 release/0.9.1 -Quick -ReuseBranch`.
+*   Look for: the lines `Created <branch> from <start point> (<SHA>).` and `Created the worktree ...`. Work without an agent needs only the worktree: `git worktree add` gives the same result.
+*   A session of the older script has the name `<folder name>-spec`, and `claude --resume '<folder name>-spec'` opens it.
 
 ### `run-tests.ps1`
 
@@ -77,6 +78,33 @@ Creates the Mailpit certificate files. Source: `scripts/new-mailpit-cert.ps1`, a
 *   Parameters: `-Directory <folder>`.
 *   Example: `pwsh scripts/new-mailpit-cert.ps1`.
 *   Look for: no error. `verify-stack.ps1 up` runs it for each slot.
+
+## Sessions with an Agent
+
+`start-feature.ps1` opens each Claude Code session of the repo. Choose the call by the work. Sources: `.claude/commands/spec.md` and `.claude/commands/quick.md`.
+
+| Work | Call | Session |
+| --- | --- | --- |
+| A new feature | `pwsh .claude/start-feature.ps1 feature/<name>` | `/spec <name>`: the spec, the plan, the executor and reviewer cycles |
+| A new feature from another branch | `pwsh .claude/start-feature.ps1 feature/<name> -BaseBranch <ref>` | `/spec <name>` |
+| Open a session again | the same call with `-Resume` (add `-Quick` for a quick session) | the stored session |
+| Follow-ups on a feature branch (QA) | `pwsh .claude/start-feature.ps1 feature/<name> -Quick` | `/quick <name>`, the session `<name>-quick` |
+| Follow-ups on a shared release branch | `pwsh .claude/start-feature.ps1 release/<version> -Quick -ReuseBranch` | `/quick release-<version>`: only new commits |
+| A hotfix | `pwsh .claude/start-feature.ps1 hotfix/<version> -Quick -BaseBranch main` | `/quick hotfix-<version>` |
+| A bug fix with the full flow | `pwsh .claude/start-feature.ps1 bug/<name>` | `/spec bug-<name>` |
+
+### Quick Follow-ups
+
+A quick follow-up is a surgical change with a result that you can state before the edit. The session makes it itself, with no plan and no cycle.
+
+1.  Start the lane. In a quick session, type the follow-ups. In an open `/spec` session, type `/quick <follow-ups>`, or a message with the word "quick", "inline", or "fix now". A remark without these words stays a note of the `/spec` session.
+2.  Read the verdict line of each item: `quick - <reason>`, or `generic - <the condition that fails>`.
+    *   The session makes a quick item at once: the edit, a failing test first for a behavior fix, the affected tests, a commit by `commit-quick.ps1`, and an entry in `quick-log.md` of the feature folder.
+    *   The session does not make a generic item. It proposes plan steps, or a `/spec` session. Answer "quick anyway" to make the item.
+3.  Say "review" when a batch of items is ready. One reviewer checks all items since the last review.
+4.  Say "up" to start the verify slot for a check in the browser.
+
+An item that corrects code of a commit of the branch is a fixup of that commit, and the script folds it. Any other item is a new commit. On a branch started with `-ReuseBranch`, each item is a new commit, because others share that history. Agents never push: the push and the pull request are yours.
 
 ## Flow Scripts of the Agents
 
