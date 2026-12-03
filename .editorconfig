@@ -24,6 +24,7 @@ ij_wrap_on_typing = false
 # The .NET 11 analyzers stop flagging property accesses, so this entry becomes redundant after that upgrade.
 dotnet_diagnostic.CA1873.severity = none
 dotnet_diagnostic.CA2016.severity = warning
+dotnet_diagnostic.S1192.severity = warning
 
 # Code style severities enforced at build time (EnforceCodeStyleInBuild in Directory.Build.props).
 # Keep the matching option:severity suffixes below at warning too. A lower suffix overrides these entries.
@@ -267,6 +268,11 @@ dotnet_diagnostic.S103.severity = none
 [backend/tests/HealthyFac.Shared.IntegrationTests/Persistence/SoftDeleteTests.cs]
 # S6966: these tests prove the synchronous SaveChanges path of the soft delete interceptor (Artur, 2026-11-26).
 dotnet_diagnostic.S6966.severity = none
+
+[backend/src/Shared/HealthyFac.Shared.Application/Observability/ObservabilityConstants.cs]
+# S1192: each nested class is the closed value set of its own tag; "failed" and "rejected" only share a spelling,
+# and one feature may change its value without the others (Artur, 2026-12-03).
+dotnet_diagnostic.S1192.severity = none
 
 [*.css]
 indent_size = 2
