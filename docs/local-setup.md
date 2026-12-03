@@ -2,12 +2,13 @@
 
 ## Feature Worktree
 
-The session of a feature runs in its own worktree. Claude Code takes the Stop hook and the rules from the checkout in which a session starts, and the hook verifies the checkout of its own script file. A session that starts in the main checkout never formats, builds, or lints the files of a worktree.
+The session of a feature runs in its own worktree. Claude Code takes the Stop hook and the rules from the checkout in which a session starts, and the hook verifies the uncommitted files of the checkout of its own script file through the verification stage. A session that starts in the main checkout never formats, builds, or lints the files of a worktree.
 
 1.  Start the feature: `pwsh .claude/start-feature.ps1 <feature>`. It creates the worktree `../HealthyFac-worktrees/<feature>` on the branch `feature/<feature>` from `develop`, and opens the spec writer session `<feature>-spec` there (`/spec <feature>`). The spec writer runs the executor and the reviewer as subagents. It resumes the executor by its agent ID (`agents.md` in the feature folder) and starts a new reviewer for each review task, because a resumed reviewer writes its whole old context to the prompt cache again. `-Resume` opens the session of an existing feature again.
     *   To stop a subagent, ask the spec writer: it uses `TaskStop`, and the executor keeps its history. A stop with `x` in `/tasks` cancels the agent, so its next task starts a new agent with empty context.
 2.  Install the frontend packages in the worktree: `cd frontend && npm ci`.
-3.  Start nothing else. A worktree needs no `.env`: `scripts/verify-stack.ps1` uses the `.env` of the main checkout. A `.env` in the worktree takes precedence.
+3.  Install Pester once for the tool tests: `Install-Module Pester -RequiredVersion 6.2.0 -Scope CurrentUser -Force -SkipPublisherCheck`. The runner `.claude/tests/run-pester.ps1` names this command when the module is missing.
+4.  Start nothing else. A worktree needs no `.env`: `scripts/verify-stack.ps1` uses the `.env` of the main checkout. A `.env` in the worktree takes precedence.
 
 `ng serve` uses the fixed port 4200, so run it in one worktree at a time.
 
