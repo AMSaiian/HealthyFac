@@ -134,7 +134,7 @@ Describe 'run-area.ps1' {
       Copy-Item (Join-Path $ScriptsDir 'hooks/area-verification.ps1') (Join-Path $sharedScripts 'hooks')
       $sharedRepo = New-AreaRepo 'ra-shared-paths'
       $script:SharedTreeBefore = (& pwsh -NoProfile -File (Join-Path $sharedScripts 'tree-id.ps1') -Repo $sharedRepo -Area frontend 2>&1) -join ''
-      New-Item -ItemType Directory -Force (Join-Path $sharedRepo 'extra-front') | Out-Null
+      New-Item -ItemType Directory -Force (Join-Path $sharedRepo 'extra-front/node_modules') | Out-Null
       Set-Content (Join-Path $sharedRepo 'extra-front/e.ts') 'export const e = 1;'
       $script:SharedTreeAfter = (& pwsh -NoProfile -File (Join-Path $sharedScripts 'tree-id.ps1') -Repo $sharedRepo -Area frontend 2>&1) -join ''
       $sharedLog = Join-Path $TestDrive 'ra-shared.log'

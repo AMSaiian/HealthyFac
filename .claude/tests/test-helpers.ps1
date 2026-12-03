@@ -165,12 +165,14 @@ function Invoke-Hook(
   $installed = Join-Path $Repo '.claude/hooks'
   New-Item -ItemType Directory -Force $installed | Out-Null
   Copy-Item (Join-Path $Hooks '*.ps1') $installed -Force
-  Copy-Item (Join-Path $script:HooksDir '../run-helpers.ps1') (Join-Path $Repo '.claude/run-helpers.ps1') -Force
+  $claudeScripts = if (Test-Path (Join-Path $Hooks 'claude')) { Join-Path $Hooks 'claude' } else { Join-Path $script:HooksDir '..' }
+  Copy-Item (Join-Path $claudeScripts '*.ps1') (Join-Path $Repo '.claude') -Force
   $hookFields = @{ session_id = $Session; cwd = $Cwd }
   foreach ($key in $Fields.Keys) { $hookFields[$key] = $Fields[$key] }
   $inputJson = $hookFields | ConvertTo-Json -Compress -Depth 5
   $output = $inputJson | & pwsh -NoProfile -File (Join-Path $installed $Script) 2>&1
-  [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = ($output -join "`n") }
+  $stderr = @($output | Where-Object { $_ -is [Management.Automation.ErrorRecord] } | ForEach-Object { "$_" })
+  [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = ($output -join "`n"); Stderr = ($stderr -join "`n") }
 }
 
 function Invoke-ShellHook([string] $Repo, [string] $Script, [string] $Command, [string] $Tool = 'Bash') {
@@ -191,12 +193,14 @@ function Test-Prettiered([string] $Repo, [string] $File) {
   [bool]((Get-Content (Join-Path $Repo "frontend/src/$File.ts") -Raw) -match '// PRETTIER')
 }
 
-# A copy of the hook scripts with one line replaced, so a check can show what the line prevents.
+# A copy of the hook scripts (and of the scripts of .claude/ in its claude/ folder) with one line replaced, so a check can show
+# what the line prevents. $Script is a script of the hooks folder or of .claude/.
 function New-ModifiedHooks([string] $Name, [string] $Script, [string] $Line, [string] $Replacement) {
   $dir = Join-Path $TestDrive $Name
-  New-Item -ItemType Directory -Force $dir | Out-Null
+  New-Item -ItemType Directory -Force $dir, (Join-Path $dir 'claude') | Out-Null
   Copy-Item (Join-Path $script:HooksDir '*.ps1') $dir
-  $path = Join-Path $dir $Script
+  Copy-Item (Join-Path $script:HooksDir '../*.ps1') (Join-Path $dir 'claude')
+  $path = if (Test-Path (Join-Path $dir $Script)) { Join-Path $dir $Script } else { Join-Path $dir "claude/$Script" }
   $text = Get-Content $path -Raw
   if (-not $text.Contains($Line)) { throw "The line to switch off is missing in ${Script}: update the proof in this test." }
   $text.Replace($Line, $Replacement) | Set-Content $path
@@ -746,4 +750,15 @@ function Start-MutexHolder([string] $Repo, [string] $Area) {
 function Stop-MutexHolder([object] $Holder) {
   Set-Content $Holder.Release 'go'
   $Holder.Process.WaitForExit()
+}
+
+# One SARIF result of a warning or an error in backend/App/<File> of the repo, for the SARIF files of the tests.
+function New-SarifResult([string] $Repo, [string] $Rule, [string] $Level, [string] $File, [int] $Line) {
+  @{ ruleId = $Rule; level = $Level; message = @{ text = "Message of $Rule" }; locations = @(@{ physicalLocation = @{
+        artifactLocation = @{ uri = "file:///$($Repo.Replace('\', '/'))/backend/App/$File" }; region = @{ startLine = $Line; startColumn = 5 } } }) }
+}
+
+# Writes a SARIF file with the given results to the path (its folder must exist).
+function Write-SarifFile([string] $Path, [object[]] $Results) {
+  @{ version = '2.1.0'; runs = @(@{ results = $Results }) } | ConvertTo-Json -Depth 10 | Set-Content $Path
 }

@@ -2,8 +2,8 @@
 # run-helpers.ps1 (so by check-handoff.ps1), cleanup-changed.ps1, record-turn-start.ps1, tree-id.ps1, check-plan.ps1,
 # commit-cycle.ps1, format-changed.ps1, start-feature.ps1, reviewer-write-scope.ps1, and reviewer-shell-scope.ps1: the one
 # definition of the tree ID and the area paths, the main branch ref, the default base, the feature base, the state paths,
-# the area mutex (New-AreaMutex), the state of the Stop hook (Get-StepChanges, Save-StepState), the one reader of the changed
-# paths (Get-ChangedPaths, Get-AreaChangedPaths), and the scratch folder of the reviewer (ReviewerScratchFolder). The run
+# the area mutex (New-AreaMutex), the turn state of the Stop hook (Get-TurnTreePath), the one reader of the changed
+# paths (Get-ChangedPaths, Get-AreaChangedPaths), the file patterns of the verification, and the scratch folder of the reviewer (ReviewerScratchFolder). The run
 # helpers are in ../run-helpers.ps1. Git only.
 # The cleanup and the verification take the same area mutex, so it is re-entrant for the hook and the cleanup in one thread.
 
@@ -156,36 +156,19 @@ function New-AreaMutex([string] $Repo, [string] $Area) {
   [Threading.Mutex]::new($false, (Get-AreaMutexName $Repo $Area))
 }
 
-# The file patterns of the hook steps (the backend step and the web projects).
+# The file patterns of the verification (area-verification.ps1): the build runs for a changed backend file that matches
+# one, and the lint for a web file.
 $script:BackendPatterns = @('*.cs', '*.csproj', '*.props', '*.targets')
 $script:WebPatterns = @('*.ts', '*.html', '*.css', '*.json', '*.webmanifest')
+
+# The files that a lint of a web project covers: the web patterns ($script:WebPatterns), without package-lock.json files.
+function Get-VerificationWebFiles([string[]] $Paths) {
+  @($Paths | Where-Object { $path = $_; $path -notlike '*package-lock.json' -and @($script:WebPatterns | Where-Object { $path -like $_ }).Count -gt 0 })
+}
 
 # The folder of the checkout (repo-relative, forward slashes) where the reviewer may write scratch files: both reviewer
 # hooks (reviewer-write-scope.ps1, reviewer-shell-scope.ps1) read it. .gitignore ignores artifacts/.
 $script:ReviewerScratchFolder = 'artifacts/claude-review'
-
-# The paths of one step (folder $step/, or backend/) that changed since the last clean run of the step, deleted paths
-# included. See the header for the state tree and the fallback.
-function Get-StepChanges([string] $repo, [string] $step, [string] $currentTree, [string[]] $patterns) {
-  $statePath = Get-GitStatePath $repo "claude-verify-$step-tree.txt"
-  $stateTree = if (Test-Path -LiteralPath $statePath) { (Get-Content -LiteralPath $statePath -Raw).Trim() }
-  $paths = $null
-  if ($stateTree) {
-    $diff = Get-GitLines $repo (@('diff', '--name-only', '--no-renames', $stateTree, $currentTree, '--') + $patterns)
-    if ($diff.ExitCode -eq 0) { $paths = $diff.Lines }
-  }
-  if ($null -eq $paths) {
-    $paths = @((Get-GitLines $repo (@('diff', '--name-only', '--no-renames', 'HEAD', '--') + $patterns)).Lines) +
-      @((Get-GitLines $repo (@('ls-files', '-o', '--exclude-standard', '--') + $patterns)).Lines)
-  }
-  @($paths | Where-Object { $_ -like "$step/*" -and $_ -notlike '*/package-lock.json' } | Sort-Object -Unique)
-}
-
-function Save-StepState([string] $repo, [string] $step, [string] $tree) {
-  $path = Get-GitStatePath $repo "claude-verify-$step-tree.txt"
-  New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null
-  Set-Content -LiteralPath $path -Value $tree -Encoding utf8NoBOM
-}
 
 # True when the repo path (forward slashes) belongs to the test area: backend (every path outside the frontend, tooling,
 # and no-area lists), frontend, or tooling.

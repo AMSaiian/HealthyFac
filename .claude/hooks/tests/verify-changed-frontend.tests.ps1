@@ -1,18 +1,25 @@
 #Requires -Version 7
-# Deterministic check of the frontend step of the Stop hook (verify-changed.ps1) with a fake npx and a fake npm.
+# Deterministic check of the frontend stage of the Stop hook (verify-changed.ps1) with a fake npx and a fake npm.
 #
 # Cases:
 # - Frontend Prettier and lint: the step formats changed files, including .webmanifest.
 # - Lint output filter: a lint line without a capital S reaches the output. With the old pattern S in a copy of the
 #   hook, the same lint line is lost (proof).
-# - Failed step keeps its tree: after a lint failure, the next stop formats the same files again. When a failed step
-#   saves its tree in a copy of the hook, the next stop skips its files (proof).
-# Covers: .claude/hooks/verify-changed.ps1, .claude/hooks/checkout-helpers.ps1, .claude/hooks/command-line-batches.ps1, .claude/hooks/cleanup-changed.ps1, .claude/hooks/record-turn-start.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/area-verification.ps1, .claude/run-helpers.ps1
+# - A failed lint is stored as the result of the tree: a second stop at the same tree formats nothing; after an edit of a
+#   frontend file, the next stop formats again. With the result check switched off in a copy of the hook, the second stop
+#   formats again (proof).
+# - A stop with changes only under frontend/ completes while another process holds the backend mutex and starts no backend step.
+# - A project without node_modules: a stop with web files in frontend/ and keycloak-theme/ and no keycloak-theme/node_modules
+#   lints and formats only frontend/ and reports its lint failure; the failure is stored as the result of the tree, so a second
+#   stop prints nothing; a passing lint stores no result. With the early return for any missing project in a copy of the
+#   stage, the same stop reports nothing (proof).
+# Covers: .claude/hooks/verify-changed.ps1, .claude/hooks/checkout-helpers.ps1, .claude/hooks/command-line-batches.ps1, .claude/hooks/cleanup-changed.ps1, .claude/hooks/record-turn-start.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/area-verification.ps1, .claude/run-helpers.ps1, .claude/format-changed.ps1
 
 Describe 'verify-changed.ps1' {
   BeforeAll {
     . (Join-Path $PSScriptRoot '../../tests/test-helpers.ps1')
-    Install-FakeTools $TestDrive
+    . (Join-Path $script:HooksDir 'checkout-helpers.ps1')
+    Install-FakeTools $TestDrive -DotnetMode Flow
     $script:LintLine = '3:7  error  foo  42'
   }
 
@@ -53,7 +60,7 @@ Describe 'verify-changed.ps1' {
         Remove-Item Env:FAKE_LINT_OUTPUT -ErrorAction SilentlyContinue
       }
 
-      $oldFilter = New-ModifiedHooks 'old-lint-filter' 'verify-changed.ps1' `
+      $oldFilter = New-ModifiedHooks 'old-lint-filter' 'area-verification.ps1' `
         "`$_ -match '\S' -and" "`$_ -match 'S' -and"
       $repo = New-FrontendRepo 'proof-lint-line'
       try {
@@ -72,35 +79,142 @@ Describe 'verify-changed.ps1' {
     }
   }
 
-  Context 'Failed step keeps its tree' {
+  Context 'A failed lint is stored as the result of the tree' {
     BeforeAll {
-      $repo = New-FrontendRepo 'lint-keeps-tree'
-      try {
-        $env:FAKE_LINT_OUTPUT = $script:LintLine
-        [void](Invoke-Hook $repo)
-      } finally {
-        Remove-Item Env:FAKE_LINT_OUTPUT -ErrorAction SilentlyContinue
+      function Invoke-LintStop([string] $Repo, [string] $Session, [string] $Hooks = $script:HooksDir) {
+        try {
+          $env:FAKE_LINT_OUTPUT = $script:LintLine
+          Invoke-Hook $Repo $Session $Hooks
+        } finally {
+          Remove-Item Env:FAKE_LINT_OUTPUT -ErrorAction SilentlyContinue
+        }
       }
-      [void](Invoke-Hook $repo)
-      $script:KeptCount = Get-MarkCount (Join-Path $repo 'frontend/src/a.ts') '// PRETTIER'
 
-      $failedSaves = New-ModifiedHooks 'failed-saves-tree' 'verify-changed.ps1' `
-        '-not $_.IsSkipped -and $_.Problems.Count -eq 0 })' '-not $_.IsSkipped })'
-      $repo = New-FrontendRepo 'proof-lint-keeps-tree'
-      try {
-        $env:FAKE_LINT_OUTPUT = $script:LintLine
-        [void](Invoke-Hook $repo 'test' $failedSaves)
-      } finally {
-        Remove-Item Env:FAKE_LINT_OUTPUT -ErrorAction SilentlyContinue
-      }
-      [void](Invoke-Hook $repo 'test' $failedSaves)
+      $repo = New-FrontendRepo 'lint-keeps-result'
+      $script:LintFirst = Invoke-LintStop $repo 's1'
+      $script:FirstCount = Get-MarkCount (Join-Path $repo 'frontend/src/a.ts') '// PRETTIER'
+      $script:LintSecond = Invoke-LintStop $repo 's2'
+      $script:SecondCount = Get-MarkCount (Join-Path $repo 'frontend/src/a.ts') '// PRETTIER'
+      Add-Content (Join-Path $repo 'frontend/src/a.ts') '// an edit'
+      [void](Invoke-LintStop $repo 's3')
+      $script:EditCount = Get-MarkCount (Join-Path $repo 'frontend/src/a.ts') '// PRETTIER'
+
+      $noCheck = New-ModifiedHooks 'lint-no-result-check' 'verify-changed.ps1' 'if ($isVerified) { continue }' 'if ($false) { continue }'
+      $repo = New-FrontendRepo 'proof-lint-result'
+      [void](Invoke-LintStop $repo 's1' $noCheck)
+      [void](Invoke-LintStop $repo 's2' $noCheck)
       $script:ProofCount = Get-MarkCount (Join-Path $repo 'frontend/src/a.ts') '// PRETTIER'
     }
-    It 'After a lint failure, the next stop formats the same files again' {
-      $script:KeptCount | Should-Be 2
+    It 'a lint failure blocks the first stop and formats the changed files once' {
+      $script:LintFirst.ExitCode | Should-Be 2
+      $script:FirstCount | Should-Be 1
     }
-    It 'Proof: when a failed step saves its tree, the next stop skips its files' {
-      $script:ProofCount | Should-Be 1
+    It 'a second stop at the same tree formats nothing and prints nothing' {
+      $script:LintSecond.ExitCode | Should-Be 0
+      Should-BeFalsy -Actual $script:LintSecond.Output
+      $script:SecondCount | Should-Be 1
+    }
+    It 'after an edit of a frontend file, the next stop formats again' {
+      $script:EditCount | Should-Be 2
+    }
+    It 'Proof: with the result check switched off, the second stop formats the same files again' {
+      $script:ProofCount | Should-Be 2
+    }
+  }
+
+  Context 'A frontend-only stop and the backend mutex' {
+    BeforeAll {
+      $repo = New-FrontendRepo 'frontend-only'
+      git -C $repo checkout -- backend
+      $holder = Start-MutexHolder $repo 'backend'
+      $argsLog = Join-Path $TestDrive 'frontend-only.log'
+      New-Item -ItemType File $argsLog | Out-Null
+      try {
+        $env:FAKE_ARGS_LOG = $argsLog
+        $script:OnlyResult = Invoke-Hook $repo
+      } finally {
+        Remove-Item Env:FAKE_ARGS_LOG -ErrorAction SilentlyContinue
+        Stop-MutexHolder $holder
+      }
+      $script:OnlyBuilds = @(Get-Content $argsLog | Where-Object { $_ -like 'dotnet build*' }).Count
+      $script:OnlyFormatted = Test-Prettiered $repo 'a'
+    }
+    It 'a stop with changes only under frontend/ completes while another process holds the backend mutex' {
+      $script:OnlyResult.ExitCode | Should-Be 0
+      $script:OnlyFormatted | Should-BeTrue
+    }
+    It 'a stop with changes only under frontend/ starts no backend step' { $script:OnlyBuilds | Should-Be 0 }
+  }
+
+  Context 'A project without node_modules' {
+    BeforeAll {
+      function New-TwoProjectRepo([string] $Name) {
+        $repo = New-FrontendRepo $Name
+        New-Item -ItemType Directory -Force (Join-Path $repo 'keycloak-theme/src') | Out-Null
+        'export const t = 1;' | Set-Content (Join-Path $repo 'keycloak-theme/src/t.ts')
+        git -C $repo add keycloak-theme 2>&1 | Out-Null
+        git -C $repo commit -q -m theme 2>&1 | Out-Null
+        Add-Content (Join-Path $repo 'keycloak-theme/src/t.ts') '// edited'
+        $repo
+      }
+
+      $repo = New-TwoProjectRepo 'two-projects'
+      git -C $repo checkout -- backend
+      try {
+        $env:FAKE_LINT_OUTPUT = $script:LintLine
+        $script:Partial = Invoke-Hook $repo
+      } finally {
+        Remove-Item Env:FAKE_LINT_OUTPUT -ErrorAction SilentlyContinue
+      }
+      $script:PartialFormatted = Test-Prettiered $repo 'a'
+      $script:ThemeFormatted = (Get-Content (Join-Path $repo 'keycloak-theme/src/t.ts') -Raw) -match '// PRETTIER'
+      $script:PartialStored = Read-StoredResult $repo 'frontend' 'verify'
+      $script:PartialTree = Get-TreeId -Repo $repo -Area frontend
+      try {
+        $env:FAKE_LINT_OUTPUT = $script:LintLine
+        $script:PartialSecond = Invoke-Hook $repo 's2'
+      } finally {
+        Remove-Item Env:FAKE_LINT_OUTPUT -ErrorAction SilentlyContinue
+      }
+
+      $repo = New-TwoProjectRepo 'two-projects-pass'
+      git -C $repo checkout -- backend
+      $script:PassResult = Invoke-Hook $repo
+      $script:PassStored = Read-StoredResult $repo 'frontend' 'verify'
+
+      $earlyReturn = New-ModifiedHooks 'early-unverified' 'area-verification.ps1' '-and ($Always -or $missing.Count -eq $projects.Count)' ''
+      $repo = New-TwoProjectRepo 'two-projects-proof'
+      git -C $repo checkout -- backend
+      try {
+        $env:FAKE_LINT_OUTPUT = $script:LintLine
+        $script:EarlyProof = Invoke-Hook $repo 'test' $earlyReturn
+      } finally {
+        Remove-Item Env:FAKE_LINT_OUTPUT -ErrorAction SilentlyContinue
+      }
+    }
+    It 'a stop with web files in both projects and no node_modules in keycloak-theme reports the lint failure of frontend' {
+      $script:Partial.ExitCode | Should-Be 2
+      $script:Partial.Output.Contains($script:LintLine) | Should-BeTrue
+    }
+    It 'that stop formats the frontend file and not the keycloak-theme file' {
+      $script:PartialFormatted | Should-BeTrue
+      $script:ThemeFormatted | Should-BeFalse
+    }
+    It 'that stop stores a fail result with the tree of the area' {
+      $script:PartialStored.status | Should-Be 'fail'
+      $script:PartialStored.tree | Should-Be $script:PartialTree
+    }
+    It 'a second stop at the same tree exits 0 and prints nothing' {
+      $script:PartialSecond.ExitCode | Should-Be 0
+      Should-BeFalsy -Actual $script:PartialSecond.Output
+    }
+    It 'a stop with a passing lint stores no result-frontend-verify.json' {
+      $script:PassResult.ExitCode | Should-Be 0
+      $script:PassStored | Should-BeNull
+    }
+    It 'Proof: with the early return for any missing project, the same stop reports nothing' {
+      $script:EarlyProof.ExitCode | Should-Be 0
+      $script:EarlyProof.Output.Contains($script:LintLine) | Should-BeFalse
     }
   }
 }

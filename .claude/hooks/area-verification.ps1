@@ -56,11 +56,6 @@ function Get-SarifDiagnostics(
   @($lines | Sort-Object { $_ })
 }
 
-# The files that a lint of a web project covers: the web patterns ($script:WebPatterns), without package-lock.json files.
-function Get-VerificationWebFiles([string[]] $Paths) {
-  @($Paths | Where-Object { $path = $_; $path -notlike '*package-lock.json' -and @($script:WebPatterns | Where-Object { $path -like $_ }).Count -gt 0 })
-}
-
 # Stores the result of one verification (Write-RunResult, mode verify) and returns the result object.
 function New-VerificationResult([string] $Repo, [string] $Area, [string] $Status, [string[]] $Problems, [string[]] $Notes, [string] $Tree, [switch] $NoStore) {
   if ($Status -in 'pass', 'fail' -and -not $NoStore) {
@@ -94,7 +89,7 @@ function Invoke-AreaVerification(
     $isBuildNeeded = $Always -or @($paths | Where-Object { $path = $_; @($script:BackendPatterns | Where-Object { $path -like $_ }).Count -gt 0 }).Count -gt 0
     if (-not $isBuildNeeded) { return $none }
   } else {
-    $projects = @('frontend', 'keycloak-theme' | Where-Object {
+    $projects = @($script:AreaPaths.frontend | Where-Object {
         $project = $_
         ($Always -and $project -eq 'frontend') -or @(Get-VerificationWebFiles $paths | Where-Object { $_ -like "$project/*" }).Count -gt 0 })
     if ($projects.Count -eq 0) { return $none }

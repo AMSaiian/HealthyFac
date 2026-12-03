@@ -5,7 +5,7 @@
 # - Turn tree of non-ASCII paths: an edit of an untracked file with a non-ASCII name changes the turn tree ID, and the
 #   Stop hook cleans that file.
 # - Stale turn trees: a turn tree file older than 1 day goes at the start of a turn; a younger one and the new one stay.
-# Covers: .claude/hooks/record-turn-start.ps1, .claude/hooks/checkout-helpers.ps1, .claude/hooks/verify-changed.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/command-line-batches.ps1, .claude/hooks/area-verification.ps1, .claude/run-helpers.ps1
+# Covers: .claude/hooks/record-turn-start.ps1, .claude/hooks/checkout-helpers.ps1, .claude/hooks/verify-changed.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/command-line-batches.ps1, .claude/hooks/area-verification.ps1, .claude/run-helpers.ps1, .claude/format-changed.ps1
 
 Describe 'record-turn-start.ps1' {
   BeforeAll {

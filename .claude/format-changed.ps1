@@ -15,8 +15,6 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'hooks/command-line-batches.ps1')
 . (Join-Path $PSScriptRoot 'hooks/checkout-helpers.ps1')
-$WebProjects = @('frontend', 'keycloak-theme')
-$WebPattern = '\.(ts|html|css|json|webmanifest)$'
 
 $Files = @($Files | ForEach-Object { $_ -split ',' } | Where-Object { $_ } | ForEach-Object { $_.Replace('\', '/') } |
     Sort-Object -Unique)
@@ -26,8 +24,9 @@ if ($code.Count -gt 0) {
   @(& (Join-Path $PSScriptRoot 'hooks/cleanup-changed.ps1') -Files $code -Repo $Repo | Where-Object { $_ -like 'Cleanup *' })
 }
 
-foreach ($project in $WebProjects) {
-  $web = @($Files | Where-Object { $_ -like "$project/*" -and $_ -match $WebPattern -and $_ -notlike '*/package-lock.json' })
+$webFiles = @(Get-VerificationWebFiles $Files)
+foreach ($project in $script:AreaPaths.frontend) {
+  $web = @($webFiles | Where-Object { $_ -like "$project/*" })
   $folder = Join-Path $Repo $project
   if ($web.Count -eq 0 -or -not (Test-Path (Join-Path $folder 'node_modules'))) { continue }
   Push-Location $folder

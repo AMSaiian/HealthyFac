@@ -149,7 +149,7 @@ Describe 'checkout-helpers.ps1' {
     }
     It 'verify-changed.ps1 reads the lock wait from the one constant: no removed variable and no 480 in its texts' {
       $text = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../verify-changed.ps1')
-      @([regex]::Matches($text, [regex]::Escape('$script:VerificationLockWait.TotalSeconds'))).Count | Should-Be 2
+      @([regex]::Matches($text, [regex]::Escape('$script:VerificationLockWait.TotalSeconds'))).Count | Should-Be 1
       $text.Contains('$lockWait') | Should-BeFalse
       $text.Contains('480') | Should-BeFalse
     }
@@ -161,7 +161,8 @@ Describe 'checkout-helpers.ps1' {
     }
     It 'no script outside the tests folders and no rule file holds <Text>' -ForEach @(
       @{ Text = 'NAMED_INDEX' }, @{ Text = 'Get-NamedIndexArguments' }, @{ Text = 'Get-MaskedCSharp' }, @{ Text = 'Write-HookState' },
-      @{ Text = 'Hook check' }) {
+      @{ Text = 'Hook check' }, @{ Text = 'claude-verify-tree' }, @{ Text = 'claude-verify-$' }, @{ Text = 'Save-StepState' },
+      @{ Text = 'Get-StepChanges' }) {
       $holders = @(@($script:ScriptFiles) + @($script:RuleFiles) | Where-Object { $_.Text.Contains($Text) } | ForEach-Object { $_.Name })
       ($holders -join ', ') | Should-BeEmptyString
     }

@@ -4,12 +4,12 @@
 # Cases:
 # - Long file lists: with 400 changed files in each area (longer than one command line), the hook passes, and the
 #   cleanup and Prettier change every file. The proofs pass the whole list to jb or Prettier on one command line.
-# Covers: .claude/hooks/command-line-batches.ps1, .claude/hooks/verify-changed.ps1, .claude/hooks/cleanup-changed.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/checkout-helpers.ps1, .claude/hooks/area-verification.ps1, .claude/run-helpers.ps1
+# Covers: .claude/hooks/command-line-batches.ps1, .claude/hooks/verify-changed.ps1, .claude/hooks/cleanup-changed.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/checkout-helpers.ps1, .claude/hooks/area-verification.ps1, .claude/run-helpers.ps1, .claude/format-changed.ps1
 
 Describe 'command-line-batches.ps1' {
   BeforeAll {
     . (Join-Path $PSScriptRoot '../../tests/test-helpers.ps1')
-    Install-FakeTools $TestDrive
+    Install-FakeTools $TestDrive -DotnetMode Flow
 
     function New-LongListRepo([string] $Name) {
       $repo = New-FrontendRepo $Name
@@ -46,7 +46,7 @@ Describe 'command-line-batches.ps1' {
       [void](Invoke-Hook $repo 'test' $oneJbCall)
       $script:OneJbMissing = Get-UnmarkedCount $repo 'backend/App/generated*/*.cs' $script:Marker
 
-      $onePrettierCall = New-ModifiedHooks 'one-prettier-call' 'verify-changed.ps1' `
+      $onePrettierCall = New-ModifiedHooks 'one-prettier-call' 'format-changed.ps1' `
         "Split-ArgumentBatches `$relative (Get-ArgumentBudget 'npx.cmd')" ', $relative'
       $repo = New-LongListRepo 'proof-one-prettier-call'
       [void](Invoke-Hook $repo 'test' $onePrettierCall)
