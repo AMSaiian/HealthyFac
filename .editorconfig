@@ -23,6 +23,7 @@ ij_wrap_on_typing = false
 # which boxes one value. The official guidance permits suppression when the arguments are not expensive.
 # The .NET 11 analyzers stop flagging property accesses, so this entry becomes redundant after that upgrade.
 dotnet_diagnostic.CA1873.severity = none
+dotnet_diagnostic.CA2016.severity = warning
 
 # Code style severities enforced at build time (EnforceCodeStyleInBuild in Directory.Build.props).
 # Keep the matching option:severity suffixes below at warning too. A lower suffix overrides these entries.
