@@ -7,7 +7,7 @@
 #   index argument, a failing unit command, a failing build, a step that throws, and a change during the run fail it.
 # - A path added only to the shared frontend path list changes the tree ID and the files of the run.
 # - The frontend commands with and without a keycloak-theme change.
-# Covers: .claude/run-area.ps1, .claude/hooks/checkout-helpers.ps1, .claude/format-changed.ps1, .claude/tree-id.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/command-line-batches.ps1
+# Covers: .claude/run-area.ps1, .claude/hooks/checkout-helpers.ps1, .claude/format-changed.ps1, .claude/tree-id.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/command-line-batches.ps1, .claude/run-helpers.ps1
 param([string] $ScriptsDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')))
 
 Describe 'run-area.ps1' {
@@ -108,7 +108,7 @@ Describe 'run-area.ps1' {
     BeforeAll {
       $sharedScripts = Join-Path $TestDrive 'shared-area-scripts'
       New-Item -ItemType Directory -Force (Join-Path $sharedScripts 'hooks') | Out-Null
-      foreach ($script in 'run-area.ps1', 'tree-id.ps1') { Copy-Item (Join-Path $ScriptsDir $script) $sharedScripts }
+      foreach ($script in 'run-area.ps1', 'run-helpers.ps1', 'tree-id.ps1') { Copy-Item (Join-Path $ScriptsDir $script) $sharedScripts }
       $sharedHelpers = (Get-Content (Join-Path $ScriptsDir 'hooks/checkout-helpers.ps1') -Raw).Replace("'keycloak-theme'", "'keycloak-theme', 'extra-front'")
       Set-Content (Join-Path $sharedScripts 'hooks/checkout-helpers.ps1') $sharedHelpers -NoNewline
       $sharedRepo = New-AreaRepo 'ra-shared-paths'

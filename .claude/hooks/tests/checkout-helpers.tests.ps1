@@ -1,7 +1,7 @@
 #Requires -Version 7
 # Cases of the shared helpers of .claude/hooks/checkout-helpers.ps1: the test areas (the tree ID of an area, the
 # path test of an area) and their use by check-handoff.ps1.
-# Covers: .claude/hooks/checkout-helpers.ps1, .claude/check-handoff.ps1, .claude/tests/test-helpers.ps1, .claude/plan-sections.ps1
+# Covers: .claude/hooks/checkout-helpers.ps1, .claude/check-handoff.ps1, .claude/tests/test-helpers.ps1, .claude/plan-sections.ps1, .claude/run-helpers.ps1
 
 BeforeDiscovery {
   $script:NoBackendChange = @('docs/architecture.md', 'README.md', '.gitignore', 'scripts/verify-stack.ps1') |
@@ -97,6 +97,59 @@ Describe 'checkout-helpers.ps1' {
     It 'prints only the line of the tooling area for a change of only scripts/verify-stack.ps1' {
       $script:ScriptsResult.Output.Count | Should-Be 1
       $script:ScriptsResult.Output[0] | Should-MatchString '^Cycle 1: the tooling area changed, but no passed run has the current tree'
+    }
+  }
+
+  Context 'the area mutex' {
+    BeforeAll {
+      $script:NameOne = Get-AreaMutexName 'D:/x/Repo' 'backend'
+      $script:NameTwo = Get-AreaMutexName 'D:\x\Repo\' 'backend'
+      $script:NameThree = Get-AreaMutexName 'd:\X\repo' 'backend'
+      $script:NameFrontend = Get-AreaMutexName 'D:/x/Repo' 'frontend'
+      $script:NameOther = Get-AreaMutexName 'D:/x/Other' 'backend'
+      $script:DefinitionFiles = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot '../..') -Recurse -File -Filter '*.ps1' |
+          Where-Object { $_.FullName.Replace('\', '/') -notmatch '/tests/' -and (Get-Content -Raw -LiteralPath $_.FullName).Contains('HealthyFac-verify-') })
+    }
+    It 'gives one name to D:/x/Repo, D:\x\Repo\, and d:\X\repo' {
+      $script:NameTwo | Should-Be $script:NameOne
+      $script:NameThree | Should-Be $script:NameOne
+    }
+    It 'gives another area another name' { $script:NameFrontend | Should-NotBe $script:NameOne }
+    It 'gives another checkout another name' { $script:NameOther | Should-NotBe $script:NameOne }
+    It 'has the name formula of 16 hex characters of the repo hash and the area' {
+      $script:NameOne | Should-MatchString '^Local\\HealthyFac-verify-[0-9A-F]{16}-backend$'
+    }
+    It 'holds the text HealthyFac-verify- in exactly 1 .ps1 file outside the tests folders' {
+      $script:DefinitionFiles.Count | Should-Be 1
+    }
+    It 'waits for the mutex 480 seconds' { $script:VerificationLockWait | Should-Be ([TimeSpan]::FromSeconds(480)) }
+  }
+  Context 'Get-ChangedPaths' {
+    BeforeAll {
+      $changedRepo = New-AreaRepo 'changed-paths'
+      Add-Content (Join-Path $changedRepo 'README.md') 'edit'
+      Remove-Item (Join-Path $changedRepo 'docs/a.md')
+      Set-Content (Join-Path $changedRepo 'backend/new.cs') 'class N {}'
+      Set-Content (Join-Path $changedRepo 'backend/Üñí-ß.cs') 'class U {}'
+      $script:ChangedPaths = @(Get-ChangedPaths $changedRepo 'base')
+
+      $scanFiles = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot '../..') -Recurse -File -Filter '*.ps1' |
+          Where-Object { $_.FullName.Replace('\', '/') -notmatch '/tests/' -and $_.Name -ne 'checkout-helpers.ps1' })
+      $script:ScanLines = @(foreach ($file in $scanFiles) {
+          foreach ($line in Get-Content -LiteralPath $file.FullName) {
+            if ($line.TrimStart().StartsWith('#')) { continue }
+            if ($line.Contains('--name-only') -and -not $line.Contains('--diff-filter')) { "$($file.Name): $($line.Trim())" }
+            if ($line.Contains('ls-files') -and ($line.Contains('--others') -or $line.Contains(' -o '))) { "$($file.Name): $($line.Trim())" }
+          }
+        })
+    }
+    It 'returns a changed tracked file once' { @($script:ChangedPaths | Where-Object { $_ -eq 'README.md' }).Count | Should-Be 1 }
+    It 'returns an untracked file once' { @($script:ChangedPaths | Where-Object { $_ -eq 'backend/new.cs' }).Count | Should-Be 1 }
+    It 'returns a deleted file once' { @($script:ChangedPaths | Where-Object { $_ -eq 'docs/a.md' }).Count | Should-Be 1 }
+    It 'returns a file with a non-ASCII name as raw text' { $script:ChangedPaths | Should-ContainCollection 'backend/Üñí-ß.cs' }
+    It 'returns the paths sorted and unique' { ($script:ChangedPaths -join '|') | Should-Be ((@($script:ChangedPaths | Sort-Object -Unique)) -join '|') }
+    It 'is the only reader of the changed paths: no script outside checkout-helpers.ps1 lists them itself' {
+      ($script:ScanLines -join '; ') | Should-BeEmptyString
     }
   }
 }

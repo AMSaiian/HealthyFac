@@ -7,7 +7,7 @@
 # - -ShowResults prints one line for each stored result: current for the tree of the area now, stale after a change; it
 #   works with -Repo . from the root of the checkout.
 # - A passing backend run writes the hook state of the backend step; a warning, a named index argument, or a failure writes none.
-# Covers: .claude/run-tests.ps1, .claude/hooks/checkout-helpers.ps1, .claude/format-changed.ps1, .claude/run-area.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/command-line-batches.ps1
+# Covers: .claude/run-tests.ps1, .claude/hooks/checkout-helpers.ps1, .claude/format-changed.ps1, .claude/run-area.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/command-line-batches.ps1, .claude/run-helpers.ps1, .claude/plan-sections.ps1
 param([string] $ScriptsDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')))
 
 Describe 'run-tests.ps1 results' {
@@ -138,5 +138,83 @@ Describe 'run-tests.ps1 results' {
       $script:NamedRun.Last | Should-BeLikeString 'Affected run backend:*'
     }
     It 'a failing run writes no hook state' { $script:FailStateExists | Should-BeFalse }
+  }
+
+  Context 'the filtered runs' {
+    BeforeAll {
+      $filteredRepo = New-TestsRepo 'rt-filtered' @('src/Alpha/a.cs')
+      $null = Invoke-Tests $ScriptsDir $filteredRepo @('-Area', 'backend', '-Kind', 'unit', '-Changed')
+      $resultPath = Join-Path (git -C $filteredRepo rev-parse --absolute-git-dir) 'claude-runs/result-backend-affected.json'
+      $script:AffectedBefore = [IO.File]::ReadAllText($resultPath)
+      $script:FeatureRun = Invoke-Tests $ScriptsDir $filteredRepo @('-Area', 'backend', '-Kind', 'unit', '-Feature', 'Alpha')
+      $script:FeatureResult = Read-StoredResult $filteredRepo 'backend' 'filtered'
+      $script:ProjectRun = Invoke-Tests $ScriptsDir $filteredRepo @('-Area', 'backend', '-Project', 'backend/tests/HealthyFac.Core.UnitTests')
+      $script:AffectedAfter = [IO.File]::ReadAllText($resultPath)
+      $script:FilteredFail = Invoke-Tests $ScriptsDir $filteredRepo @('-Area', 'backend', '-Kind', 'unit', '-Feature', 'Alpha') @{ FAKE_UNIT_FAIL = '1' }
+      $script:FailedResult = Read-StoredResult $filteredRepo 'backend' 'filtered'
+      $script:Show = Invoke-Script $ScriptsDir 'run-tests.ps1' @('-ShowResults', '-Repo', $filteredRepo)
+    }
+    It 'a -Feature run ends with a Filtered run line' {
+      $script:FeatureRun.Exit | Should-Be 0
+      $script:FeatureRun.Last | Should-BeLikeString 'Filtered run backend: tree *; features Alpha;*'
+    }
+    It 'a -Project run ends with a Filtered run line' {
+      $script:ProjectRun.Exit | Should-Be 0
+      $script:ProjectRun.Last | Should-BeLikeString 'Filtered run backend: tree *; features project backend/tests/HealthyFac.Core.UnitTests;*'
+    }
+    It 'a -Feature run stores result-backend-filtered.json with the kind Filtered run' {
+      $script:FeatureResult | Should-NotBeNull
+      $script:FeatureResult.kind | Should-Be 'Filtered run'
+    }
+    It 'a filtered run leaves an existing result-backend-affected.json byte-equal' {
+      $script:AffectedAfter | Should-Be $script:AffectedBefore
+    }
+    It 'a failing filtered run stores a fail result of the kind Filtered run' {
+      $script:FilteredFail.Last | Should-Be 'RUN FAILED backend: unit+architecture command failed'
+      $script:FailedResult.kind | Should-Be 'Filtered run'
+      $script:FailedResult.status | Should-Be 'fail'
+    }
+    It '-ShowResults prints a Filtered run line for the current tree' {
+      @($script:Show.Output | Where-Object { $_ -like 'Filtered run backend: tree *; fail; current' }).Count | Should-Be 1
+    }
+  }
+
+  Context 'the run needs with -Folder' {
+    BeforeAll {
+      $needRepo = New-StateRepo 'rt-needs'
+      $lastFolder = Join-Path $TestDrive 'needs-last'
+      New-Item -ItemType Directory -Force $lastFolder | Out-Null
+      Set-Content (Join-Path $lastFolder 'plan.md') @('Cycle: 1', '', '### Cycle 1', '', '- [ ] Step 1: Change it.', '')
+      $earlierFolder = Join-Path $TestDrive 'needs-earlier'
+      New-Item -ItemType Directory -Force $earlierFolder | Out-Null
+      Set-Content (Join-Path $earlierFolder 'plan.md') @('Cycle: 1', '', '### Cycle 1', '', '- [ ] Step 1: Change it.', '', '### Cycle 2', '', '- [ ] Step 2: More.', '')
+      $baseFolder = Join-Path $TestDrive 'needs-base'
+      New-Item -ItemType Directory -Force $baseFolder | Out-Null
+      Set-Content (Join-Path $baseFolder 'plan.md') @('Cycle: 1', 'Base: 0123456789abcdef0123456789abcdef01234567', '', '### Cycle 1', '', '- [ ] Step 1: Change it.', '')
+      $script:LastNoRun = Invoke-Script $ScriptsDir 'run-tests.ps1' @('-ShowResults', '-Repo', $needRepo, '-Folder', $lastFolder, '-Base', 'base')
+      $script:EarlierNoRun = Invoke-Script $ScriptsDir 'run-tests.ps1' @('-ShowResults', '-Repo', $needRepo, '-Folder', $earlierFolder, '-Base', 'base')
+      $script:WithBase = Invoke-Script $ScriptsDir 'run-tests.ps1' @('-ShowResults', '-Repo', $needRepo, '-Folder', $baseFolder, '-Base', 'base')
+      $script:NoFolder = Invoke-Script $ScriptsDir 'run-tests.ps1' @('-ShowResults', '-Repo', $needRepo)
+      $null = Invoke-Tests $ScriptsDir $needRepo @('-Area', 'backend', '-Kind', 'unit', '-Changed')
+      $script:EarlierDone = Invoke-Script $ScriptsDir 'run-tests.ps1' @('-ShowResults', '-Repo', $needRepo, '-Folder', $earlierFolder, '-Base', 'base')
+    }
+    It 'an unchanged area prints its line with needs no run' {
+      @($script:LastNoRun.Output | Where-Object { $_ -eq 'frontend: unchanged; needs no run; satisfied' }).Count | Should-Be 1
+    }
+    It 'the last cycle with a changed backend area without its run prints missing with the run-area command' {
+      @($script:LastNoRun.Output | Where-Object { $_ -eq 'backend: changed; needs a full run; missing; run: pwsh .claude/run-area.ps1 -Area backend' }).Count | Should-Be 1
+    }
+    It 'an earlier cycle with a changed backend area without its run prints missing with the run-tests command' {
+      @($script:EarlierNoRun.Output | Where-Object { $_ -eq 'backend: changed; needs an affected run; missing; run: pwsh .claude/run-tests.ps1 -Area backend -Changed' }).Count | Should-Be 1
+    }
+    It 'a changed area with its run prints satisfied' {
+      @($script:EarlierDone.Output | Where-Object { $_ -eq 'backend: changed; needs an affected run; satisfied' }).Count | Should-Be 1
+    }
+    It 'a plan with a Base: line gives the base SHA in the command' {
+      @($script:WithBase.Output | Where-Object { $_ -eq 'backend: changed; needs a full run; missing; run: pwsh .claude/run-area.ps1 -Area backend -Base 0123456789abcdef0123456789abcdef01234567' }).Count | Should-Be 1
+    }
+    It 'without -Folder the output has no area line' {
+      @($script:NoFolder.Output | Where-Object { $_ -match '; needs ' }).Count | Should-Be 0
+    }
   }
 }

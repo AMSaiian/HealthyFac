@@ -1,7 +1,7 @@
 #Requires -Version 7
 # Cases of the tooling run (run-tests.ps1 -Area tooling -Changed) with Pester test files: the selection by the
 # `# Covers:` line, one process for each selected file, the failure line, and a repo that stays unchanged.
-# Covers: .claude/run-tests.ps1, .claude/run-area.ps1, .claude/hooks/checkout-helpers.ps1, .claude/tests/run-pester.ps1, .claude/tests/test-helpers.ps1, .claude/**/*.ps1, .claude/**/*.psm1, scripts/**/*.ps1, scripts/**/*.psm1
+# Covers: .claude/run-tests.ps1, .claude/run-area.ps1, .claude/hooks/checkout-helpers.ps1, .claude/tests/run-pester.ps1, .claude/tests/test-helpers.ps1, .claude/tests/covers-convention.tests.ps1, .claude/run-helpers.ps1, .claude/plan-sections.ps1
 param([string] $ScriptsDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')))
 
 BeforeDiscovery {
@@ -11,6 +11,7 @@ BeforeDiscovery {
 Describe 'tooling-run' {
   BeforeAll {
     . (Join-Path $PSScriptRoot 'test-helpers.ps1')
+    . (Join-Path $ScriptsDir 'run-helpers.ps1')
     $script:RunTests = Join-Path $ScriptsDir 'run-tests.ps1'
     $script:OldFakeLog = $env:FAKE_LOG
     $script:FakeLog = Join-Path $TestDrive 'fake.log'
@@ -59,6 +60,10 @@ Describe 'tooling-run' {
       $script:Suites = @(Get-ToolSuites $repo @('.claude/tests/n.tests.ps1'))
     }
     It 'is selected by its own path, so the runner reports it' { ($script:Suites -join ',') | Should-Be '.claude/tests/n.tests.ps1' }
+    It 'fails the tooling run with RUN FAILED and the file name' {
+      $script:Result.Exit | Should-Be 1
+      $script:Result.Output[-1] | Should-BeLikeString 'RUN FAILED tooling: n.tests.ps1 - *'
+    }
   }
 
   Context 'a Covers glob' {
@@ -113,10 +118,6 @@ Describe 'tooling-run' {
       $script:After = (git -C $repo status --porcelain) -join "`n"
     }
     It 'is equal before and after the run' { $script:After | Should-Be $script:Before }
-  }
-
-  BeforeAll {
-    . (Join-Path $ScriptsDir 'hooks/checkout-helpers.ps1')
   }
 
   Context 'run-area.ps1 -Area tooling' {

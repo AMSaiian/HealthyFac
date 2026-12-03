@@ -97,9 +97,8 @@ function Invoke-Verification([string] $repo, [string] $currentTree) {
   # Parallel subagents can stop at the same time. A named mutex per checkout runs one verification at a time, so
   # two builds do not lock each other's output files and two runs do not overwrite the state. The wait stays
   # below the hook timeout. A run that the hook timeout kills leaves the mutex abandoned, and the next run takes it.
-  $lock = New-CheckoutMutex $repo
-  $lockWait = [TimeSpan]::FromSeconds(480)
-  $hasLock = try { $lock.WaitOne($lockWait) } catch [Threading.AbandonedMutexException] { $true }
+  $lock = New-AreaMutex $repo 'backend'
+  $hasLock = try { $lock.WaitOne($script:VerificationLockWait) } catch [Threading.AbandonedMutexException] { $true }
   if (-not $hasLock) {
     $lock.Dispose()
     $result.Notice = "Verification of $repo skipped: another run held the lock for " +
@@ -176,8 +175,8 @@ if ($isUnchangedInTurn -or $isUnchangedSinceVerified) { exit 0 }
 # One lock around the whole run: the frontend step formats live files, and the state is saved from the tree after
 # every step, so both belong to the same critical section as the backend step. The mutex is re-entrant, so
 # Invoke-Verification and the cleanup take it again in the same thread.
-$outerLock = New-CheckoutMutex $worktree
-$hasOuterLock = try { $outerLock.WaitOne([TimeSpan]::FromSeconds(480)) } catch [Threading.AbandonedMutexException] { $true }
+$outerLock = New-AreaMutex $worktree 'backend'
+$hasOuterLock = try { $outerLock.WaitOne($script:VerificationLockWait) } catch [Threading.AbandonedMutexException] { $true }
 if (-not $hasOuterLock) {
   $outerLock.Dispose()
   Write-Output "Verification of $worktree skipped: another run held the lock for 480 seconds. The next stop checks the files again."

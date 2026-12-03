@@ -12,7 +12,7 @@
 # - Skipped cleanup: a failed restore of the private copy prints a "Cleanup skipped" line and cleans nothing.
 # - Lock: two cleanups of one checkout run one after the other; cleanups of two checkouts run at the same time.
 #   The cases compare the order of logged events, never durations.
-# Covers: .claude/hooks/cleanup-changed.ps1, .claude/hooks/command-line-batches.ps1, .claude/tests/test-helpers.ps1
+# Covers: .claude/hooks/cleanup-changed.ps1, .claude/hooks/command-line-batches.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/checkout-helpers.ps1
 
 Describe 'cleanup-changed.ps1' {
   BeforeAll {
@@ -153,6 +153,21 @@ Describe 'cleanup-changed.ps1' {
     It 'Cleanups of two checkouts do not wait for each other' {
       $script:TwoResult.Runs | Should-Be 2
       $script:TwoResult.IsOverlapping | Should-BeTrue
+    }
+  }
+
+  Context 'The area mutex' {
+    BeforeAll {
+      $script:BackendHeld = Measure-CleanupWithHeldMutex (New-TestRepo 'mutex-backend') 'backend'
+      $script:FrontendHeld = Measure-CleanupWithHeldMutex (New-TestRepo 'mutex-frontend') 'frontend'
+    }
+    It 'A cleanup waits while another process holds the backend mutex of the checkout and runs after the release' {
+      $script:BackendHeld.Runs | Should-Be 1
+      $script:BackendHeld.ReleasedBeforeStart | Should-BeTrue
+    }
+    It 'A cleanup does not wait while another process holds the frontend mutex of the same checkout' {
+      $script:FrontendHeld.Runs | Should-Be 1
+      $script:FrontendHeld.ReleasedBeforeStart | Should-BeFalse
     }
   }
 }

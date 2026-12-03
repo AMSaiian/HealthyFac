@@ -2,7 +2,7 @@
 # Runs the tests that a change affects, or the tests of named features, or one test project.
 # Usage: pwsh .claude/run-tests.ps1 -Area <backend|frontend|tooling> [-Kind <unit|integration|all>]
 #          (-Feature <names> | -Changed | -Project <path> [-Filter <filter>]) [-Base <ref>] [-Repo <path>]
-#        pwsh .claude/run-tests.ps1 -ShowResults [-Repo <path>]
+#        pwsh .claude/run-tests.ps1 -ShowResults [-Repo <path>] [-Folder <feature folder>] [-Base <ref>]
 #
 # Backend and frontend runs format first, like run-area.ps1: the format script (format-changed.ps1) runs on the existing
 # files of the area that changed since the base, then the build and the tests, then the tree ID. After a passing backend run
@@ -29,7 +29,9 @@
 # Tooling: -Area tooling -Changed runs the Pester test files whose "# Covers:" line names a changed tool file (Get-ToolSuites),
 # once each, at the same time. Last line: "Affected run tooling: tree <id>; suites <names> -> passed" or "RUN FAILED tooling: <suite> - <first FAIL line>".
 #
-# Results: each run stores its result (pass or fail) in the git directory (Write-RunResult, result-<area>-affected.json).
+# Results: each run stores its result (pass or fail) in the git directory (Write-RunResult): a -Changed run
+# in result-<area>-affected.json (the last line starts with "Affected run"), a -Feature or -Project run in
+# result-<area>-filtered.json (the last line starts with "Filtered run").
 # -ShowResults prints one line for each stored result of the checkout (run-area.ps1 stores "full" results too):
 # "<kind> <area>: tree <id>; <status>; <current|stale>" (current: the tree equals the tree of the area now).
 #
@@ -37,6 +39,9 @@
 # the names of its failing tests. The last line is "Affected run <area>: tree <id>; features <names>; <commands> ->
 # <counts> passed, 0 failed" (exit code 0), or "RUN FAILED <area>: <reason>" (exit code 1). The tree ID is the one of
 # the area (tree-id.ps1 -Area); a change of the area during the run fails it.
+# Lock: every run (not -ShowResults) takes the run lock of its area (Enter-RunLock in run-helpers.ps1, as run-area.ps1 does),
+# prints "RUN FAILED <area>: another run of <area> is active (pid <id>)" and exits 1 at once when another run holds it,
+# and releases it at the end, after RUN FAILED, and after an exception.
 [CmdletBinding()]
 param(
   [ValidateSet('backend', 'frontend', 'tooling')][string]$Area,
@@ -45,6 +50,7 @@ param(
   [switch]$Changed,
   [string]$Project,
   [switch]$ShowResults,
+  [string]$Folder,
   [string]$Filter,
   [string]$Base,
   [string]$Repo = (git -C $PSScriptRoot rev-parse --show-toplevel),
@@ -53,14 +59,17 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot 'hooks/checkout-helpers.ps1')
+. (Join-Path $PSScriptRoot 'run-helpers.ps1')
 $FeatureFileName = 'test-features.json'
+$ResultMode = if ($Project -or ($null -ne $Feature -and @($Feature).Count -gt 0)) { 'filtered' } else { 'affected' }
+$ResultKind = if ($ResultMode -eq 'filtered') { 'Filtered run' } else { 'Affected run' }
 
 function Stop-Run([string] $reason) {
+  Remove-RunLock
   $line = "RUN FAILED ${Area}: $reason"
   $line
   $tree = try { Get-TreeId -Repo $Repo -Area $Area } catch { '' }
-  Write-RunResult $Repo 'affected' $Area $tree 'fail' $line
+  Write-RunResult $Repo $ResultMode $Area $tree 'fail' $line
   exit 1
 }
 
@@ -90,7 +99,8 @@ function Get-ChangedFeatureNames([object[]] $features, [string[]] $paths) {
 
 # Stores the pass result and prints the last line.
 function Complete-Run([string] $tree, [string] $line) {
-  Write-RunResult $Repo 'affected' $Area $tree 'pass' $line
+  Remove-RunLock
+  Write-RunResult $Repo $ResultMode $Area $tree 'pass' $line
   $line
 }
 
@@ -194,7 +204,7 @@ function Invoke-TestRun {
 
   if ($Area -eq 'backend') { Write-HookState $Repo $Area -BuildOutput $script:BuildLines }
   $countText = if ($script:Passed.Count -gt 0) { $script:Passed -join ' and ' } else { '0' }
-  Complete-Run $treeBefore "Affected run ${Area}: tree $treeBefore; features $featureText; $($script:Labels -join ', ') -> $countText passed, 0 failed"
+  Complete-Run $treeBefore "$ResultKind ${Area}: tree $treeBefore; features $featureText; $($script:Labels -join ', ') -> $countText passed, 0 failed"
 }
 
 if ($ShowResults) {
@@ -202,16 +212,36 @@ if ($ShowResults) {
     $isCurrent = $result.tree -eq (Get-TreeId -Repo $Repo -Area $result.area)
     "$($result.kind) $($result.area): tree $($result.tree); $($result.status); $(if ($isCurrent) { 'current' } else { 'stale' })"
   }
+  if ($Folder) {
+    . (Join-Path $PSScriptRoot 'plan-sections.ps1')
+    $planLines = Get-Content -LiteralPath (Join-Path $Folder 'plan.md')
+    $needBase = if ($Base) { $Base } else { Get-FeatureBase -Repo $Repo -PlanLines $planLines -MainBranch $MainBranch }
+    $planBase = Get-PlanBase $planLines
+    $baseText = if ($planBase) { " -Base $planBase" } else { '' }
+    $openCycle = (Get-PlanCycle $planLines 0).Number
+    $isLastCycle = -not ($planLines | Where-Object { $_ -match "^### Cycle $($openCycle + 1)\s*$" })
+    $needTexts = @{ none = 'no run'; affected = 'an affected run'; full = 'a full run' }
+    foreach ($need in Get-AreaRunNeeds -Repo $Repo -Base $needBase -IsLastCycle $isLastCycle) {
+      $line = "$($need.Area): $(if ($need.IsChanged) { 'changed' } else { 'unchanged' }); needs $($needTexts[$need.Need]); $(if ($need.IsSatisfied) { 'satisfied' } else { 'missing' })"
+      if (-not $need.IsSatisfied) {
+        $command = if ($need.Need -eq 'full') { "pwsh .claude/run-area.ps1 -Area $($need.Area)" } else { "pwsh .claude/run-tests.ps1 -Area $($need.Area) -Changed" }
+        $line += "; run: $command$baseText"
+      }
+      $line
+    }
+  }
   exit 0
 }
 if (-not $Area) { "RUN FAILED: pass -Area or -ShowResults"; exit 1 }
 
+Enter-RunLock $Repo $Area
 try { Invoke-TestRun }
 catch {
+  Remove-RunLock
   $line = "RUN FAILED ${Area}: $($_.Exception.Message)"
   $line
   $tree = try { Get-TreeId -Repo $Repo -Area $Area } catch { '' }
-  Write-RunResult $Repo 'affected' $Area $tree 'fail' $line
+  Write-RunResult $Repo $ResultMode $Area $tree 'fail' $line
   exit 1
 }
 exit 0

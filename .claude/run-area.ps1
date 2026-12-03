@@ -13,7 +13,7 @@
 # is stale: the next run deletes it. When a run holds the file open, the next run prints "RUN FAILED <area>: another
 # run of <area> is active (pid <id>)", leaves the lock, and exits 1 at once.
 # Area tooling (.claude/, CLAUDE.md, scripts/): no format step, no named index check, no build. It runs each Pester test
-# file whose "# Covers:" line names a path that changed since the base, once (Get-ToolSuites in checkout-helpers.ps1; the
+# file whose "# Covers:" line names a path that changed since the base, once (Get-ToolSuites in run-helpers.ps1; the
 # files run at the same time, each with its own log). Last line: "Full run tooling: tree <id>; suites <names> -> passed" (or
 # "suites none" when no "# Covers:" line matches), or "RUN FAILED tooling: <suite> - <first FAIL line>". The lock applies to it.
 # Steps of the other areas, in order; the first failure ends the run:
@@ -45,21 +45,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot 'hooks/checkout-helpers.ps1')
-
-$script:OwnedLock = $null
-$script:LockStream = $null
-
-function Remove-RunLock {
-  if ($script:LockStream) {
-    $script:LockStream.Dispose()
-    $script:LockStream = $null
-  }
-  if ($script:OwnedLock) {
-    Remove-Item -LiteralPath $script:OwnedLock -Force -ErrorAction SilentlyContinue
-    $script:OwnedLock = $null
-  }
-}
+. (Join-Path $PSScriptRoot 'run-helpers.ps1')
 
 # Stores the result of the run (Write-RunResult), with the tree of the area now when it can be read.
 function Save-Result([string] $status, [string] $line) {
@@ -82,48 +68,10 @@ function Complete-Run([string] $tree, [string] $line) {
   $line
 }
 
-# Takes the lock of the area, or ends the run when another run holds it. The lock file is created with an exclusive
-# create and stays open (read share only) until the run ends, so a delete of it fails while its run lives. When the
-# create fails, the script tries to delete the file: a delete that fails means that a live run holds it, and a delete
-# that works removed a stale file, so the next create attempt decides between runs that start together.
-function Enter-RunLock {
-  $folder = Get-GitStatePath $Repo 'claude-runs'
-  New-Item -ItemType Directory -Force $folder | Out-Null
-  $path = Join-Path $folder "run-$Area.lock"
-  for ($attempt = 0; $attempt -lt 5; $attempt++) {
-    $stream = $null
-    try {
-      $stream = [IO.File]::Open($path, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::Read)
-      $bytes = [Text.Encoding]::ASCII.GetBytes("$PID")
-      $stream.Write($bytes, 0, $bytes.Length)
-      $stream.Flush()
-      $script:LockStream = $stream
-      $script:OwnedLock = $path
-      return
-    } catch [IO.IOException] {
-      if ($stream) { $stream.Dispose() }
-      if (-not (Test-Path -LiteralPath $path)) { continue }
-      try {
-        Remove-Item -LiteralPath $path -Force -ErrorAction Stop
-      } catch {
-        $text = $null
-        try { $text = (Get-Content -LiteralPath $path -ErrorAction Stop | Select-Object -First 1) -as [string] } catch { $text = $null }
-        Stop-Lock $(if ([string]::IsNullOrWhiteSpace($text)) { 'unknown' } else { $text.Trim() })
-      }
-    }
-  }
-  Stop-Lock 'unknown'
-}
-
-function Stop-Lock([string] $holder) {
-  "RUN FAILED ${Area}: another run of $Area is active (pid $holder)"
-  exit 1
-}
-
 # The steps of the header. Each failure prints its RUN FAILED line and exits; a throw (a tree ID, the format script,
 # a missing tool) reaches the catch below, so the last line is always a Full run or a RUN FAILED line.
 function Invoke-AreaRun {
-  Enter-RunLock
+  Enter-RunLock $Repo $Area
   if (-not $Base) {
     $Base = Get-DefaultBase $Repo $MainBranch
     if (-not $Base) { Stop-Run "no merge base of HEAD and $MainBranch. Pass -Base <ref>." }

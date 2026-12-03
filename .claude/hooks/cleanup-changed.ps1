@@ -6,7 +6,8 @@
 # script file.
 #
 # Safety against other writers (other sessions edit the same checkout):
-# - One cleanup per checkout at a time: a named mutex (the same one that verify-changed.ps1 holds, so it is re-entrant).
+# - One cleanup per checkout at a time: the backend area mutex (New-AreaMutex in checkout-helpers.ps1; the same one that
+#   verify-changed.ps1 holds, so it is re-entrant).
 # - The cleanup runs on a private copy of backend/ (in cs/ of the main .git directory), never on the live files. The result
 #   replaces a live file only when that file still has the content hash that the script read before the copy. A file
 #   that changed during the run keeps the content of its other writer. A file that no longer exists is never
@@ -20,6 +21,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'command-line-batches.ps1')
+. (Join-Path $PSScriptRoot 'checkout-helpers.ps1')
 
 $repo = if ($Repo) { $Repo } else { git -C $PSScriptRoot rev-parse --show-toplevel 2>$null }
 if (-not $repo) { exit 0 }
@@ -43,11 +45,9 @@ function Get-FileHashText([string] $path) {
   [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([IO.File]::ReadAllBytes($path)))
 }
 
-$repoHash = [Convert]::ToHexString(
-  [Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($repo.ToLowerInvariant())))
-$lock = [Threading.Mutex]::new($false, "Local\HealthyFac-verify-$($repoHash.Substring(0, 16))")
+$lock = New-AreaMutex $repo 'backend'
 Write-Verbose 'Waiting for the checkout lock.'
-$hasLock = try { $lock.WaitOne([TimeSpan]::FromSeconds(480)) } catch [Threading.AbandonedMutexException] { $true }
+$hasLock = try { $lock.WaitOne($script:VerificationLockWait) } catch [Threading.AbandonedMutexException] { $true }
 if (-not $hasLock) {
   $lock.Dispose()
   Write-Output 'Cleanup skipped: another run held the lock for 480 seconds.'
@@ -58,9 +58,7 @@ $shadow = $null
 Push-Location $repo
 try {
   if (-not $Files) {
-    $tracked = @(git diff --name-only HEAD -- '*.cs' 2>$null)
-    $untracked = @(git ls-files -o --exclude-standard -- '*.cs' 2>$null)
-    $Files = @($tracked + $untracked)
+    $Files = @(Get-ChangedPaths $repo 'HEAD' | Where-Object { $_ -like '*.cs' })
   }
 
   $targets = @($Files) |

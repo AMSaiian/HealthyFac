@@ -2,12 +2,10 @@
 # check-plan.ps1, commit-cycle.ps1, run-area.ps1, run-tests.ps1, format-changed.ps1, start-feature.ps1,
 # reviewer-write-scope.ps1, and reviewer-shell-scope.ps1: the one
 # definition of the tree ID and the area paths, the main branch ref, the default base, the feature base, the state paths,
-# the checkout mutex, the run results of run-area.ps1 and run-tests.ps1 (Write-RunResult, Get-RunResults), the Stop hook
-# state after a run (Get-StepChanges, Save-StepState, Write-HookState), and the tool suites (Get-ToolSuites,
-# Invoke-ToolSuites), and the run parts of both run scripts (the test module constants, Get-AreaChangedPaths,
-# Invoke-RunCommand, Invoke-ToolingRun), and the scratch folder of the reviewer (ReviewerScratchFolder). Git only.
-# cleanup-changed.ps1 keeps its own copy of the mutex name (Artur, 2026-11-21: the cleanup stays unchanged); both must
-# build the same name, so the mutex is re-entrant for the hook and the cleanup in one thread.
+# the area mutex (New-AreaMutex), the Stop hook
+# state after a run (Get-StepChanges, Save-StepState, Write-HookState), Get-AreaChangedPaths, and the scratch folder
+# of the reviewer (ReviewerScratchFolder). The run helpers are in ../run-helpers.ps1. Git only.
+# The cleanup and the verification take the same area mutex, so it is re-entrant for the hook and the cleanup in one thread.
 
 # The path lists of the test areas, defined once for Get-TreeId and run-area.ps1: the frontend area, the tooling area,
 # and the paths that belong to no area (the backend area is every other path).
@@ -140,11 +138,21 @@ function Remove-StaleTurnStates([string] $repo, [TimeSpan] $maxAge) {
     Remove-Item -Force -ErrorAction SilentlyContinue
 }
 
-# The named mutex of a checkout. cleanup-changed.ps1 builds the same name.
-function New-CheckoutMutex([string] $repo) {
-  $repoHash = [Convert]::ToHexString(
-    [Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($repo.ToLowerInvariant())))
-  [Threading.Mutex]::new($false, "Local\HealthyFac-verify-$($repoHash.Substring(0, 16))")
+# How long a verification or a cleanup waits for the area mutex.
+$script:VerificationLockWait = [TimeSpan]::FromSeconds(480)
+
+# The name of the mutex of one area of a checkout: Local\HealthyFac-verify-<first 16 hex characters of the SHA-256 of the
+# canonical path>-<area>. The canonical path is the full path without a trailing separator, in lower case.
+function Get-AreaMutexName([string] $Repo, [string] $Area) {
+  $canonical = [IO.Path]::GetFullPath($Repo).TrimEnd([char]92, [char]47).ToLowerInvariant()
+  $repoHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($canonical)))
+  "Local\HealthyFac-verify-$($repoHash.Substring(0, 16))-$Area"
+}
+
+# The named mutex of one area of a checkout. The verification, the cleanup, and the run scripts of one area take the same
+# mutex (Artur, 2026-12-02: no copy of the name exists). The mutex is re-entrant for one thread.
+function New-AreaMutex([string] $Repo, [string] $Area) {
+  [Threading.Mutex]::new($false, (Get-AreaMutexName $Repo $Area))
 }
 
 # The diagnostics of the build as typed lines, one per warning or error:
@@ -256,103 +264,6 @@ function Write-HookState([string] $Repo, [string] $Area, [string[]] $BuildOutput
   }
 }
 
-# The entries of the "# Covers: <path or glob>[, <path or glob>...]" line of a Pester test file, or $null when the file has
-# no such line (the convention test of tooling-run.tests.ps1 reports it).
-function Get-PesterCovers([string] $File) {
-  $line = Select-String -LiteralPath $File -Pattern '^#\s*Covers:\s*(.+?)\s*$' | Select-Object -First 1
-  if (-not $line) { return $null }
-  @($line.Matches[0].Groups[1].Value -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-}
-
-# The script test suites (paths relative to the repo) that the changed paths select: each Pester test file under .claude/ and
-# scripts/ whose own path or whose Covers entries match a changed path. An entry is a repo path or a glob. No suite appears
-# twice.
-function Get-ToolSuites([string] $Repo, [string[]] $Paths) {
-  $suites = [Collections.Generic.List[string]]::new()
-  foreach ($folder in '.claude', 'scripts') {
-    $root = Join-Path $Repo $folder
-    if (-not (Test-Path -LiteralPath $root)) { continue }
-    foreach ($file in Get-ChildItem -LiteralPath $root -Recurse -File -Filter '*.tests.ps1' | Sort-Object FullName) {
-      $relative = [IO.Path]::GetRelativePath($Repo, $file.FullName).Replace('\', '/')
-      if ($suites.Contains($relative)) { continue }
-      $covers = @(Get-PesterCovers $file.FullName)
-      $isSelected = @($Paths | Where-Object {
-          $path = $_
-          $path -eq $relative -or @($covers | Where-Object { $path -match (ConvertTo-GlobRegex $_) }).Count -gt 0
-        }).Count -gt 0
-      if ($isSelected) { $suites.Add($relative) }
-    }
-  }
-  @($suites)
-}
-
-# Runs the given script test suites, each in its own process with its own log in the claude-runs folder, at most
-# [Environment]::ProcessorCount at a time. Every suite is a Pester file: it runs through .claude/tests/run-pester.ps1
-# beside the hooks folder. It returns an object with Lines (one
-# "<suite>: passed|failed (exit <n>); log <path>" line for each suite) and Failure (the first failing suite with its
-# first FAIL line as "<suite> - <line>", else $null).
-function Invoke-ToolSuites([string] $Repo, [string[]] $Suites, [string] $LogPrefix) {
-  $logFolder = Get-GitStatePath $Repo 'claude-runs'
-  New-Item -ItemType Directory -Force $logFolder | Out-Null
-  $stamp = [DateTime]::Now.ToString('yyyyMMdd-HHmmss')
-  $pesterRunner = Join-Path $PSScriptRoot '../tests/run-pester.ps1'
-  $pending = [Collections.Generic.Queue[string]]::new([string[]]@($Suites))
-  $active = [Collections.Generic.List[object]]::new()
-  $runs = [Collections.Generic.List[object]]::new()
-  while ($pending.Count -gt 0 -or $active.Count -gt 0) {
-    while ($pending.Count -gt 0 -and $active.Count -lt [Environment]::ProcessorCount) {
-      $suite = $pending.Dequeue()
-      $log = Join-Path $logFolder "$LogPrefix-$stamp-$(Split-Path $suite -Leaf).log"
-      $arguments = @('-NoProfile', '-File', $pesterRunner, (Join-Path $Repo $suite))
-      $process = Start-Process pwsh -ArgumentList $arguments -WorkingDirectory $Repo `
-        -RedirectStandardOutput $log -RedirectStandardError "$log.err" -NoNewWindow -PassThru
-      $run = [pscustomobject]@{ Suite = $suite; Log = $log; Process = $process }
-      $active.Add($run)
-      $runs.Add($run)
-    }
-    foreach ($run in @($active | Where-Object { $_.Process.HasExited })) { [void]$active.Remove($run) }
-    if ($active.Count -gt 0) { Start-Sleep -Milliseconds 100 }
-  }
-  foreach ($run in $runs) { $run.Process.WaitForExit() }
-  $lines = [Collections.Generic.List[string]]::new()
-  $failure = $null
-  foreach ($run in $runs) {
-    $suiteLines = @(Get-Content -LiteralPath $run.Log -ErrorAction SilentlyContinue)
-    $exitCode = $run.Process.ExitCode
-    $result = if ($exitCode -eq 0) { 'passed' } else { 'failed' }
-    $lines.Add("$(Split-Path $run.Suite -Leaf): $result (exit $exitCode); log $($run.Log)")
-    if ($exitCode -ne 0 -and -not $failure) {
-      $firstFail = @($suiteLines | Where-Object { $_ -match '^\s*FAIL ' } | Select-Object -First 1)
-      $reason = if ($firstFail) { $firstFail[0].Trim() } else { @($suiteLines)[-1] }
-      $failure = "$(Split-Path $run.Suite -Leaf) - $reason"
-    }
-  }
-  [pscustomobject]@{ Lines = $lines; Failure = $failure }
-}
-
-# Stores the result of a run script in <git dir>/claude-runs/result-<area>-<full|affected>.json (each worktree has its
-# own git directory). Mode is "full" (run-area.ps1) or "affected" (run-tests.ps1); Status is "pass" or "fail".
-function Write-RunResult([string] $Repo, [string] $Mode, [string] $Area, [string] $Tree, [string] $Status, [string] $Line) {
-  $folder = Get-GitStatePath $Repo 'claude-runs'
-  New-Item -ItemType Directory -Force $folder | Out-Null
-  [ordered]@{
-    kind = if ($Mode -eq 'full') { 'Full run' } else { 'Affected run' }
-    area = $Area
-    tree = $Tree
-    status = $Status
-    line = $Line
-    finished = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
-  } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $folder "result-$Area-$Mode.json") -Encoding utf8
-}
-
-# The stored run results of the checkout as objects (kind, area, tree, status, line, finished).
-function Get-RunResults([string] $Repo) {
-  $folder = Get-GitStatePath $Repo 'claude-runs'
-  if (-not (Test-Path -LiteralPath $folder)) { return @() }
-  @(Get-ChildItem -LiteralPath $folder -Filter 'result-*.json' | Sort-Object Name |
-      ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json })
-}
-
 # True when the repo path (forward slashes) belongs to the test area: backend (every path outside the frontend, tooling,
 # and no-area lists), frontend, or tooling.
 function Test-PathInArea([string] $Path, [string] $Area) {
@@ -364,81 +275,18 @@ function Test-PathInArea([string] $Path, [string] $Area) {
   return -not $isFrontend -and -not $isOtherArea
 }
 
-# The passed count of a test command: the "succeeded:" line of the Microsoft Testing Platform summary, or the
-# "Tests <n> passed" line of vitest. Nothing for a command without tests.
-function Get-PassedCount([string[]] $Lines) {
-  $succeeded = @($Lines | Select-String -Pattern '^\s*succeeded:\s*(\d+)' | Select-Object -Last 1)
-  if ($succeeded) { return [int]$succeeded[0].Matches[0].Groups[1].Value }
-  $vitest = @($Lines | Select-String -Pattern '^\s*Tests\s+(?:\d+ failed \| )?(\d+) passed' | Select-Object -Last 1)
-  if ($vitest) { return [int]$vitest[0].Matches[0].Groups[1].Value }
-}
-
-function Get-FailedTests([string[]] $Lines) {
-  @($Lines | Where-Object { $_ -match '^\s*failed\s+\S' -and $_ -notmatch '^\s*failed:' -or $_ -match '^\s*(FAIL|×)\s' } |
-    ForEach-Object { $_.Trim() })
-}
-
-# The test modules of the backend commands and the number of integration projects that run at the same time (the
-# commands of CLAUDE.md, Build and Test), defined once for run-area.ps1 and run-tests.ps1.
-$script:UnitModules = 'backend/tests/**/bin/Debug/net10.0/HealthyFac.*.UnitTests.dll;backend/tests/**/bin/Debug/net10.0/HealthyFac.*.ArchitectureTests.dll'
-$script:IntegrationModules = 'backend/tests/**/bin/Debug/net10.0/HealthyFac.*.IntegrationTests.dll;backend/tests/**/bin/Debug/net10.0/HealthyFac.*.ApiTests.dll'
-$script:IntegrationParallelModules = 4
-
-# The changed paths of the test area since the base (git diff plus untracked files), with forward slashes.
-function Get-AreaChangedPaths([string] $Repo, [string] $Base, [string] $Area) {
+# The changed paths of the checkout since the base (git diff plus untracked files), with forward slashes, sorted, unique,
+# without empty lines. Paths are raw UTF-8 text (Get-GitLines). The one reader of the changed paths for the flow scripts.
+function Get-ChangedPaths([string] $Repo, [string] $Base) {
   @(@((Get-GitLines $Repo @('diff', '--name-only', '--no-renames', $Base)).Lines) +
     @((Get-GitLines $Repo @('ls-files', '--others', '--exclude-standard')).Lines) |
-      Where-Object { $_ } | ForEach-Object { $_.Replace('\', '/') } | Sort-Object -Unique |
-      Where-Object { Test-PathInArea $_ $Area })
+      Where-Object { $_ } | ForEach-Object { $_.Replace('\', '/') } | Sort-Object -Unique)
 }
 
-# Runs one command of a run script in its folder and writes its output to $Log. It returns an object with Lines (what the
-# run script prints, in order: "<label>: passed|failed (exit <n>) -> <count> passed|no test count; log <path>", and for
-# a failing command the failed tests; for a failing build also its SARIF diagnostics, errors first, before the failed
-# tests), ExitCode, Count (the passed count or $null), and Output (the log lines without ANSI codes).
-function Invoke-RunCommand([string] $Repo, [string] $Label, [string] $Folder, [string] $Tool, [string[]] $Arguments,
-  [string] $Log) {
-  $startedAt = [DateTime]::UtcNow
-  Push-Location (Join-Path $Repo $Folder)
-  try {
-    & $Tool @Arguments *> $Log
-    $exitCode = $LASTEXITCODE
-  }
-  finally { Pop-Location }
-  $output = @(Get-Content -LiteralPath $Log -ErrorAction SilentlyContinue | ForEach-Object { $_ -replace '\x1b\[[0-9;]*m', '' })
-  $count = Get-PassedCount $output
-  $countText = if ($null -ne $count) { "$count passed" } else { 'no test count' }
-  $result = if ($exitCode -eq 0) { 'passed' } else { 'failed' }
-  $lines = [Collections.Generic.List[string]]::new()
-  $lines.Add("${Label}: $result (exit $exitCode) -> $countText; log $Log")
-  if ($Label -eq 'build' -and $exitCode -ne 0) {
-    $diagnostics = @(Get-SarifDiagnostics -Repo $Repo -Root (Join-Path $Repo 'backend') -BuildOutput $output -Since $startedAt)
-    foreach ($line in @($diagnostics | Where-Object { $_ -match ': error ' })) { $lines.Add($line) }
-    foreach ($line in @($diagnostics | Where-Object { $_ -notmatch ': error ' })) { $lines.Add($line) }
-  }
-  if ($exitCode -ne 0) { foreach ($line in @(Get-FailedTests $output)) { $lines.Add($line) } }
-  [pscustomobject]@{ Lines = $lines; ExitCode = $exitCode; Count = $count; Output = $output }
+# The changed paths of the test area since the base.
+function Get-AreaChangedPaths([string] $Repo, [string] $Base, [string] $Area) {
+  @(Get-ChangedPaths $Repo $Base | Where-Object { Test-PathInArea $_ $Area })
 }
-
-# The tooling run: the suites that the changed paths select (Get-ToolSuites) run at the same time, once each; the tree
-# of the area is read before and after. Mode is "full" (run-area.ps1) or "affected" (run-tests.ps1). It returns an
-# object with Lines (the suite lines to print), Failure (the reason of a failed run, else $null), Tree, and LastLine
-# (the line of a passing run).
-function Invoke-ToolingRun([string] $Repo, [string] $Area, [string[]] $Paths, [ValidateSet('full', 'affected')] [string] $Mode) {
-  $treeBefore = Get-TreeId -Repo $Repo -Area $Area
-  $suites = @(Get-ToolSuites $Repo $Paths)
-  $logPrefix = if ($Mode -eq 'full') { $Area } else { "$Area-affected" }
-  $run = Invoke-ToolSuites $Repo $suites $logPrefix
-  $failure = $run.Failure
-  if (-not $failure -and (Get-TreeId -Repo $Repo -Area $Area) -ne $treeBefore) { $failure = 'the tree changed during the run' }
-  $names = if ($suites.Count -gt 0) { @($suites | ForEach-Object { Split-Path $_ -Leaf }) -join ', ' } else { 'none' }
-  $kind = if ($Mode -eq 'full') { 'Full run' } else { 'Affected run' }
-  [pscustomobject]@{
-    Lines = $run.Lines; Failure = $failure; Tree = $treeBefore
-    LastLine = "$kind ${Area}: tree $treeBefore; suites $names -> passed"
-  }
-}
-
 # The regex of a glob of a Files line or of test-features.json: "**/" any folders (or none), "**" any path, "*" a name
 # part. The regex matches a whole repo path (forward slashes).
 function ConvertTo-GlobRegex([string] $Glob) {

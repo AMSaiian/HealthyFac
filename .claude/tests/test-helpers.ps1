@@ -323,13 +323,13 @@ function New-ToolingRepo([string] $Name, [string[]] $Changed, [hashtable] $Sampl
   } }
   if (-not $Samples) { $Samples = @{} }
   foreach ($file in $Samples.Keys) {
-    $body = "# Covers: $($Samples[$file].Covers)`nDescribe 'sample' { It '$($Samples[$file].Test)' { for (`$try = 0; `$try -lt 40; `$try++) { try { Add-Content `$env:FAKE_LOG `"$file `$PID`" -ErrorAction Stop; break } catch { Start-Sleep -Milliseconds 50 } }; $($Samples[$file].Check) } }"
+    $body = "# Covers: $($Samples[$file].Covers)`nDescribe 'sample' { It '$($Samples[$file].Test)' { for (`$try = 0; `$try -lt 40; `$try++) { try { [IO.File]::AppendAllText(`$env:FAKE_LOG, `"$file `$PID`" + [Environment]::NewLine); break } catch { Start-Sleep -Milliseconds 50 } }; $($Samples[$file].Check) } }"
     Set-Content (Join-Path $dir ".claude/tests/$file") $body
   }
   foreach ($path in $defaults.Keys) {
     $leaf = Split-Path $path -Leaf
     Set-Content (Join-Path $dir $path) @("# Covers: $($defaults[$path])",
-      "Describe 'sample' { It 'a sample check' { for (`$try = 0; `$try -lt 40; `$try++) { try { Add-Content `$env:FAKE_LOG 'suite $leaf' -ErrorAction Stop; break } catch { Start-Sleep -Milliseconds 50 } }; if (`$env:FAKE_SUITE_FAIL -eq '$leaf') { throw 'failed' } } }")
+      "Describe 'sample' { It 'a sample check' { for (`$try = 0; `$try -lt 40; `$try++) { try { [IO.File]::AppendAllText(`$env:FAKE_LOG, 'suite $leaf' + [Environment]::NewLine); break } catch { Start-Sleep -Milliseconds 50 } }; if (`$env:FAKE_SUITE_FAIL -eq '$leaf') { throw 'failed' } } }")
   }
   foreach ($file in $Changed + @('src/a.cs') | Where-Object { -not (Test-Path (Join-Path $dir $_)) }) { Set-Content (Join-Path $dir $file) 'x' }
   Save-Commit $dir 'base'
@@ -348,7 +348,8 @@ function Read-StoredResult([string] $Repo, [string] $Area, [string] $Mode) {
 function Write-CaseResult([string] $RepoDir, [string] $Mode, [string] $Area, [string] $Tree, [string] $Status = 'pass') {
   $folder = Join-Path $RepoDir '.git/claude-runs'
   New-Item -ItemType Directory -Force $folder | Out-Null
-  [ordered]@{ kind = if ($Mode -eq 'full') { 'Full run' } else { 'Affected run' }; area = $Area; tree = $Tree; status = $Status
+  $kinds = @{ full = 'Full run'; affected = 'Affected run'; filtered = 'Filtered run'; verify = 'Verification' }
+  [ordered]@{ kind = $kinds[$Mode]; area = $Area; tree = $Tree; status = $Status
     line = "$Area run"; finished = '2026-11-26T09:00:00Z' } | ConvertTo-Json | Set-Content (Join-Path $folder "result-$Area-$Mode.json")
 }
 
@@ -649,4 +650,52 @@ function New-StateRepo([string] $Name) {
   git -C $dir tag base
   Add-Content (Join-Path $dir 'backend/App/A.cs') '// edit'
   $dir
+}
+
+# Runs a cleanup of the repo while another process holds the area mutex of the repo (New-AreaMutex <repo> <area>). It returns
+# Runs (the started jb runs), ReleasedBeforeStart ($true when the holder released the mutex before the cleanup started its
+# jb). For the backend area the cleanup must wait, so the release comes first; for another area it must not wait. The cases
+# compare logged events, never durations.
+function Measure-CleanupWithHeldMutex([string] $Repo, [string] $Area) {
+  $id = [Guid]::NewGuid().ToString('N')
+  $log = Join-Path $TestDrive "held-$id.log"
+  $held = Join-Path $TestDrive "held-$id.held"
+  $release = Join-Path $TestDrive "held-$id.release"
+  $waiting = Join-Path $TestDrive "held-$id.waiting"
+  New-Item -ItemType File $log | Out-Null
+  $holderScript = Join-Path $TestDrive "held-$id.ps1"
+  Set-Content $holderScript @(
+    'param([string] $Helpers, [string] $Repo, [string] $Area, [string] $Held, [string] $Release, [string] $Log)',
+    '$ErrorActionPreference = ''Stop''',
+    '. $Helpers',
+    '$mutex = New-AreaMutex $Repo $Area',
+    '$null = $mutex.WaitOne()',
+    'Set-Content $Held ''held''',
+    'while (-not (Test-Path $Release)) { Start-Sleep -Milliseconds 50 }',
+    'Add-Content $Log "released $([DateTime]::UtcNow.Ticks) holder"',
+    '$mutex.ReleaseMutex()')
+  $env:FAKE_JB_LOG = $log
+  $env:FAKE_JB_TAG = 'cleanup'
+  try {
+    $holder = Start-Process pwsh -PassThru -WindowStyle Hidden -ArgumentList @('-NoProfile', '-File', $holderScript,
+      (Join-Path $script:HooksDir 'checkout-helpers.ps1'), $Repo, $Area, $held, $release, $log)
+    Wait-Until { (Test-Path $held) -or $holder.HasExited } 'the holder owns the mutex'
+    if (-not (Test-Path $held)) { throw 'The holder process could not take the area mutex.' }
+    $cleanup = Start-Process pwsh -PassThru -WindowStyle Hidden -RedirectStandardOutput $waiting -ArgumentList @(
+      '-NoProfile', '-File', (Join-Path $script:HooksDir 'cleanup-changed.ps1'), '-Files', 'backend/App/A.cs', '-Repo', $Repo, '-Verbose')
+    if ($Area -eq 'backend') {
+      Wait-Until { (Get-Content $waiting -ErrorAction SilentlyContinue) -match 'Waiting for the checkout lock' } 'the cleanup reports that it waits'
+    } else {
+      Wait-Until { @(Get-Content $log -ErrorAction SilentlyContinue) -match '^start \d+ cleanup$' } 'the cleanup starts its jb'
+    }
+    Set-Content $release 'go'
+    $holder.WaitForExit()
+    $cleanup.WaitForExit()
+  } finally {
+    Remove-Item Env:FAKE_JB_LOG, Env:FAKE_JB_TAG -ErrorAction SilentlyContinue
+  }
+  $events = @(Get-Content $log | ForEach-Object { $parts = $_ -split ' '; [pscustomobject]@{ Kind = $parts[0]; Ticks = [long]$parts[1] } })
+  $released = $events | Where-Object { $_.Kind -eq 'released' }
+  $start = $events | Where-Object { $_.Kind -eq 'start' }
+  [pscustomobject]@{ Runs = @($start).Count; ReleasedBeforeStart = [bool]($released -and $start -and $released.Ticks -lt $start.Ticks) }
 }

@@ -6,7 +6,7 @@
 # - The area full runs and the affected runs: a missing result, a stale result, a failed result, the frontend result of an
 #   earlier cycle, the tooling result, a .claude change after the backend result, and the middle and the last cycle.
 # - An old "Full run: tree" line of the plan counts for nothing; the text checks run first, and the script formats nothing.
-# Covers: .claude/check-handoff.ps1, .claude/plan-sections.ps1, .claude/hooks/checkout-helpers.ps1, .claude/tests/test-helpers.ps1
+# Covers: .claude/check-handoff.ps1, .claude/plan-sections.ps1, .claude/hooks/checkout-helpers.ps1, .claude/tests/test-helpers.ps1, .claude/run-helpers.ps1
 param([string] $ScriptsDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')))
 
 Describe 'check-handoff.ps1' {
@@ -27,6 +27,15 @@ Describe 'check-handoff.ps1' {
       $failedResult = New-HandoffCase $ScriptsDir 'ho-fail-result' @{ NoFullRun = $true }
       Write-CaseResult $failedResult.Repo 'full' 'backend' (Get-AreaTreeId $ScriptsDir $failedResult.Repo 'backend') 'fail'
       $script:FailedResultRun = Invoke-Handoff $ScriptsDir $failedResult
+      $filteredCase = New-HandoffCase $ScriptsDir 'ho-filtered-result' @{ NoFullRun = $true }
+      $caseTree = Get-AreaTreeId $ScriptsDir $filteredCase.Repo 'backend'
+      Write-CaseResult $filteredCase.Repo 'filtered' 'backend' $caseTree
+      Write-CaseResult $filteredCase.Repo 'verify' 'backend' $caseTree
+      $script:FilteredOnly = Invoke-Handoff $ScriptsDir $filteredCase
+    }
+    It 'a Filtered run and a Verification of the current tree do not count' {
+      $script:FilteredOnly.Exit | Should-Be 1
+      $script:FilteredOnly.Output[0] | Should-MatchString 'no passed full run has the current tree'
     }
     It 'a missing stored backend result fails with its line' {
       $script:NoRun.Exit | Should-Be 1

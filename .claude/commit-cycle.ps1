@@ -216,8 +216,7 @@ foreach ($fixup in $fixups) {
   }
 }
 
-$changed = @(Invoke-Git @('diff', '--name-only', '--no-renames', 'HEAD')) + @(Invoke-Git @('ls-files', '--others', '--exclude-standard'))
-$changed = @($changed | Where-Object { $_ } | ForEach-Object { $_ -replace '\\', '/' } | Select-Object -Unique)
+$changed = @(Get-ChangedPaths $Repo 'HEAD')
 $fixupEntries = [Collections.Generic.List[object]]::new()
 $claimedPaths = [Collections.Generic.HashSet[string]]::new()
 foreach ($fixup in $fixups) {

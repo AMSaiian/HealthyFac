@@ -6,7 +6,7 @@
 # - The lock of a passed and of a failed run is gone; a run holds its lock file open, so no other process can delete it.
 # - A run while another run holds the lock file open fails at once, names the holder, and leaves the lock.
 # - A lock file that no run holds open (a dead process ID, an empty file) is stale: it does not block.
-# Covers: .claude/run-area.ps1, .claude/hooks/checkout-helpers.ps1, .claude/format-changed.ps1, .claude/tree-id.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/command-line-batches.ps1
+# Covers: .claude/run-area.ps1, .claude/hooks/checkout-helpers.ps1, .claude/format-changed.ps1, .claude/tree-id.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/command-line-batches.ps1, .claude/run-helpers.ps1
 param([string] $ScriptsDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')))
 
 Describe 'run-area.ps1 lock' {

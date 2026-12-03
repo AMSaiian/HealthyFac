@@ -8,7 +8,7 @@
 #   feature; -Kind unit starts no integration command; -Feature; -Project.
 # - A frontend path of a feature gives --include and HF_TEST_TAGS; a shared/ path gives neither; a feature without frontend
 #   globs starts no command; a keycloak-theme path adds its lint and its test.
-# Covers: .claude/run-tests.ps1, .claude/hooks/checkout-helpers.ps1, .claude/format-changed.ps1, .claude/run-area.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/command-line-batches.ps1
+# Covers: .claude/run-tests.ps1, .claude/hooks/checkout-helpers.ps1, .claude/format-changed.ps1, .claude/run-area.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/command-line-batches.ps1, .claude/run-helpers.ps1, .claude/plan-sections.ps1
 param([string] $ScriptsDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')))
 
 Describe 'run-tests.ps1' {
@@ -99,7 +99,7 @@ Describe 'run-tests.ps1' {
     It 'a feature without frontend globs starts no frontend command' {
       $script:NoFrontendRun.Exit | Should-Be 0
       @($script:NoFrontendRun.Log | Where-Object { $_ -like 'npx ng test*' }).Count | Should-Be 0
-      $script:NoFrontendRun.Last | Should-BeLikeString 'Affected run frontend: tree *; features Beta; no frontend tests -> 0 passed, 0 failed'
+      $script:NoFrontendRun.Last | Should-BeLikeString 'Filtered run frontend: tree *; features Beta; no frontend tests -> 0 passed, 0 failed'
     }
     It 'a changed keycloak-theme path runs npm run lint and npm test in keycloak-theme/ after ng test' {
       $script:ThemeRun.Exit | Should-Be 0
@@ -115,5 +115,48 @@ Describe 'run-tests.ps1' {
       $script:PlainFrontend.Exit | Should-Be 0
       @($script:PlainFrontend.Log | Where-Object { $_ -like '*@ keycloak-theme' }).Count | Should-Be 0
     }
+  }
+
+  Context 'the run lock' {
+    BeforeAll {
+      $heldRepo = New-TestsRepo 'rt-lock-held' @('src/Alpha/a.cs', 'frontend/src/app/alpha/x.ts', '.claude/rules/x.md')
+      $heldLock = Get-RunLockPath $heldRepo 'backend'
+      New-Item -ItemType Directory -Force (Split-Path $heldLock) | Out-Null
+      $holder = Start-Process pwsh -ArgumentList '-NoProfile', '-Command', 'Start-Sleep -Seconds 120' -PassThru
+      $script:HolderId = $holder.Id
+      $heldStream = [IO.File]::Open($heldLock, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::Read)
+      try {
+        $heldBytes = [Text.Encoding]::ASCII.GetBytes("$($holder.Id)")
+        $heldStream.Write($heldBytes, 0, $heldBytes.Length)
+        $heldStream.Flush()
+        $script:HeldRun = Invoke-Tests $ScriptsDir $heldRepo @('-Area', 'backend', '-Kind', 'unit', '-Changed')
+        $script:HeldFrontend = Invoke-Tests $ScriptsDir $heldRepo @('-Area', 'frontend', '-Changed')
+        $script:HeldTooling = Invoke-Tests $ScriptsDir $heldRepo @('-Area', 'tooling', '-Changed')
+      } finally {
+        $heldStream.Dispose()
+        Stop-Process -Id $holder.Id -Force -ErrorAction SilentlyContinue
+      }
+      $script:HeldResult = Read-StoredResult $heldRepo 'backend' 'affected'
+      $script:HeldLockExists = Test-Path $heldLock
+      $passRepo = New-TestsRepo 'rt-lock-pass' @('src/Alpha/a.cs')
+      $null = Invoke-Tests $ScriptsDir $passRepo @('-Area', 'backend', '-Kind', 'unit', '-Changed')
+      $script:PassLockExists = Test-Path (Get-RunLockPath $passRepo 'backend')
+      $failRepo = New-TestsRepo 'rt-lock-fail' @('src/Alpha/a.cs')
+      $null = Invoke-Tests $ScriptsDir $failRepo @('-Area', 'backend', '-Kind', 'unit', '-Changed') @{ FAKE_UNIT_FAIL = '1' }
+      $script:FailLockExists = Test-Path (Get-RunLockPath $failRepo 'backend')
+    }
+    It 'a run while another run holds the lock of the area prints the active-run line with the holder pid and exits 1' {
+      $script:HeldRun.Exit | Should-Be 1
+      $script:HeldRun.Last | Should-Be "RUN FAILED backend: another run of backend is active (pid $($script:HolderId))"
+    }
+    It 'a run while another run holds the lock starts no dotnet build and stores no result' {
+      $script:HeldRun.Log | Should-NotContainCollection 'dotnet build'
+      $script:HeldResult | Should-BeNull
+    }
+    It 'a run while another run holds the lock leaves the lock' { $script:HeldLockExists | Should-BeTrue }
+    It 'a frontend run passes while the lock of the backend is held' { $script:HeldFrontend.Exit | Should-Be 0 }
+    It 'a tooling run passes while the lock of the backend is held' { $script:HeldTooling.Exit | Should-Be 0 }
+    It 'the lock of a passed run is gone' { $script:PassLockExists | Should-BeFalse }
+    It 'the lock of a failed run is gone' { $script:FailLockExists | Should-BeFalse }
   }
 }

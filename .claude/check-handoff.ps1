@@ -41,7 +41,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'plan-sections.ps1')
-. (Join-Path $PSScriptRoot 'hooks/checkout-helpers.ps1')
+. (Join-Path $PSScriptRoot 'run-helpers.ps1')
 $Areas = @('backend', 'frontend', 'tooling')
 $planPath = Join-Path $Folder 'plan.md'
 if (-not (Test-Path -LiteralPath $planPath)) { Write-Error "No file: $planPath"; exit 1 }
@@ -125,8 +125,7 @@ foreach ($line in $planLines) {
   if ($isInAnyDeviations) { $planDeviationLines.Add($line) }
 }
 $knownText = ($planFilesText + "`n" + ($planDeviationLines -join "`n")).Replace('\', '/')
-$changed = @(@(git -C $Repo diff --name-only $Base) + @(git -C $Repo ls-files --others --exclude-standard) |
-    Where-Object { $_ } | ForEach-Object { $_.Replace('\', '/') } | Sort-Object -Unique)
+$changed = @(Get-ChangedPaths $Repo $Base)
 # A backticked entry with a star is a glob: "**" matches any path, "*" matches a name part (for a bulk change of many files).
 $globs = @([regex]::Matches($knownText, '`([^`\s]*\*[^`\s]*)`') | ForEach-Object { ConvertTo-GlobRegex $_.Groups[1].Value })
 foreach ($path in $changed) {
@@ -145,20 +144,6 @@ if ($problems.Count -gt 0) {
 }
 
 $isLastCycle = -not ($planLines | Where-Object { $_ -match "^### Cycle $($Cycle + 1)\s*$" })
-$results = @(Get-RunResults $Repo)
-foreach ($area in $Areas) {
-  $current = Get-TreeId -Repo $Repo -Area $area
-  $atBase = Get-TreeId -Repo $Repo -Area $area -Ref $Base
-  if ($current -eq $atBase) { continue }
-  $passed = @($results | Where-Object { $_.area -eq $area -and $_.status -eq 'pass' -and $_.tree -eq $current })
-  $isFullNeeded = $isLastCycle -and $area -ne 'tooling'
-  if ($isFullNeeded -and @($passed | Where-Object { $_.kind -eq 'Full run' }).Count -gt 0) { continue }
-  if (-not $isFullNeeded -and $passed.Count -gt 0) { continue }
-  if ($isFullNeeded) {
-    $problems.Add("Cycle ${Cycle}: the $area area changed, but no passed full run has the current tree $current. Run pwsh .claude/run-area.ps1 -Area $area.")
-  } else {
-    $problems.Add("Cycle ${Cycle}: the $area area changed, but no passed run has the current tree $current. Run pwsh .claude/run-tests.ps1 -Area $area -Changed.")
-  }
-}
+$problems.AddRange([string[]]@(Get-RunNeedProblems -Cycle $Cycle -Needs @(Get-AreaRunNeeds -Repo $Repo -Base $Base -IsLastCycle $isLastCycle)))
 $problems
 if ($problems.Count -gt 0) { exit 1 }

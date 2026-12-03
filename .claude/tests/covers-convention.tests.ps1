@@ -1,12 +1,12 @@
 #Requires -Version 7
 # Deterministic check of the Covers convention on the real repo: each test file has one # Covers: line of tooling paths, each
 # script has a test file, each file that a covered script loads is named, and the old test functions are gone.
-# Covers: .claude/**/*.ps1, .claude/**/*.psm1, scripts/**/*.ps1, scripts/**/*.psm1, .claude/tests/test-helpers.ps1
+# Covers: .claude/**/*.ps1, .claude/**/*.psm1, scripts/**/*.ps1, scripts/**/*.psm1, .claude/tests/test-helpers.ps1, .claude/run-helpers.ps1
 param([string] $ScriptsDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')))
 
 Describe 'covers-convention' {
   BeforeAll {
-    . (Join-Path $ScriptsDir 'hooks/checkout-helpers.ps1')
+    . (Join-Path $ScriptsDir 'run-helpers.ps1')
   }
   Context 'the real repo' {
     BeforeAll {

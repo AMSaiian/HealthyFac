@@ -8,7 +8,7 @@
 #   default base (merge base with the main branch, origin/main, a Base: line of the plan, an explicit -Base); the browser
 #   flow lines (a pass line without seen:, a pass line with a caveat, a transient fail without retried:; a retry note and
 #   step prose pass).
-# Covers: .claude/check-handoff.ps1, .claude/plan-sections.ps1, .claude/hooks/checkout-helpers.ps1, .claude/tests/test-helpers.ps1
+# Covers: .claude/check-handoff.ps1, .claude/plan-sections.ps1, .claude/hooks/checkout-helpers.ps1, .claude/tests/test-helpers.ps1, .claude/run-helpers.ps1
 param([string] $ScriptsDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')))
 
 BeforeDiscovery {
@@ -154,6 +154,7 @@ Describe 'check-handoff.ps1' {
       $planWide = New-HandoffCase $ScriptsDir 'ho-plan-wide' @{ ExtraFile = 'src/extra.cs' }
       Add-Content (Join-Path $planWide.Folder 'plan.md') @('', '## Deviations', '', '*   Steps 1-2: Added src/extra.cs because the helper was missing.')
       $script:PlanWide = Invoke-Handoff $ScriptsDir $planWide
+      $script:NonAscii = Invoke-Handoff $ScriptsDir (New-HandoffCase $ScriptsDir 'ho-non-ascii' @{ ExtraFile = 'src/Résumé-ü.cs'; DeviationFile = 'src/Résumé-ü.cs' })
       $script:DevProof = Invoke-Handoff $ScriptsDir (New-HandoffCase $ScriptsDir 'ho-dev-proof' @{ DeviationProof = $true })
       $script:DevDone = Invoke-Handoff $ScriptsDir (New-HandoffCase $ScriptsDir 'ho-dev-done' @{ DeviationDone = $true })
     }
@@ -166,6 +167,10 @@ Describe 'check-handoff.ps1' {
     It 'a changed file in a Deviations entry passes' {
       $script:Logged.Exit | Should-Be 0
       $script:Logged.Output.Count | Should-Be 0
+    }
+    It 'a changed file with a non-ASCII name that a Deviations entry names passes' {
+      $script:NonAscii.Exit | Should-Be 0
+      $script:NonAscii.Output.Count | Should-Be 0
     }
     It 'a changed file under a Files: glob passes' {
       $script:GlobFile.Exit | Should-Be 0
