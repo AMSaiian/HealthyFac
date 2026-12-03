@@ -6,7 +6,7 @@
 # - A Fixup entry is committed with --fixup and folded by the autosquash (same tree, no fixup! commit); a fixup at or below
 #   the reviewed SHA stays; a Fixup subject with 0 or 2 matches, a conflict, -Verify, a changed tree, and -Squash.
 # - A cancelled Fixup step, a squash base that is no ancestor of HEAD, a cycle of only fixups, a path claimed by two entries.
-# Covers: .claude/commit-cycle.ps1, .claude/plan-sections.ps1, .claude/hooks/checkout-helpers.ps1, .claude/run-helpers.ps1, .claude/tree-id.ps1, .claude/tests/test-helpers.ps1
+# Covers: .claude/commit-cycle.ps1, .claude/commit-helpers.ps1, .claude/plan-sections.ps1, .claude/hooks/checkout-helpers.ps1, .claude/run-helpers.ps1, .claude/tree-id.ps1, .claude/tests/test-helpers.ps1
 param([string] $ScriptsDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')))
 
 Describe 'commit-cycle.ps1' {

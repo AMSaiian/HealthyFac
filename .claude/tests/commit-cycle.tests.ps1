@@ -11,7 +11,7 @@
 #   one commits with a passed affected result; -Verify reads no result.
 # - Each refusal (no APPROVE, another cycle, a changed tree, a changed file without a Commit line, a Commit line without a
 #   changed file, a bad subject) changes nothing.
-# Covers: .claude/commit-cycle.ps1, .claude/plan-sections.ps1, .claude/hooks/checkout-helpers.ps1, .claude/run-helpers.ps1, .claude/tree-id.ps1, .claude/tests/test-helpers.ps1
+# Covers: .claude/commit-cycle.ps1, .claude/commit-helpers.ps1, .claude/plan-sections.ps1, .claude/hooks/checkout-helpers.ps1, .claude/run-helpers.ps1, .claude/tree-id.ps1, .claude/tests/test-helpers.ps1
 param([string] $ScriptsDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')))
 
 BeforeDiscovery {

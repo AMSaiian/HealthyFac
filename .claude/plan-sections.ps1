@@ -1,5 +1,5 @@
-# plan-sections.ps1 - dot-sourced by check-plan.ps1, check-handoff.ps1, and commit-cycle.ps1. It reads one cycle of a
-# plan.md, so the three scripts agree on what a cycle, a step block, the Deviations of a cycle, and a browser check
+# plan-sections.ps1 - dot-sourced by check-plan.ps1, check-handoff.ps1, commit-cycle.ps1,
+# commit-quick.ps1, and run-tests.ps1. It reads one cycle of a plan.md, so these scripts agree on what a cycle, a step block, the Deviations of a cycle, and a browser check
 # mark are.
 
 # The regex of a Red or Proof line of a step block (or of a Deviations entry): an optional list marker (* or -), optional

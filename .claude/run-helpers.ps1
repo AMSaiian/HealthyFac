@@ -1,6 +1,6 @@
 #Requires -Version 7
 # run-helpers.ps1 - dot-sourced by hooks/area-verification.ps1 (so by run-area.ps1, run-tests.ps1, and verify-changed.ps1) and by
-# check-handoff.ps1: the helpers of the run scripts. The run results (Write-RunResult, Get-RunResults), the run need of the
+# check-handoff.ps1, commit-cycle.ps1, and commit-quick.ps1: the helpers of the run scripts. The run results (Write-RunResult, Get-RunResults), the run need of the
 # areas (Get-AreaRunNeeds, Get-RunNeedProblems), the passed count and the failed tests of a command (Get-PassedCount,
 # Get-FailedTests), the test module constants, Invoke-RunCommand, the tool tests that the changed paths select
 # (Get-PesterCovers, Get-ToolSuites, Invoke-ToolSuites), Invoke-ToolingRun, and the run lock of an area (Enter-RunLock,

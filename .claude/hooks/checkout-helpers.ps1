@@ -1,11 +1,11 @@
 # checkout-helpers.ps1 - dot-sourced by area-verification.ps1 (so by verify-changed.ps1, run-area.ps1, and run-tests.ps1),
 # run-helpers.ps1 (so by check-handoff.ps1), cleanup-changed.ps1, record-turn-start.ps1, tree-id.ps1, check-plan.ps1,
-# commit-cycle.ps1, format-changed.ps1, start-feature.ps1, reviewer-write-scope.ps1, and reviewer-shell-scope.ps1: the one
+# commit-cycle.ps1, commit-quick.ps1, format-changed.ps1, start-feature.ps1, reviewer-write-scope.ps1, and reviewer-shell-scope.ps1: the one
 # definition of the tree ID and the area paths, the main branch ref, the default base, the feature base, the state paths,
 # the area mutex (New-AreaMutex), the turn state of the Stop hook (Get-TurnTreePath), the one reader of the changed
 # paths (Get-ChangedPaths, Get-AreaChangedPaths), the file patterns of the verification, the scratch folder of the reviewer (ReviewerScratchFolder), the
 # folder name of a branch (ConvertTo-FolderName), and the start state of a session (Get-StartStatePath, Write-StartState,
-# Get-StartState, Test-ReusedBranch). The run
+# Get-StartState, Get-CurrentStartState, Test-ReusedBranch). The run
 # helpers are in ../run-helpers.ps1. Git only.
 # The cleanup and the verification take the same area mutex, so it is re-entrant for the hook and the cleanup in one thread.
 
@@ -243,10 +243,18 @@ function Get-StartState([string] $Repo) {
   }
 }
 
+# The start state, but only when it names the branch that the checkout has now, else $null. The one rule for "the start
+# state counts".
+function Get-CurrentStartState([string] $Repo) {
+  $state = Get-StartState $Repo
+  if ($null -eq $state) { return $null }
+  $current = git -C $Repo branch --show-current 2>$null
+  if ($state.Branch -ne "$current".Trim()) { return $null }
+  return $state
+}
+
 # True only when the start state exists, marks a reused branch, and names the branch that the checkout has now.
 function Test-ReusedBranch([string] $Repo) {
-  $state = Get-StartState $Repo
-  if ($null -eq $state -or -not $state.IsReused) { return $false }
-  $current = git -C $Repo branch --show-current 2>$null
-  return $state.Branch -eq "$current".Trim()
+  $state = Get-CurrentStartState $Repo
+  return $null -ne $state -and $state.IsReused
 }
