@@ -21,15 +21,20 @@
 # - each "Fixup: <subject>" of a step or of an "Inline fix" entry of the cycle matches exactly 1 commit subject of
 #   <base>..HEAD (Get-FeatureBase: the "Base:" SHA of plan.md, else the merge base of HEAD and origin/<main branch>, or
 #   the local main branch when origin has none);
+# - each changed area (backend, frontend, tooling) has the stored run that its need asks for (run-helpers.ps1,
+#   Get-AreaRunNeeds and Get-RunNeedProblems against the feature base): in the last cycle a full run of a changed
+#   backend or frontend area, else an affected run, each passed and of the current tree. A Filtered run and a
+#   Verification never satisfy a need. -Verify and -Squash do not read the results;
 # - each other changed path (git diff --name-only --no-renames HEAD, so a move lists both paths, plus the untracked
 #   files) has a Commit line for its group;
 # - a Commit line whose group has no changed path is done only when a commit since the feature base (Get-FeatureBase:
 #   the "Base:" SHA of plan.md, else Get-DefaultBase) has its subject.
-# Commit, in this order: for each fixup entry that has a changed file, in step order, "git add -A" and
-# "git commit --fixup=<SHA> --only" on its changed files; then, for each Commit line that is not done, in the order
-# tooling, docs, code: "git add -A" and "git commit -m <subject> --only" on the paths of its group. No body, no
-# trailer, no --no-verify, no --author. The script never pushes, amends, or resets. A rerun skips the lines that are
-# done.
+# Commit, in this order: for each fixup entry that has a changed file, in step order, its changed files with
+# "--fixup=<SHA>"; then, for each Commit line that is not done, in the order tooling, docs, code, the paths of its
+# group with "-m <subject>". Save-Paths commits each set: "git add -A" on the paths, an index-only "git reset" of every
+# other staged path, a plain "git commit", and "git add -A" of those other paths again. No body, no trailer, no
+# --no-verify, no --author. The script never pushes or amends; it resets only the index, never the work tree or HEAD.
+# A rerun skips the lines that are done.
 # Autosquash: then "git rebase --autosquash <squash base>" (Git 2.44 or later; else "git rebase -i --autosquash" with
 # GIT_SEQUENCE_EDITOR=true). The squash base is the "Reviewed by Artur:" SHA of plan.md, else its "Base:" SHA, else the
 # default base (Get-DefaultBase). The tree of HEAD before the rebase and the squash base are stored in the
@@ -55,6 +60,7 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'plan-sections.ps1')
 . (Join-Path $PSScriptRoot 'hooks/checkout-helpers.ps1')
+. (Join-Path $PSScriptRoot 'run-helpers.ps1')
 $GroupOrder = @('tooling', 'docs', 'code')
 $TreeFileName = 'claude-autosquash-tree.txt'
 
@@ -170,7 +176,7 @@ if (-not ($planLines | Where-Object { $_ -match "^### Cycle $cycle\s*$" })) {
 }
 
 $problems = [Collections.Generic.List[string]]::new()
-$isLastCycle = -not ($planLines | Where-Object { $_ -match "^### Cycle $($cycle + 1)\s*$" })
+$isLastCycle = Test-LastCycle $planLines $cycle
 if ($isLastCycle) {
   foreach ($heading in @($planLines | Where-Object { $_ -match '^### Cycle \d+\s*$' })) {
     $cycleNumber = [int][regex]::Match($heading, '\d+').Value
@@ -240,22 +246,41 @@ foreach ($group in $GroupOrder) {
     else { $problems.Add("the Commit $group line has no changed files.") }
   }
 }
+foreach ($text in @(Get-RunNeedProblems $cycle @(Get-AreaRunNeeds $Repo $featureBase $isLastCycle))) { $problems.Add($text) }
 if ($problems.Count -gt 0) { Stop-WithLines $problems }
 
+# Commits the paths of one step or group: it stages them, takes every other staged path out of the index for the commit,
+# makes a plain commit, and stages the other paths again, so a staged file of another step stays out of the commit.
+# "git commit --only" is no option: with core.ignorecase=true (Windows) it matches the old and the new name of a
+# case-only rename to the same path, commits the new content under the old name, and leaves the rename staged.
 function Save-Paths([string[]] $Paths, [string[]] $CommitArguments) {
-  $listFile = Join-Path ([IO.Path]::GetTempPath()) "hf-commit-cycle-$([Guid]::NewGuid().ToString('N')).txt"
   $addFile = Join-Path ([IO.Path]::GetTempPath()) "hf-commit-cycle-$([Guid]::NewGuid().ToString('N')).txt"
+  $otherFile = Join-Path ([IO.Path]::GetTempPath()) "hf-commit-cycle-$([Guid]::NewGuid().ToString('N')).txt"
   try {
-    # A path that is gone from the work tree and the index (the old path of "git mv") has nothing to add: its deletion
-    # is already staged, and "git commit --only" commits it.
+    # With core.ignorecase=true the changed paths can name only the old case of a renamed path: the index names (the new
+    # case) join the list. A path that is gone from the work tree and the index (the old path of "git mv") has nothing to
+    # add: its deletion is already staged.
+    if ((& git -C $Repo config --get core.ignorecase) -eq 'true') {
+      $Paths = @(@($Paths) + @($Paths | ForEach-Object { Invoke-Git @('ls-files', '--', ":(icase,literal)$_") }) |
+          Sort-Object -Unique -CaseSensitive)
+    }
     $toAdd = @($Paths | Where-Object {
         (Test-Path -LiteralPath (Join-Path $Repo $_)) -or @(Invoke-Git @('ls-files', '--', $_)).Count -gt 0 })
-    [IO.File]::WriteAllLines($listFile, [string[]]$Paths)
     [IO.File]::WriteAllLines($addFile, [string[]]$toAdd)
     if ($toAdd.Count -gt 0) { [void](Invoke-Git @('add', '-A', "--pathspec-from-file=$addFile")) }
-    [void](Invoke-Git (@('commit', '-q') + $CommitArguments + @('--only', "--pathspec-from-file=$listFile")))
+
+    $staged = @(Invoke-Git @('diff', '--cached', '--name-status', '--no-renames') | ForEach-Object { ($_ -split "`t", 2)[1] })
+    $others = @($staged | Where-Object { $path = $_; @($Paths | Where-Object { $_ -ieq $path }).Count -eq 0 })
+    if ($others.Count -gt 0) {
+      [IO.File]::WriteAllLines($otherFile, [string[]]$others)
+      [void](Invoke-Git @('reset', '-q', "--pathspec-from-file=$otherFile"))
+    }
+    try { [void](Invoke-Git (@('commit', '-q') + $CommitArguments)) }
+    finally {
+      if ($others.Count -gt 0) { [void](Invoke-Git @('add', '-A', "--pathspec-from-file=$otherFile")) }
+    }
   } finally {
-    Remove-Item -LiteralPath $listFile, $addFile -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $addFile, $otherFile -Force -ErrorAction SilentlyContinue
   }
 }
 

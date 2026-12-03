@@ -124,7 +124,7 @@ function Invoke-AreaRun {
   $treeAfter = Get-TreeId -Repo $Repo -Area $Area
   if ($treeAfter -ne $treeBefore) { Stop-Run 'the tree changed during the run' }
 
-  Complete-Run $treeBefore "Full run ${Area}: tree $treeBefore; $((@('verification') + @($commands | ForEach-Object { $_.Label })) -join ', ') -> $($passed -join ' and ') passed, 0 failed"
+  Complete-Run $treeBefore "$($script:RunResultKinds.full) ${Area}: tree $treeBefore; $((@('verification') + @($commands | ForEach-Object { $_.Label })) -join ', ') -> $($passed -join ' and ') passed, 0 failed"
 }
 try { Invoke-AreaRun }
 catch {

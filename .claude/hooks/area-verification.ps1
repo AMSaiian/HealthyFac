@@ -57,12 +57,12 @@ function Get-SarifDiagnostics(
 }
 
 # Stores the result of one verification (Write-RunResult, mode verify) and returns the result object.
-function New-VerificationResult([string] $Repo, [string] $Area, [string] $Status, [string[]] $Problems, [string[]] $Notes, [string] $Tree, [switch] $NoStore) {
+function New-VerificationResult([string] $Repo, [string] $Area, [string] $Status, [string[]] $Problems, [string[]] $Notes, [string] $Tree, [string[]] $Missing = @(), [switch] $NoStore) {
   if ($Status -in 'pass', 'fail' -and -not $NoStore) {
-    $line = if ($Problems.Count -eq 0) { "Verification ${Area}: tree $Tree; passed" } else { "Verification ${Area}: tree $Tree; $($Problems.Count) problems" }
+    $line = if ($Problems.Count -eq 0) { "$($script:RunResultKinds.verify) ${Area}: tree $Tree; passed" } else { "$($script:RunResultKinds.verify) ${Area}: tree $Tree; $($Problems.Count) problems" }
     Write-RunResult $Repo 'verify' $Area $Tree $Status $line
   }
-  [pscustomobject]@{ Status = $Status; Problems = @($Problems); Notes = @($Notes); Tree = $Tree; Missing = $null }
+  [pscustomobject]@{ Status = $Status; Problems = @($Problems); Notes = @($Notes); Tree = $Tree; Missing = @($Missing | Where-Object { $_ }) }
 }
 
 # The one verification stage of an area (backend or frontend) for the listed files of a checkout: the format step, the
@@ -70,7 +70,8 @@ function New-VerificationResult([string] $Repo, [string] $Area, [string] $Status
 # area mutex (New-AreaMutex), waits -LockWait, and releases it also after an exception. It returns an object with Status
 # (pass, fail, none: nothing to do, unverified: a web project without node_modules, locked: the mutex was not taken), Problems
 # (lines), Notes (the "Cleanup ..." lines of the format step), Tree (the tree of the area after the format step), and Missing
-# (the web project without node_modules). A pass or a fail is stored (mode verify, result-<area>-verify.json); the other
+# (every web project of the list without node_modules, in the unverified case and in the partial case).
+# A pass or a fail is stored (mode verify, result-<area>-verify.json); the other
 # statuses store nothing. -Always runs the build (backend) or the lint of frontend/ (frontend) also for a list without a
 # matching file. -ArtifactsPath is the artifacts folder of the build (the hook builds into its own folder). -NoFormat
 # skips the format script. A web project without node_modules: with -Always, or when no listed project has it, the status is
@@ -85,6 +86,8 @@ function Invoke-AreaVerification(
   $none = [pscustomobject]@{ Status = 'none'; Problems = @(); Notes = @(); Tree = $null; Missing = $null }
   $locked = [pscustomobject]@{ Status = 'locked'; Problems = @(); Notes = @(); Tree = $null; Missing = $null }
 
+  $missing = @()
+  $isPartial = $false
   if ($Area -eq 'backend') {
     $isBuildNeeded = $Always -or @($paths | Where-Object { $path = $_; @($script:BackendPatterns | Where-Object { $path -like $_ }).Count -gt 0 }).Count -gt 0
     if (-not $isBuildNeeded) { return $none }
@@ -95,7 +98,7 @@ function Invoke-AreaVerification(
     if ($projects.Count -eq 0) { return $none }
     $missing = @($projects | Where-Object { -not (Test-Path -LiteralPath (Join-Path $Repo "$_/node_modules")) })
     if ($missing.Count -gt 0 -and ($Always -or $missing.Count -eq $projects.Count)) {
-      return [pscustomobject]@{ Status = 'unverified'; Problems = @(); Notes = @(); Tree = $null; Missing = $missing[0] }
+      return [pscustomobject]@{ Status = 'unverified'; Problems = @(); Notes = @(); Tree = $null; Missing = $missing }
     }
     $isPartial = $missing.Count -gt 0
     $projects = @($projects | Where-Object { $_ -notin $missing })
@@ -149,7 +152,7 @@ function Invoke-AreaVerification(
         }
       }
     }
-    return New-VerificationResult $Repo $Area $(if ($problems.Count -gt 0) { 'fail' } else { 'pass' }) $problems $notes $tree -NoStore:($Area -eq 'frontend' -and $isPartial -and $problems.Count -eq 0)
+    return New-VerificationResult $Repo $Area $(if ($problems.Count -gt 0) { 'fail' } else { 'pass' }) $problems $notes $tree $missing -NoStore:($Area -eq 'frontend' -and $isPartial -and $problems.Count -eq 0)
   } finally {
     $mutex.ReleaseMutex()
     $mutex.Dispose()
@@ -173,7 +176,7 @@ function Invoke-RunVerification(
     $lines += @($stage.Problems)
     $failure = "verification failed ($($stage.Problems.Count) problems)"
   }
-  if ($stage.Status -eq 'unverified') { $failure = "$($stage.Missing)/node_modules is missing (npm ci)" }
+  if ($stage.Status -eq 'unverified') { $failure = "$($stage.Missing[0])/node_modules is missing (npm ci)" }
   if ($stage.Status -eq 'locked') { $failure = "the verification lock was held for $($lockWait.TotalSeconds) seconds" }
   $tree = if ($stage.Tree) { $stage.Tree } else { Get-TreeId -Repo $Repo -Area $Area }
   [pscustomobject]@{ Lines = $lines; Failure = $failure; Tree = $tree }

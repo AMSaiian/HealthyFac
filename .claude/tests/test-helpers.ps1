@@ -349,12 +349,13 @@ function Read-StoredResult([string] $Repo, [string] $Area, [string] $Mode) {
   if (Test-Path $path) { Get-Content $path -Raw | ConvertFrom-Json }
 }
 
-# Stores a run result like run-area.ps1 (mode full) or run-tests.ps1 (mode affected) does, in the git directory of the repo.
+# Stores a run result like the run scripts do, in the git directory of the repo. Mode is full (run-area.ps1), affected or
+# filtered (run-tests.ps1), or verify (the verification stage); the kind text comes from $script:RunResultKinds
+# (run-helpers.ps1), which the test file of a caller loads itself.
 function Write-CaseResult([string] $RepoDir, [string] $Mode, [string] $Area, [string] $Tree, [string] $Status = 'pass') {
   $folder = Join-Path $RepoDir '.git/claude-runs'
   New-Item -ItemType Directory -Force $folder | Out-Null
-  $kinds = @{ full = 'Full run'; affected = 'Affected run'; filtered = 'Filtered run'; verify = 'Verification' }
-  [ordered]@{ kind = $kinds[$Mode]; area = $Area; tree = $Tree; status = $Status
+  [ordered]@{ kind = $script:RunResultKinds[$Mode]; area = $Area; tree = $Tree; status = $Status
     line = "$Area run"; finished = '2026-11-26T09:00:00Z' } | ConvertTo-Json | Set-Content (Join-Path $folder "result-$Area-$Mode.json")
 }
 
@@ -447,6 +448,17 @@ function New-OriginCase([string] $ScriptsDir, [string] $Name, [bool] $HasOrigin,
   $case
 }
 
+# Stores a passed result of the run need of each area that a commit sample case changes (the commit guard of commit-cycle.ps1):
+# a full run for the backend area, an affected run for the tooling area. The change ResultMode ('full', 'affected', 'filtered',
+# or 'verify') stores that mode for every area, and the change NoResults stores nothing.
+function Save-CaseRunNeeds([string] $ScriptsDir, [string] $RepoDir, [hashtable] $Change, [string[]] $Areas) {
+  if ($Change['NoResults']) { return }
+  foreach ($area in $Areas) {
+    $mode = if ($Change['ResultMode']) { $Change['ResultMode'] } elseif ($area -eq 'tooling') { 'affected' } else { 'full' }
+    Write-CaseResult $RepoDir $mode $area (Get-AreaTreeId $ScriptsDir $RepoDir $area)
+  }
+}
+
 # A repo with the base commit on main, a branch develop at the base, and a bare remote origin with the base pushed. The
 # change: an edited tooling file, a new docs file, an edited, a deleted, and a new code file. The folder holds the plan and
 # the review.md of an approved cycle 1; the options change one fact for each failure case.
@@ -491,6 +503,7 @@ function New-CommitCase([string] $scriptsDir, [string] $name, [hashtable] $chang
   Set-Content (Join-Path $folder 'review.md') @("Cycle: $reviewCycle", 'Round: 1', "Reviewed tree: $(Get-ScriptTreeId $scriptsDir $repoDir)", '',
     '## Open', '', '## Closed', '', '## Summary', '', '| Severity | [CODE] | [SPEC] |', '|---|---|---|',
     '| BLOCKER | 0 | 0 |', '| MAJOR | 0 | 0 |', '| MINOR | 0 | 0 |', '', "Verdict: $verdict")
+  Save-CaseRunNeeds $scriptsDir $repoDir $change @('backend', 'tooling')
   if ($change['LateChange']) { Add-Content (Join-Path $repoDir 'src/a.cs') '// late' }
   @{ Folder = $folder; Repo = $repoDir; Remote = $remote; Base = $base }
 }
@@ -541,6 +554,7 @@ function New-FixupCase([string] $scriptsDir, [string] $name, [hashtable] $change
   Set-Content (Join-Path $folder 'review.md') @('Cycle: 1', 'Round: 1', "Reviewed tree: $(Get-ScriptTreeId $scriptsDir $repoDir)", '',
     '## Open', '', '## Closed', '', '## Summary', '', '| Severity | [CODE] | [SPEC] |', '|---|---|---|',
     '| BLOCKER | 0 | 0 |', '| MAJOR | 0 | 0 |', '| MINOR | 0 | 0 |', '', 'Verdict: APPROVE')
+  Save-CaseRunNeeds $scriptsDir $repoDir $change @('backend')
   @{ Folder = $folder; Repo = $repoDir; Base = $base; Reviewed = $reviewed }
 }
 

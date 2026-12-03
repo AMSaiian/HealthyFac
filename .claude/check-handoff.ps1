@@ -143,7 +143,7 @@ if ($problems.Count -gt 0) {
   exit 1
 }
 
-$isLastCycle = -not ($planLines | Where-Object { $_ -match "^### Cycle $($Cycle + 1)\s*$" })
+$isLastCycle = Test-LastCycle $planLines $Cycle
 $problems.AddRange([string[]]@(Get-RunNeedProblems -Cycle $Cycle -Needs @(Get-AreaRunNeeds -Repo $Repo -Base $Base -IsLastCycle $isLastCycle)))
 $problems
 if ($problems.Count -gt 0) { exit 1 }

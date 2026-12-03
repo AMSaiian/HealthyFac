@@ -70,7 +70,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'hooks/area-verification.ps1')
 $FeatureFileName = 'test-features.json'
 $ResultMode = if ($Project -or ($null -ne $Feature -and @($Feature).Count -gt 0)) { 'filtered' } else { 'affected' }
-$ResultKind = if ($ResultMode -eq 'filtered') { 'Filtered run' } else { 'Affected run' }
+$ResultKind = $script:RunResultKinds[$ResultMode]
 
 function Stop-Run([string] $reason) {
   Remove-RunLock
@@ -222,13 +222,12 @@ if ($ShowResults) {
     $planBase = Get-PlanBase $planLines
     $baseText = if ($planBase) { " -Base $planBase" } else { '' }
     $openCycle = (Get-PlanCycle $planLines 0).Number
-    $isLastCycle = -not ($planLines | Where-Object { $_ -match "^### Cycle $($openCycle + 1)\s*$" })
+    $isLastCycle = Test-LastCycle $planLines $openCycle
     $needTexts = @{ none = 'no run'; affected = 'an affected run'; full = 'a full run' }
     foreach ($need in Get-AreaRunNeeds -Repo $Repo -Base $needBase -IsLastCycle $isLastCycle) {
       $line = "$($need.Area): $(if ($need.IsChanged) { 'changed' } else { 'unchanged' }); needs $($needTexts[$need.Need]); $(if ($need.IsSatisfied) { 'satisfied' } else { 'missing' })"
       if (-not $need.IsSatisfied) {
-        $command = if ($need.Need -eq 'full') { "pwsh .claude/run-area.ps1 -Area $($need.Area)" } else { "pwsh .claude/run-tests.ps1 -Area $($need.Area) -Changed" }
-        $line += "; run: $command$baseText"
+        $line += "; run: $($need.Command)$baseText"
       }
       $line
     }

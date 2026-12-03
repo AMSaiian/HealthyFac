@@ -9,8 +9,11 @@
 #   off in a copy of the hook, the same stop starts the cleanup (proof). A stop after a passing run-tests.ps1 run starts
 #   none either.
 # - A failing stop exits 2 with the report on stderr; a second stop at the same tree exits 0, prints nothing, and starts no
-#   build; a stop with stop_hook_active that still fails reports and exits 0. A failing SubagentStop of the executor and a
-#   Stop of the main session at the same tree: the Stop prints nothing.
+#   build; a stop with stop_hook_active that still fails reports as one systemMessage and exits 0. A failing SubagentStop
+#   of the executor and a Stop of the main session at the same tree: the Stop prints nothing.
+# - The notes and the lock skip line: a passing stop writes a cleanup note, and a stop that waits for a held backend
+#   mutex writes the skip line, each as one systemMessage (exit 0); a failing stop with a note exits 2 with the note on
+#   stderr after the problems and an empty stdout.
 # - A stop writes no claude-verify-*.txt file into the git directory.
 # Covers: .claude/hooks/verify-changed.ps1, .claude/hooks/checkout-helpers.ps1, .claude/hooks/command-line-batches.ps1, .claude/hooks/cleanup-changed.ps1, .claude/hooks/record-turn-start.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/area-verification.ps1, .claude/run-helpers.ps1, .claude/run-tests.ps1, .claude/format-changed.ps1, .claude/plan-sections.ps1
 
@@ -129,6 +132,40 @@ Describe 'verify-changed.ps1 state' {
     }
   }
 
+  Context 'the notes and the lock skip line of a stop' {
+    BeforeAll {
+      $repo = New-TestRepo 'state-note-pass'
+      $script:NotePass = Invoke-Stop $repo 's1' @{ FAKE_JB_TOUCH = (Join-Path $repo 'backend/App/A.cs') }
+
+      $repo = New-TestRepo 'state-note-fail'
+      Write-WarningSarif $repo
+      $script:NoteFail = Invoke-Stop $repo 's1' @{ FAKE_JB_TOUCH = (Join-Path $repo 'backend/App/A.cs') }
+
+      $shortLock = New-ModifiedHooks 'short-lock' 'checkout-helpers.ps1' '[TimeSpan]::FromSeconds(480)' '[TimeSpan]::FromSeconds(1)'
+      $repo = New-TestRepo 'state-lock'
+      $holder = Start-MutexHolder $repo 'backend'
+      try { $script:LockStop = Invoke-Stop $repo 's1' @{} @{} $shortLock }
+      finally { Stop-MutexHolder $holder }
+    }
+    It 'a passing stop with a cleanup note exits 0 and writes the note as one systemMessage' {
+      $script:NotePass.ExitCode | Should-Be 0
+      $message = $script:NotePass.Output | ConvertFrom-Json
+      @($message.PSObject.Properties).Count | Should-Be 1
+      $message.systemMessage | Should-MatchString 'Cleanup result dropped for backend/App/A.cs'
+    }
+    It 'a failing stop with a cleanup note exits 2 with the note on stderr after the problems and nothing on stdout' {
+      $script:NoteFail.ExitCode | Should-Be 2
+      $script:NoteFail.Stderr.IndexOf('Cleanup result dropped for backend/App/A.cs') | Should-BeGreaterThan $script:NoteFail.Stderr.IndexOf('warning CS0219')
+      $stdout = $script:NoteFail.Output.Replace($script:NoteFail.Stderr, '').Trim()
+      Should-BeFalsy -Actual $stdout
+    }
+    It 'a stop that waits for the held backend mutex exits 0 and writes the skip line as one systemMessage' {
+      $script:LockStop.ExitCode | Should-Be 0
+      $message = $script:LockStop.Output | ConvertFrom-Json
+      $message.systemMessage | Should-MatchString 'skipped: another run held the lock'
+    }
+  }
+
   Context 'a failing stop' {
     BeforeAll {
       $repo = New-TestRepo 'state-fail'
@@ -138,7 +175,7 @@ Describe 'verify-changed.ps1 state' {
       Add-Content (Join-Path $repo 'backend/App/A.cs') '// an edit that does not fix it'
       $script:FailActive = Invoke-Stop $repo 's3' @{} @{ stop_hook_active = $true }
 
-      $stdoutHook = New-ModifiedHooks 'report-on-stdout' 'verify-changed.ps1' '[Console]::Error.WriteLine($report)' 'Write-Output $report'
+      $stdoutHook = New-ModifiedHooks 'report-on-stdout' 'verify-changed.ps1' '[Console]::Error.WriteLine((@($Report) + @($messageLines)) -join [Environment]::NewLine)' 'Write-Output $Report'
       $stdoutRepo = New-TestRepo 'state-stdout'
       Write-WarningSarif $stdoutRepo
       $script:OutProof = Invoke-Stop $stdoutRepo 's1' @{} @{} $stdoutHook
@@ -168,7 +205,9 @@ Describe 'verify-changed.ps1 state' {
     }
     It 'a stop with stop_hook_active that still fails reports after one fix attempt and exits 0' {
       $script:FailActive.ExitCode | Should-Be 0
-      $script:FailActive.Output | Should-MatchString 'Verification still fails after one fix attempt:'
+      $message = $script:FailActive.Output | ConvertFrom-Json
+      $message.systemMessage | Should-MatchString '^Verification still fails after one fix attempt:'
+      @($message.PSObject.Properties).Count | Should-Be 1
     }
     It 'a failing SubagentStop of the executor exits 2' { $script:ExecutorStop.ExitCode | Should-Be 2 }
     It 'a Stop of the main session at the same tree exits 0 and prints nothing' {

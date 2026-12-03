@@ -112,14 +112,13 @@ Read a full file only for a reference that points outside these parts.
 - The changes follow the agent-workflow rules and the rule files of their paths.
 - Correctness, error handling, concurrency, security, and project conventions.
 - Test runs, per test area (`backend`, `frontend`, `tooling`): run `pwsh .claude/run-tests.ps1
-  -ShowResults -Repo <repo path>`. Run the tests of an area only when the tree of the area differs from the base
-  (`pwsh .claude/tree-id.ps1 -Area <area>` and the same with `-Ref <base>` print different IDs).
-  A `current` `pass` result of the area means that the executor
-  tested this code (`Full run` or `Affected run`; in the last cycle a `Full run` of `backend` and
-  `frontend`): do not run that area again, and run only the tests that you doubt. Otherwise run
-  `pwsh .claude/run-tests.ps1 -Area <area> -Changed`, and in the last cycle the full commands of
-  `backend` and `frontend` (`CLAUDE.md`, **Build and Test**). Use
-  the shell only for: build, test, git diff/log/show, `pwsh scripts/verify-stack.ps1 up|reset|stop`,
+  -ShowResults -Folder <feature folder> -Repo <repo path>`. Run the tests of an area only when its tree
+  differs from the base (the line of an unchanged area says `unchanged`). An area line that says `satisfied` means that the
+  executor tested this code: do not run that area again, and run only the tests that you doubt. For a `missing`
+  line, run the command after `run:` with `-NoFormat`. Never run a test run without `-NoFormat`: the format step
+  changes repo files. Use
+  the shell only for: `pwsh .claude/run-area.ps1`, `pwsh .claude/tests/run-pester.ps1`, git diff/log/show,
+  `pwsh scripts/verify-stack.ps1 up|reset|stop`,
   `pwsh scripts/agent-chrome.ps1 restore|status`, `pwsh .claude/tree-id.ps1`,
   `pwsh .claude/run-tests.ps1`, `pwsh .claude/check-review-routing.ps1`, and
   `pwsh -NoProfile -File artifacts/claude-review/<name>.ps1` (a scratch script that you wrote with
@@ -136,41 +135,12 @@ Read a full file only for a reference that points outside these parts.
   "no proof line" finding for a test that a `Red:` or `Proof:` line names; run an own
   disable-and-rerun only for a test you doubt. A missing line is a MINOR [CODE] finding; its fix
   is the proof run, not a code change.
-- A `current` `pass` result of `tooling` means that the tool suites ran: do not run them again.
+- A `satisfied` tooling line means that the tool tests ran: do not run them again.
 - A browser check step marked `[!] ... WAITING: ...; retried: ...` is no finding. Write
   `browser waiting` in the round line.
 - Each new route flow has route flow tests (`frontend-angular.md`, **Tests**). A missing
   one is a MAJOR [CODE] finding.
-- Browser scope (UI feature): never run every flow of the browser check list again. The
-  executor ran the list, and you check its log. You run only the flows that the next two
-  bullets name, in the agent Chrome; do not trust the executor's log for them. Follow
-  `.claude/browser-checks.md` (the agent Chrome, the sizes, the screenshots, the drags, the
-  retries).
-- For a UI feature in a later round of a cycle: run the flows of the open findings and a
-  few edge flows of the views that the diff since `Reviewed tree:` touches, with their
-  layout checks, on the slot (`up` starts a stopped slot with its data). The next bullet
-  describes round 1.
-- For a UI feature, round 1: the browser check list has a `pass` or `fail` line for every
-  flow. A missing or partial log is a MAJOR [CODE] finding. Then start a clean isolated
-  stack: run `pwsh scripts/verify-stack.ps1 reset`, then `up`, because data that earlier
-  users left (moved cards, deleted rows, an old seed) changes the expected results. On the
-  app page, run `localStorage.clear(); sessionStorage.clear(); location.reload()` with the
-  JavaScript tool: it clears only the app origin, and the sign-in session stays. Then run
-  only: the flows with a `fail` line in the executor's log, the flows of the open findings
-  (checkpoint findings too), each flow with a drag, the views of each step with a `Look:`
-  line, and a few edge flows outside the list (back navigation, an undo, a double click, a
-  long input). The browser writes only to the isolated stack;
-  this does not break the "no repo changes" rule. When the round is done, run
-  `pwsh scripts/verify-stack.ps1 stop`: it frees the memory and keeps the data. `up`
-  starts it again for Artur's test and `/fix`. Give the app URL and that `up` command in
-  the report.
-- Layout checks (UI feature): check each view of each flow that you run by **Looking** of
-  `.claude/browser-checks.md`. Each failure is a [CODE] finding with the flow, the size, and
-  the theme. A view that differs from its `Look:` reference is a [CODE] finding; a step
-  that changes a look without a `Look:` line, or with a look that Artur did not ask for,
-  is a [SPEC] finding.
-- A flow that you could not run as written after one retry (**Errors**) is no pass: name
-  it in the report with the error. Never write a pass from a script measurement alone.
+- For a UI feature, follow `.claude/browser-checks.md` (**Reviewer**) before the verdict.
 
 ## Branch Review
 The task `review branch` checks the whole branch after the last cycle. Check these points

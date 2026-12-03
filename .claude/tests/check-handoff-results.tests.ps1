@@ -12,6 +12,7 @@ param([string] $ScriptsDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..
 Describe 'check-handoff.ps1' {
   BeforeAll {
     . (Join-Path $PSScriptRoot 'test-helpers.ps1')
+    . (Join-Path $ScriptsDir 'run-helpers.ps1')
   }
 
   Context 'the stored backend result' {

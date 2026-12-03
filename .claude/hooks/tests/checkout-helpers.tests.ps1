@@ -1,7 +1,7 @@
 #Requires -Version 7
 # Cases of the shared helpers of .claude/hooks/checkout-helpers.ps1: the test areas (the tree ID of an area, the
 # path test of an area) and their use by check-handoff.ps1.
-# Covers: .claude/hooks/checkout-helpers.ps1, .claude/check-handoff.ps1, .claude/tests/test-helpers.ps1, .claude/plan-sections.ps1, .claude/run-helpers.ps1
+# Covers: .claude/hooks/checkout-helpers.ps1, .claude/hooks/cleanup-changed.ps1, .claude/hooks/verify-changed.ps1, .claude/hooks/command-line-batches.ps1, .claude/hooks/area-verification.ps1, .claude/check-handoff.ps1, .claude/tests/test-helpers.ps1, .claude/plan-sections.ps1, .claude/run-helpers.ps1
 
 BeforeDiscovery {
   $script:NoBackendChange = @('docs/architecture.md', 'README.md', '.gitignore', 'scripts/verify-stack.ps1') |
@@ -151,6 +151,11 @@ Describe 'checkout-helpers.ps1' {
       $text = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../verify-changed.ps1')
       @([regex]::Matches($text, [regex]::Escape('$script:VerificationLockWait.TotalSeconds'))).Count | Should-Be 1
       $text.Contains('$lockWait') | Should-BeFalse
+      $text.Contains('480') | Should-BeFalse
+    }
+    It 'cleanup-changed.ps1 reads the lock wait from the one constant: no 480 in its texts' {
+      $text = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../cleanup-changed.ps1')
+      @([regex]::Matches($text, [regex]::Escape('$script:VerificationLockWait.TotalSeconds'))).Count | Should-Be 1
       $text.Contains('480') | Should-BeFalse
     }
     It '<Function> is defined in exactly 1 .ps1 file outside the tests folders, and not in checkout-helpers.ps1' -ForEach @(

@@ -6,12 +6,13 @@
 # - A Fixup entry is committed with --fixup and folded by the autosquash (same tree, no fixup! commit); a fixup at or below
 #   the reviewed SHA stays; a Fixup subject with 0 or 2 matches, a conflict, -Verify, a changed tree, and -Squash.
 # - A cancelled Fixup step, a squash base that is no ancestor of HEAD, a cycle of only fixups, a path claimed by two entries.
-# Covers: .claude/commit-cycle.ps1, .claude/plan-sections.ps1, .claude/hooks/checkout-helpers.ps1, .claude/tree-id.ps1, .claude/tests/test-helpers.ps1
+# Covers: .claude/commit-cycle.ps1, .claude/plan-sections.ps1, .claude/hooks/checkout-helpers.ps1, .claude/run-helpers.ps1, .claude/tree-id.ps1, .claude/tests/test-helpers.ps1
 param([string] $ScriptsDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')))
 
 Describe 'commit-cycle.ps1' {
   BeforeAll {
     . (Join-Path $PSScriptRoot 'test-helpers.ps1')
+    . (Join-Path $ScriptsDir 'run-helpers.ps1')
     $script:FixedA = 'one|TWO|three|four|five|six|seven|EIGHT'
     function Get-FileText($Case, [string] $Path) { (git -C $Case.Repo show "HEAD:$Path") -join '|' }
   }
@@ -133,6 +134,13 @@ Describe 'commit-cycle.ps1' {
       $script:SquashSubjects = Get-LogSubjects $squashCase
       $script:SquashText = Get-FileText $squashCase 'src/a.cs'
 
+      $squashNoResults = New-FixupCase $ScriptsDir 'cc-squash-noresults' @{ Reviewed = $true }
+      [void](Invoke-Commit $ScriptsDir $squashNoResults)
+      Remove-Item -Recurse -Force (Join-Path $squashNoResults.Repo '.git/claude-runs')
+      $script:SquashedNoResults = Invoke-Script $ScriptsDir 'commit-cycle.ps1' @($squashNoResults.Folder, '-Repo', $squashNoResults.Repo, '-Squash')
+      $script:SquashNoResultsSubjects = Get-LogSubjects $squashNoResults
+      $script:SquashNoResultsText = Get-FileText $squashNoResults 'src/a.cs'
+
       $noTreeCase = New-FixupCase $ScriptsDir 'cc-no-tree'
       $script:NoTree = Invoke-Script $ScriptsDir 'commit-cycle.ps1' @($noTreeCase.Folder, '-Repo', $noTreeCase.Repo, '-Verify')
       $script:DirtySquash = Invoke-Script $ScriptsDir 'commit-cycle.ps1' @($noTreeCase.Folder, '-Repo', $noTreeCase.Repo, '-Squash')
@@ -165,6 +173,12 @@ Describe 'commit-cycle.ps1' {
       $script:SquashSubjects.Count | Should-Be 3
       @($script:SquashSubjects -match '^fixup!').Count | Should-Be 0
       $script:SquashText | Should-Be $script:FixedA
+    }
+    It '-Squash passes without a stored result and folds the fixup' {
+      $script:SquashedNoResults.Exit | Should-Be 0
+      $script:SquashNoResultsSubjects.Count | Should-Be 3
+      @($script:SquashNoResultsSubjects -match '^fixup!').Count | Should-Be 0
+      $script:SquashNoResultsText | Should-Be $script:FixedA
     }
     It '-Verify without a stored tree reports it' {
       $script:NoTree.Exit | Should-Be 1
@@ -293,6 +307,59 @@ Describe 'commit-cycle.ps1' {
     It 'a path in a fixup step and in an inline fix with another subject makes no commit' {
       $script:InlineStep.Exit | Should-Be 1
       $script:InlineStep.Output | Should-ContainCollection "Cycle 1: src/a.cs is in the Fixup entries of 'feature(sample): added a' and 'feature(sample): added b'."
+    }
+  }
+
+  Context 'a case-only rename' {
+    BeforeAll {
+      # A repo with core.ignorecase=true and docs/A.md in a commit; the work tree renames it to docs/a.md (git mv) and
+      # changes its text. -IsFixup puts both paths into a Fixup step; else into a plain step with a Commit docs line.
+      function New-RenameCase([string] $Name, [bool] $IsFixup) {
+        $repoDir = New-Repo "$Name-repo"
+        git -C $repoDir config core.ignorecase true
+        New-Item -ItemType Directory -Force (Join-Path $repoDir 'docs') | Out-Null
+        Set-Content (Join-Path $repoDir 'base.txt') 'base'
+        Save-Commit $repoDir 'base'
+        git -C $repoDir branch develop
+        $base = git -C $repoDir rev-parse HEAD
+        Set-Content (Join-Path $repoDir 'docs/A.md') 'old text'
+        Save-Commit $repoDir 'feature(sample): added docs'
+        git -C $repoDir mv docs/A.md docs/a.md 2>&1 | Out-Null
+        Set-Content (Join-Path $repoDir 'docs/a.md') 'new text'
+
+        $folder = Join-Path $TestDrive "$Name-folder"
+        New-Item -ItemType Directory -Force $folder | Out-Null
+        $stepLines = if ($IsFixup) { @('Spec: **Feature A**, AC1.', '', '- [x] Step 1: Rename docs.', '    *   Files: `docs/A.md`, `docs/a.md`',
+            '    *   Fixup: feature(sample): added docs') } else { @('Spec: **Feature A**, AC1.', 'Commit docs: feature(docs): renamed the docs file', '',
+            '- [x] Step 1: Rename docs.', '    *   Files: `docs/A.md`, `docs/a.md`') }
+        Set-Content (Join-Path $folder 'plan.md') (@('Cycle: 1', '', '# Plan', '', '### Cycle 1', '') + $stepLines + @('', '#### Deviations', ''))
+        Set-Content (Join-Path $folder 'review.md') @('Cycle: 1', 'Round: 1', "Reviewed tree: $(Get-ScriptTreeId $ScriptsDir $repoDir)", '',
+          '## Open', '', '## Closed', '', '## Summary', '', '| Severity | [CODE] | [SPEC] |', '|---|---|---|',
+          '| BLOCKER | 0 | 0 |', '| MAJOR | 0 | 0 |', '| MINOR | 0 | 0 |', '', 'Verdict: APPROVE')
+        @{ Folder = $folder; Repo = $repoDir; Base = $base }
+      }
+
+      $fixupRename = New-RenameCase 'cc-rename-fixup' $true
+      $script:RenameFixupRun = Invoke-Commit $ScriptsDir $fixupRename
+      $script:RenameFixupFiles = @(git -C $fixupRename.Repo ls-tree --name-only HEAD docs/)
+      $script:RenameFixupStatus = @(git -C $fixupRename.Repo status --porcelain).Count
+      $script:RenameFixupText = (git -C $fixupRename.Repo show 'HEAD:docs/a.md') -join '|'
+
+      $plainRename = New-RenameCase 'cc-rename-plain' $false
+      $script:RenamePlainRun = Invoke-Commit $ScriptsDir $plainRename
+      $script:RenamePlainFiles = @(git -C $plainRename.Repo ls-tree --name-only HEAD docs/)
+      $script:RenamePlainStatus = @(git -C $plainRename.Repo status --porcelain).Count
+    }
+    It 'a fixup step with a case-only rename commits the rename and leaves a clean checkout' {
+      $script:RenameFixupRun.Exit | Should-Be 0
+      $script:RenameFixupFiles | Should-BeCollection @('docs/a.md')
+      $script:RenameFixupText | Should-Be 'new text'
+      $script:RenameFixupStatus | Should-Be 0
+    }
+    It 'a plain step with a case-only rename commits the rename and leaves a clean checkout' {
+      $script:RenamePlainRun.Exit | Should-Be 0
+      $script:RenamePlainFiles | Should-BeCollection @('docs/a.md')
+      $script:RenamePlainStatus | Should-Be 0
     }
   }
 }

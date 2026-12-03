@@ -46,6 +46,8 @@ Describe 'plan-sections.ps1' {
     It 'cycle 0 without a Cycle: line takes the highest cycle' {
       (Get-PlanCycle ($script:CycleLines | Select-Object -Skip 1) 0).Number | Should-Be 2
     }
+    It 'Test-LastCycle is false when the plan has a section for the next cycle' { (Test-LastCycle $script:CycleLines 1) | Should-BeFalse }
+    It 'Test-LastCycle is true when the plan has no section for the next cycle' { (Test-LastCycle $script:CycleLines 2) | Should-BeTrue }
   }
 
   Context 'the browser check mark' {

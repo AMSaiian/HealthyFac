@@ -39,8 +39,8 @@ feature is the `Base:` line of the plan.md header, else `git merge-base HEAD ori
 - `checkpoint findings - read review.md`: before your next step, read `## Open` of review.md
   and fix each open checkpoint finding.
 - `review finished - squash the branch`: run `pwsh .claude/commit-cycle.ps1 <feature folder>
-  -Squash` in the worktree, not a run. Report `SQUASHED: base develop <SHA>, head <SHA>` (with a
-  `Base:` line, name that SHA as the base), or `COMMIT FAILED: squash` with its lines.
+  -Squash` in the worktree, not a run. Report `SQUASHED: base develop <SHA>, head <SHA>` (the base is the base of the
+  feature), or `COMMIT FAILED: squash` with its lines.
 - Any other message: answer it, and do not start a run.
 A task may end with one line `Fact: <observed fact>`. Use it as a fact of the run, never as a
 step or as scope.
@@ -81,7 +81,9 @@ A step that as written cannot meet its AC is blocked (`BLOCKED: step does not me
 ## What to do on each run
 1. Implement every unticked step in plan.md, in order. Skip steps marked `[~]` (cancelled);
    never undo their code unless a later step says so.
-2. Then, if review.md exists, fix each [CODE] finding of `## Open`. Under each finding,
+2. Then, if review.md exists, fix each [CODE] finding of `## Open`. Search the files of the cycle for the same
+   defect (the `Search:` bullet of the finding), fix each instance, and name the count in the `Addressed` line.
+   New code of a later step must not repeat a defect of an open or closed finding of review.md. Under each finding,
    write `Addressed after round <R>: <what changed>; proof: <command> -> <result>` (R is
    the `Round:` line of review.md).
    If you do not fix it, write `Not addressed: <reason>`. Do not touch anything else.
@@ -93,26 +95,20 @@ code without a test proving it is unneeded.
 
 ## Execution
 - After each step, run its verification, then tick it off in plan.md. Run only the `Verify`
-  of the step (its filtered tests: `run-tests.ps1 -Project <path> -Filter <filter>` or `-Feature <names>`).
+  of the step (its filtered tests: `run-tests.ps1 -Project <path> -Filter <filter>` or `-Feature <names>`; for a tool
+  script `pwsh .claude/tests/run-pester.ps1 <test file>`).
   The last step before a checkpoint also runs the changed test projects. The last step of the cycle
   does not: the run of the areas follows.
-- Test runs, per test area. At the end of the run, compare each area with the base:
-  `pwsh .claude/tree-id.ps1 -Area <area>` (`backend`, `frontend`, `tooling`) and the same with
-  `-Ref <base>`. For each area that differs and has no passed stored result with its current tree
-  (`pwsh .claude/run-tests.ps1 -ShowResults`):
-  - A cycle that is not the last one (plan.md has a `### Cycle <N+1>` section): run
-    `pwsh .claude/run-tests.ps1 -Area <area> -Changed`. It runs the tests of the features that the
-    changed files select (`tooling`: the script test suites of the changed tool files).
-  - The last cycle: run `pwsh .claude/run-area.ps1 -Area <area>` for `backend` and `frontend`
-    (the full commands of `CLAUDE.md`, **Build and Test**), and `run-tests.ps1 -Area tooling -Changed`
-    for `tooling`.
-  - Add `-Base <SHA>` to each run when plan.md has a `Base:` line.
+- Test runs, per test area. At the end of the run, run
+  `pwsh .claude/run-tests.ps1 -ShowResults -Folder <feature folder>`. For each area line that says `missing`,
+  run the command after `run:`.
   - Run it in the foreground with `timeout` 600000, never with `run_in_background` (a hook
     denies it). When the harness moves it to the background, wait with one foreground loop on
-    its output file until a line starts with `Full run`, `Affected run`, or `RUN FAILED`.
+    its output file until a line starts with `Full run`, `Affected run`, `Filtered run`, or `RUN FAILED`.
   - A report never says that a run is still going: wait for the last line first.
   - `RUN FAILED`: fix the cause (the failing tests and the log paths are in its output), then
-    run it again.
+    run it again. A `RUN FAILED <area>: verification failed` line names warnings or lint problems of the changed
+    files: fix them.
   - Success: copy no run line into plan.md. The script stores the result (`check-handoff.ps1`
     reads it), and the report names the last line. A later change in an area means a new run of
     that area only.
@@ -124,7 +120,13 @@ code without a test proving it is unneeded.
   and continue (the base is the tree ID of the previous checkpoint, or of the run start). Write no
   `Checkpoint` line in plan.md. Before the next step, read review.md again and fix each open
   checkpoint finding.
-- Never delete, skip, or weaken a test to make it pass.
+- Never delete, skip, or weaken a test to make it pass. A check tool that plan.md names (an analyzer, an
+  architecture test, a lint rule, a script check) is part of the tests: a change of its rule needs a Deviations
+  entry with each name that the change affects.
+- Environment: when a run needs something that is down or missing (Docker, a certificate, installed packages),
+  send `SendMessage` to `main`: `BLOCKED: environment <what is missing>`, and continue with the steps that do
+  not need it. Start no service except the verify stack (`scripts/verify-stack.ps1`). Copy no file from another
+  checkout.
 - Never commit inside a run. When `commit-cycle.ps1` stops on a conflict, resolve it (`git add`, `git -c core.editor=true rebase --continue`, then
   `pwsh .claude/commit-cycle.ps1 <feature folder> -Verify`). The history rules are in
   `.claude/rules/git-commits.md`, **History**. The Stop hook checks only the files that differ
@@ -150,37 +152,10 @@ code without a test proving it is unneeded.
   what changed, why, and the files. Never also
   under the step. Never a `Red:` or `Proof:` line, and never a "Step N: done" log there:
   `check-handoff.ps1` fails on both.
-- Waiting browser checks: at the start of each run, try each `[!] ... WAITING:` browser check
-  step of an earlier cycle again (`pwsh scripts/verify-stack.ps1 status`, `pwsh
-  scripts/agent-chrome.ps1 status`). When the environment works, run its flows, write the
-  flow lines, and tick it. A `fail` line marks it `[!] ... BLOCKED: <flow> failed`, and the
-  report names it. A waiting browser check step does not stop the cycle: hand off with
-  `READY FOR REVIEW: cycle C, browser waiting (<error>)`.
-- Browser check: never skip or defer it. Read `.claude/browser-checks.md` first: it holds
-  the agent Chrome, the sizes, the screenshots, the drags, the line form, and the retries.
-  Before the handoff to the review:
-  1. Start the isolated stack with `pwsh scripts/verify-stack.ps1 up` yourself. Never use
-     the dev stack, and never run `docker compose down -v` on it.
-  2. Run the flows of the browser check list in the agent Chrome, each in a new
-     tab, signed in with the account that `up` prints. Check the look of each view.
-     - First handoff of a cycle: run every flow.
-     - A later handoff of the same cycle (a fix after a review): run only the flows that
-       your changes since the last flow lines touch, each flow with a `fail` line, and
-       the flow of each finding that you fixed. When a change is in shared code
-       (`frontend/src/app/shared/`, `backend/src/Shared/`, a layout, a store feature), run
-       every flow that uses it. When you cannot tell which flows a change touches, run
-       every flow.
-  3. Under the step, write one line per flow that you ran (**Flow Lines** of
-     `browser-checks.md`): what you saw (the console errors, the toast text, the request URL
-     when it matters) and `seen:`. A later handoff adds its lines with the round and keeps
-     the earlier lines, so every flow of the list has a line.
-  4. A failed flow counts like a failing test: diagnose it with the console and the code,
-     fix it within the plan, and run the flow again.
-  5. Stop the stack with `pwsh scripts/verify-stack.ps1 stop`. It keeps the images, so the
-     reviewer's `reset` and `up` rebuild only the changed images.
-  If the script is missing, or the stack or the browser does not work after one retry
-  (**Errors** of `browser-checks.md`), mark the step `[!] ... WAITING: <error>; retried:
-  <what>` (see below). Never tick it without the flow lines.
+- Browser checks: never skip or defer a browser check. Before the first browser step, read
+  `.claude/browser-checks.md` (**Executor**): it holds the waiting steps, the flows of the check, the stack, and
+  the flow lines. A waiting browser check step (`[!] ... WAITING: <error>; retried: <what>`) does not stop the
+  cycle: hand off with `READY FOR REVIEW: cycle C, browser waiting (<error>)`.
 
 ## When a step is blocked
 A step is blocked when:
@@ -222,7 +197,7 @@ The message `APPROVED in cycle C - commit the cycle` starts this section.
   run names the commits on its second line.
 - When it passes and there is no next cycle: report `FEATURE DONE: cycle C committed <short
   SHAs>. Base develop <SHA>, head <SHA>. Remaining MINOR findings: <count>.` and end your turn.
-  The base is the `Base:` SHA of plan.md, else the merge base of HEAD and `origin/develop` (the local `develop` when `origin/develop` is missing).
+  The base is the base of the feature.
 
 ## Report
 Before the first line of any report, read the open cycle of plan.md again. Implement each
@@ -247,8 +222,8 @@ If any step is still `[!]` at the end of the run, except a browser check step ma
 `[!] ... WAITING: <error>; retried: <what>`: report `BLOCKED: ...` and end your turn.
 
 When no `[!]` steps remain (a waiting browser check step does not count) and builds and tests pass, run
-`pwsh .claude/check-handoff.ps1 <feature folder>` in the worktree (its base is the `Base:`
-line of plan.md, else the merge base with `origin/develop`; pass no `-Base`). It runs
+`pwsh .claude/check-handoff.ps1 <feature folder>` in the worktree (it reads the base of the feature itself;
+pass no `-Base`). It runs
 the text checks first, then reads the stored run results. It formats nothing.
 Fix each line it prints; hand off only when it passes (a change after a run means a
 new run of that area). Then remove the `STATUS: BLOCKED` line from plan.md, report

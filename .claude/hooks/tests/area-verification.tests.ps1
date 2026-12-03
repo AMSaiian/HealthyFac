@@ -224,6 +224,10 @@ Describe 'Invoke-AreaVerification' {
       $missingRepo = New-WebRepo 'av-missing' @('frontend')
       $script:Missing = Invoke-Stage $missingRepo 'frontend' @('frontend/src/a.ts')
       $script:MissingStored = Read-StoredResult $missingRepo 'frontend' 'verify'
+
+      $partialRepo = New-WebRepo 'av-partial' @('frontend', 'keycloak-theme')
+      New-Item -ItemType Directory -Force (Join-Path $partialRepo 'frontend/node_modules') | Out-Null
+      $script:Partial = Invoke-Stage $partialRepo 'frontend' @('frontend/src/a.ts', 'keycloak-theme/src/a.ts')
     }
     It 'a failed lint gives fail with the Lint failed line and the output' {
       $script:LintFail.Result.Status | Should-Be 'fail'
@@ -245,8 +249,12 @@ Describe 'Invoke-AreaVerification' {
     }
     It 'a project without node_modules gives unverified with its name and stores no result' {
       $script:Missing.Result.Status | Should-Be 'unverified'
-      $script:Missing.Result.Missing | Should-Be 'frontend'
+      $script:Missing.Result.Missing | Should-BeCollection @('frontend')
       $script:MissingStored | Should-BeNull
+    }
+    It 'a stage that verified one project returns the project without node_modules in Missing' {
+      $script:Partial.Result.Status | Should-Be 'pass'
+      $script:Partial.Result.Missing | Should-BeCollection @('keycloak-theme')
     }
   }
 

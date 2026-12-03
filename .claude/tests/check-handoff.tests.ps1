@@ -25,6 +25,7 @@ BeforeDiscovery {
 Describe 'check-handoff.ps1' {
   BeforeAll {
     . (Join-Path $PSScriptRoot 'test-helpers.ps1')
+    . (Join-Path $ScriptsDir 'run-helpers.ps1')
   }
 
   Context 'the step ticks and the browser flow lines' {

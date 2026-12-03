@@ -50,7 +50,7 @@ Write-Verbose 'Waiting for the checkout lock.'
 $hasLock = try { $lock.WaitOne($script:VerificationLockWait) } catch [Threading.AbandonedMutexException] { $true }
 if (-not $hasLock) {
   $lock.Dispose()
-  Write-Output 'Cleanup skipped: another run held the lock for 480 seconds.'
+  Write-Output "Cleanup skipped: another run held the lock for $($script:VerificationLockWait.TotalSeconds) seconds."
   exit 0
 }
 

@@ -27,6 +27,7 @@ The repo has three test areas: backend, frontend, and tooling (`.claude/`, `CLAU
         *   `pwsh .claude/run-tests.ps1 -Area backend -Kind integration -Feature Ingest,Drafts`
         *   `pwsh .claude/run-tests.ps1 -Area frontend -Changed`
         *   `pwsh .claude/run-tests.ps1 -Area tooling -Changed`
+    *   Verification stage: `run-area.ps1` and `run-tests.ps1` first run the verification stage (format, one build, the warnings of the changed files, lint) and then the tests. A problem ends the run with `RUN FAILED <area>: verification failed (<count> problems)`. A run with `-Feature` or `-Project` is a filtered run: it ends with `Filtered run` and does not satisfy the handoff. `-NoFormat` skips the format step (the reviewer). The stored results are `result-<area>-<mode>.json` with the modes `full`, `affected`, `filtered`, and `verify`. `-ShowResults -Folder <feature folder>` prints which run each area needs.
 *   **Frontend area** (`frontend/`, `keycloak-theme/`): `cd frontend && npm run lint && npx ng build && npx ng test --watch=false`. When `keycloak-theme/` changed, also `cd keycloak-theme && npm run lint && npm test`. `run-tests.ps1 -Area frontend` runs these two commands too when a `keycloak-theme/` path changed.
 *   **Script tests:** after a change under `.claude/` or `scripts/`, run the test file of the changed script with `pwsh .claude/tests/run-pester.ps1 <test file>` (`-Name <filter>` selects tests by name). The test files are in `.claude/tests/`, `.claude/hooks/tests/`, and `scripts/tests/`, one per script, and each names its scripts in a `# Covers:` line. `pwsh .claude/run-tests.ps1 -Area tooling -Changed` runs the test files that cover the changed tool files once per cycle.
 
@@ -66,12 +67,14 @@ To add a rule: add `.claude/rules/<name>.md` with its `paths` frontmatter and it
 Repository rules override plugin skills and their workflows. This includes the TDD, planning, and brainstorming skills. When a skill conflicts with a rule, follow the rule. When you dispatch a subagent, copy the rules that apply to its files into its prompt. The executor and the reviewer (`.claude/agents/`) are the exception: they load CLAUDE.md and the rules themselves, so their task messages carry no rule text.
 
 ## Verification Hook
-The Stop and SubagentStop hooks (`.claude/hooks/verify-changed.ps1`) reformat the changed files, build the solution, and lint the web projects. Fix every reported item before you finish the turn.
+The Stop and SubagentStop hooks (`.claude/hooks/verify-changed.ps1`) call the same verification stage as the run scripts, for the uncommitted files of each area (`backend`, `frontend`): they reformat the changed files, build the solution, and lint the web projects. Fix every reported item before you finish the turn.
 
+*   The hooks skip an area whose tree has a stored verification result: after a run, or after a failure that an agent already got.
+*   One verification of an area runs at a time in a checkout (a mutex per area; the cleanup takes the backend mutex), and one run of an area at a time (the run lock). Different areas never wait for each other.
+*   `commit-cycle.ps1` refuses a commit without the passed run of each changed area.
 *   The hooks check only the checkout (the main one or a worktree) that holds the hook script: the project root in which the session started. Git resolves it; the current folder of the session plays no part. Start each feature session in its feature worktree (`.claude/start-feature.ps1`), or the hooks never see its files.
 *   The flow scripts (`tree-id.ps1`, `check-handoff.ps1`, `scripts/verify-stack.ps1`) act on the checkout that holds the script file too. Run the copy of the worktree that you work in.
 *   The hooks do nothing when the turn changed no file, at the stop of the reviewer subagent (or a session with `HEALTHYFAC_SESSION_ROLE=reviewer`), and at a stop of the main session while the executor subagent runs: the executor verifies its own files.
 *   The reviewer subagent writes only `review.md` outside the repo and scratch files, written with the `Write` tool, in the git-ignored `artifacts/claude-review/`: its `PreToolUse` hooks (`.claude/hooks/reviewer-write-scope.ps1`, `.claude/hooks/reviewer-shell-scope.ps1`) deny every other file and the known shell write forms. No hook checks what a scratch script does when it runs, so a write inside it reaches any file; `reviewer.md` forbids it.
 *   In every session, the `PreToolUse` hook `.claude/hooks/handoff-write-guard.ps1` denies the known shell writes to spec.md, plan.md, and review.md.
 *   Sessions that share one checkout share its changed files. The script headers explain the lock, the skips, and the guard against other writers. `.claude/hooks/tests/` checks them.
-*   After a clean run of `run-area.ps1` or `run-tests.ps1`, the hook finds the verified tree and formats and builds nothing. Outside a run it works as today.

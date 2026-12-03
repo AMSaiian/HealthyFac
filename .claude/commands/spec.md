@@ -232,7 +232,7 @@ contact: they never message each other, and I talk only to you.
 | reviewer `CHECKPOINT <x>` | [CODE] findings: executor `checkpoint findings - read review.md`. [SPEC] findings: **Revisions**. |
 | executor message `BLOCKED: Step <N>` or report `BLOCKED: steps` | A transient error with `retried:` or a permission denial (**Errors** of `browser-checks.md`): try once yourself, then executor `continue` (running) or `start a run` (done); else tell me. Any other: **Revisions**, and after my approval the same task. |
 | reviewer `executor code-fixes` | Executor: `review cycle C, round R requests code fixes - start a run`. With `open [SPEC] n`, also start **Revisions** at once; the next `review cycle C` starts only when no [SPEC] finding is open. |
-| reviewer `executor approved` | Executor: `APPROVED in cycle C - commit the cycle`. |
+| reviewer `executor approved` | Executor: `APPROVED in cycle C - commit the cycle`. With open MINOR [CODE] findings in `## Open`, also add one `Fixup:` step for them to the next cycle (**Revisions**); in the last cycle, give them to me as notes. |
 | reviewer `spec spec-findings` or `spec not-converging` | **Revisions**. |
 | reviewer `ANSWER` | Give me the answer. |
 | executor `COMMIT FAILED` | Give me its lines and your proposal. |

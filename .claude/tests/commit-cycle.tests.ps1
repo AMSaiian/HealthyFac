@@ -6,9 +6,12 @@
 # - An approved cycle is committed as one commit for each group (tooling, docs, code) with the subject only, nothing is
 #   pushed, a rerun makes no commit; a file moved with git mv is committed with both paths.
 # - The last cycle with a waiting or a blocked browser check step makes no commit; a middle cycle commits.
+# - The run need of the changed areas: a last cycle without a passed full run of the current tree of the backend area makes
+#   no commit (also with only a Filtered run or a Verification result, or an affected result); a cycle that is not the last
+#   one commits with a passed affected result; -Verify reads no result.
 # - Each refusal (no APPROVE, another cycle, a changed tree, a changed file without a Commit line, a Commit line without a
 #   changed file, a bad subject) changes nothing.
-# Covers: .claude/commit-cycle.ps1, .claude/plan-sections.ps1, .claude/hooks/checkout-helpers.ps1, .claude/tree-id.ps1, .claude/tests/test-helpers.ps1
+# Covers: .claude/commit-cycle.ps1, .claude/plan-sections.ps1, .claude/hooks/checkout-helpers.ps1, .claude/run-helpers.ps1, .claude/tree-id.ps1, .claude/tests/test-helpers.ps1
 param([string] $ScriptsDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')))
 
 BeforeDiscovery {
@@ -25,6 +28,7 @@ BeforeDiscovery {
 Describe 'commit-cycle.ps1' {
   BeforeAll {
     . (Join-Path $PSScriptRoot 'test-helpers.ps1')
+    . (Join-Path $ScriptsDir 'run-helpers.ps1')
   }
 
   Context 'a waiting or a blocked browser check step' {
@@ -135,6 +139,64 @@ Describe 'commit-cycle.ps1' {
     }
   }
 
+  Context 'the run need of the changed areas' {
+    BeforeAll {
+      $noResultCase = New-CommitCase $ScriptsDir 'cc-need-none' @{ NoResults = $true }
+      $script:NoResultHead = git -C $noResultCase.Repo rev-parse HEAD
+      $script:NoResultRun = Invoke-Commit $ScriptsDir $noResultCase
+      $script:NoResultHeadAfter = git -C $noResultCase.Repo rev-parse HEAD
+      $script:NoResultBackendTree = Get-AreaTreeId $ScriptsDir $noResultCase.Repo 'backend'
+
+      $filteredCase = New-CommitCase $ScriptsDir 'cc-need-filtered' @{ ResultMode = 'filtered' }
+      $script:FilteredHead = git -C $filteredCase.Repo rev-parse HEAD
+      $script:FilteredRun = Invoke-Commit $ScriptsDir $filteredCase
+      $script:FilteredHeadAfter = git -C $filteredCase.Repo rev-parse HEAD
+
+      $verifyCase = New-CommitCase $ScriptsDir 'cc-need-verify' @{ ResultMode = 'verify' }
+      $script:VerifyHead = git -C $verifyCase.Repo rev-parse HEAD
+      $script:VerifyRun = Invoke-Commit $ScriptsDir $verifyCase
+      $script:VerifyHeadAfter = git -C $verifyCase.Repo rev-parse HEAD
+
+      $affectedLast = New-CommitCase $ScriptsDir 'cc-need-affected-last' @{ ResultMode = 'affected' }
+      $script:AffectedLastRun = Invoke-Commit $ScriptsDir $affectedLast
+
+      $affectedMiddle = New-CommitCase $ScriptsDir 'cc-need-affected-middle' @{ ResultMode = 'affected'; NextCycle = $true }
+      $script:AffectedMiddleRun = Invoke-Commit $ScriptsDir $affectedMiddle
+      $script:AffectedMiddleCount = @(git -C $affectedMiddle.Repo log --format=%s "$($affectedMiddle.Base)..HEAD").Count
+
+      $verifyOnlyCase = New-CommitCase $ScriptsDir 'cc-need-verify-flag'
+      $script:FirstCommit = Invoke-Commit $ScriptsDir $verifyOnlyCase
+      Remove-Item -Recurse -Force (Join-Path $verifyOnlyCase.Repo '.git/claude-runs')
+      $script:VerifyFlagRun = Invoke-Script $ScriptsDir 'commit-cycle.ps1' @($verifyOnlyCase.Folder, '-Repo', $verifyOnlyCase.Repo, '-Verify')
+    }
+    It 'the last cycle without a stored result names the full run of the backend area and makes no commit' {
+      $script:NoResultRun.Exit | Should-Be 1
+      $script:NoResultRun.Output | Should-ContainCollection "Cycle 1: the backend area changed, but no passed full run has the current tree $($script:NoResultBackendTree). Run pwsh .claude/run-area.ps1 -Area backend."
+      $script:NoResultHeadAfter | Should-Be $script:NoResultHead
+    }
+    It 'a Filtered run result does not satisfy the need and no commit is made' {
+      $script:FilteredRun.Exit | Should-Be 1
+      ($script:FilteredRun.Output -join ' ') | Should-BeLikeString '*no passed full run has the current tree*'
+      $script:FilteredHeadAfter | Should-Be $script:FilteredHead
+    }
+    It 'a Verification result does not satisfy the need and no commit is made' {
+      $script:VerifyRun.Exit | Should-Be 1
+      ($script:VerifyRun.Output -join ' ') | Should-BeLikeString '*no passed full run has the current tree*'
+      $script:VerifyHeadAfter | Should-Be $script:VerifyHead
+    }
+    It 'the last cycle needs a full run for the backend area: an affected result does not satisfy it' {
+      $script:AffectedLastRun.Exit | Should-Be 1
+      ($script:AffectedLastRun.Output -join ' ') | Should-BeLikeString '*the backend area changed, but no passed full run has the current tree*'
+    }
+    It 'a cycle that is not the last one commits with a passed affected result' {
+      $script:AffectedMiddleRun.Exit | Should-Be 0
+      $script:AffectedMiddleCount | Should-Be 3
+    }
+    It '-Verify passes without a stored result' {
+      $script:FirstCommit.Exit | Should-Be 0
+      $script:VerifyFlagRun.Exit | Should-Be 0
+    }
+  }
   Context 'the refusals' {
     It 'commit-cycle refuses with its reason and changes nothing: <Reason>' -ForEach $script:RefusalCases {
       $failCase = New-CommitCase $ScriptsDir $Case $Change

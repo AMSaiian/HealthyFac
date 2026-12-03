@@ -12,6 +12,12 @@ function Get-RedProofLinePattern([string] $Word = 'Red|Proof', [switch] $Anywher
     "$start(?:$Word)(?:\s*\([^)]*\))?\**:"
 }
 
+# True when the plan has no "### Cycle <N+1>" section: cycle N is the last cycle. The one definition for
+# check-handoff.ps1, commit-cycle.ps1, and run-tests.ps1.
+function Test-LastCycle([string[]] $PlanLines, [int] $Cycle) {
+  -not ($PlanLines | Where-Object { $_ -match "^### Cycle $($Cycle + 1)\s*$" })
+}
+
 # The lines of "### Cycle <N>" up to the next heading of level 1 to 3. -Cycle 0 means the open cycle: the number of
 # the first "Cycle: <N>" line of plan.md, or the highest cycle when plan.md has no such line.
 # It writes an error and ends the calling script with exit code 1 when plan.md has no such section.

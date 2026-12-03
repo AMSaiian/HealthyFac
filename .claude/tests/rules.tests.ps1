@@ -137,5 +137,65 @@ Describe 'rules.tests.ps1' {
     It 'reviewer.md does not hold the old report sentence' {
       $script:ReviewerText.Contains('report that you got it') | Should-BeFalse
     }
+    It 'reviewer.md holds the text <Text>' -ForEach @(@{ Text = '-NoFormat' }, @{ Text = '-ShowResults -Folder' }) {
+      $script:ReviewerText.Contains($Text) | Should-BeTrue
+    }
+    It 'reviewer.md does not hold the text <Text>' -ForEach @(@{ Text = 'dotnet test --test-modules' }, @{ Text = 'the full commands of' }) {
+      $script:ReviewerText.Contains($Text) | Should-BeFalse
+    }
+  }
+
+  Context 'the texts of the other roles and of the repo for the run scripts' {
+    BeforeAll {
+      $script:RoleTexts = @{}
+      foreach ($path in '.claude/commands/fix.md', '.claude/agents/executor.md', 'CLAUDE.md', 'docs/local-setup.md') {
+        $script:RoleTexts[$path] = Get-Content -Raw -LiteralPath (Join-Path $Repo $path)
+      }
+    }
+    It '<Path> holds the text <Text>' -ForEach @(
+      @{ Path = '.claude/commands/fix.md'; Text = 'run-tests.ps1 -Area backend -Project' },
+      @{ Path = '.claude/agents/executor.md'; Text = '-ShowResults -Folder' },
+      @{ Path = '.claude/agents/executor.md'; Text = 'Filtered run' },
+      @{ Path = '.claude/agents/executor.md'; Text = 'run-pester.ps1' },
+      @{ Path = 'docs/local-setup.md'; Text = 'Install-Module Pester -RequiredVersion 6.2.0 -Scope CurrentUser -Force -SkipPublisherCheck' },
+      @{ Path = 'CLAUDE.md'; Text = 'Filtered run' },
+      @{ Path = 'CLAUDE.md'; Text = '-NoFormat' },
+      @{ Path = 'CLAUDE.md'; Text = 'result-<area>-<mode>.json' }) {
+      $script:RoleTexts[$Path].Contains($Text) | Should-BeTrue
+    }
+    It '<Path> does not hold the text <Text>' -ForEach @(
+      @{ Path = 'CLAUDE.md'; Text = 'Write-HookState' },
+      @{ Path = 'CLAUDE.md'; Text = 'claude-verify-' },
+      @{ Path = 'docs/local-setup.md'; Text = 'Write-HookState' },
+      @{ Path = 'docs/local-setup.md'; Text = 'claude-verify-' }) {
+      $script:RoleTexts[$Path].Contains($Text) | Should-BeFalse
+    }
+  }
+
+  Context 'the executor prompt, the browser procedures, and the routing rule' {
+    BeforeAll {
+      $script:ExecutorText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/agents/executor.md')
+      $script:ReviewerPrompt = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/agents/reviewer.md')
+      $script:BrowserChecksText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/browser-checks.md')
+      $script:SpecText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/commands/spec.md')
+    }
+    It 'executor.md holds the text <Text>' -ForEach @(@{ Text = 'BLOCKED: environment' }, @{ Text = 'Search:' }, @{ Text = 'check tool' }) {
+      $script:ExecutorText.Contains($Text) | Should-BeTrue
+    }
+    It 'executor.md holds the definition of the base once' {
+      [regex]::Matches($script:ExecutorText, [regex]::Escape('git merge-base HEAD origin/develop')).Count | Should-Be 1
+    }
+    It '<File> does not hold the text <Text>' -ForEach @(
+      @{ File = 'executor'; Text = 'verify-stack.ps1 reset' }, @{ File = 'executor'; Text = 'localStorage.clear' },
+      @{ File = 'reviewer'; Text = 'verify-stack.ps1 reset' }, @{ File = 'reviewer'; Text = 'localStorage.clear' }) {
+      $source = if ($File -eq 'executor') { $script:ExecutorText } else { $script:ReviewerPrompt }
+      $source.Contains($Text) | Should-BeFalse
+    }
+    It 'browser-checks.md has the heading <Heading>' -ForEach @(@{ Heading = '## Executor' }, @{ Heading = '## Reviewer' }) {
+      [regex]::IsMatch($script:BrowserChecksText, "(?m)^$([regex]::Escape($Heading))\s*$") | Should-BeTrue
+    }
+    It 'spec.md holds the routing text for open MINOR [CODE] findings' {
+      $script:SpecText.Contains('open MINOR [CODE]') | Should-BeTrue
+    }
   }
 }

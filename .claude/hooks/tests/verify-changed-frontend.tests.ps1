@@ -12,7 +12,8 @@
 # - A project without node_modules: a stop with web files in frontend/ and keycloak-theme/ and no keycloak-theme/node_modules
 #   lints and formats only frontend/ and reports its lint failure; the failure is stored as the result of the tree, so a second
 #   stop prints nothing; a passing lint stores no result. With the early return for any missing project in a copy of the
-#   stage, the same stop reports nothing (proof).
+#   stage, the same stop reports no lint failure (proof). A project without node_modules makes the stop exit 2 with a
+#   missing line.
 # Covers: .claude/hooks/verify-changed.ps1, .claude/hooks/checkout-helpers.ps1, .claude/hooks/command-line-batches.ps1, .claude/hooks/cleanup-changed.ps1, .claude/hooks/record-turn-start.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/area-verification.ps1, .claude/run-helpers.ps1, .claude/format-changed.ps1
 
 Describe 'verify-changed.ps1' {
@@ -182,6 +183,24 @@ Describe 'verify-changed.ps1' {
       $script:PassResult = Invoke-Hook $repo
       $script:PassStored = Read-StoredResult $repo 'frontend' 'verify'
 
+      $script:MissingLine = 'keycloak-theme/node_modules is missing: run npm ci in keycloak-theme'
+      $repo = New-TwoProjectRepo 'theme-only'
+      git -C $repo checkout -- backend frontend
+      $themeLog = Join-Path $TestDrive 'theme-only.log'
+      New-Item -ItemType File $themeLog | Out-Null
+      try {
+        $env:FAKE_LOG = $themeLog
+        $script:ThemeOnlyFirst = Invoke-Hook $repo 'theme1'
+        $script:ThemeOnlyStored = Read-StoredResult $repo 'frontend' 'verify'
+        $script:ThemeOnlyNpm = @(Get-Content $themeLog | Where-Object { $_ -like 'npm *' })
+        $script:ThemeOnlySecond = Invoke-Hook $repo 'theme2'
+        New-Item -ItemType Directory -Force (Join-Path $repo 'keycloak-theme/node_modules') | Out-Null
+        $script:ThemeOnlyThird = Invoke-Hook $repo 'theme3'
+        $script:ThemeOnlyLog = @(Get-Content $themeLog)
+      } finally {
+        Remove-Item Env:FAKE_LOG -ErrorAction SilentlyContinue
+      }
+
       $earlyReturn = New-ModifiedHooks 'early-unverified' 'area-verification.ps1' '-and ($Always -or $missing.Count -eq $projects.Count)' ''
       $repo = New-TwoProjectRepo 'two-projects-proof'
       git -C $repo checkout -- backend
@@ -195,6 +214,7 @@ Describe 'verify-changed.ps1' {
     It 'a stop with web files in both projects and no node_modules in keycloak-theme reports the lint failure of frontend' {
       $script:Partial.ExitCode | Should-Be 2
       $script:Partial.Output.Contains($script:LintLine) | Should-BeTrue
+      $script:Partial.Output.IndexOf($script:MissingLine) | Should-BeGreaterThan $script:Partial.Output.IndexOf($script:LintLine)
     }
     It 'that stop formats the frontend file and not the keycloak-theme file' {
       $script:PartialFormatted | Should-BeTrue
@@ -208,12 +228,27 @@ Describe 'verify-changed.ps1' {
       $script:PartialSecond.ExitCode | Should-Be 0
       Should-BeFalsy -Actual $script:PartialSecond.Output
     }
-    It 'a stop with a passing lint stores no result-frontend-verify.json' {
-      $script:PassResult.ExitCode | Should-Be 0
+    It 'a stop with a passing lint of frontend and no node_modules in keycloak-theme exits 2 with the missing line and stores no result' {
+      $script:PassResult.ExitCode | Should-Be 2
+      $script:PassResult.Output.Contains($script:MissingLine) | Should-BeTrue
       $script:PassStored | Should-BeNull
     }
-    It 'Proof: with the early return for any missing project, the same stop reports nothing' {
-      $script:EarlyProof.ExitCode | Should-Be 0
+    It 'a stop with only keycloak-theme files and no node_modules exits 2 with the missing line, stores no result, and calls no npm' {
+      $script:ThemeOnlyFirst.ExitCode | Should-Be 2
+      $script:ThemeOnlyFirst.Stderr.Contains($script:MissingLine) | Should-BeTrue
+      $script:ThemeOnlyStored | Should-BeNull
+      $script:ThemeOnlyNpm.Count | Should-Be 0
+    }
+    It 'a second stop at the same tree exits 2 with the same line' {
+      $script:ThemeOnlySecond.ExitCode | Should-Be 2
+      $script:ThemeOnlySecond.Stderr.Contains($script:MissingLine) | Should-BeTrue
+    }
+    It 'after node_modules exists, the next stop lints keycloak-theme' {
+      $script:ThemeOnlyThird.ExitCode | Should-Be 0
+      $script:ThemeOnlyLog | Should-ContainCollection 'npm run lint @ keycloak-theme'
+    }
+    It 'Proof: with the early return for any missing project, the same stop reports no lint failure' {
+      $script:EarlyProof.ExitCode | Should-Be 2
       $script:EarlyProof.Output.Contains($script:LintLine) | Should-BeFalse
     }
   }

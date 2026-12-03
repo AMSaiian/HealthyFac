@@ -1,6 +1,6 @@
 #Requires -Version 7
 # Cases of .claude/tests/run-pester.ps1: a passing and a failing file, a missing Pester version, a missing path, a
-# file without a test, a -Name filter, the classic Should form, an undefined variable, -Data, and no result files.
+# file without a test, a -Name filter, the classic Should form, an undefined variable, -Data, and no result files (also the ignore line for testResults.xml).
 # Covers: .claude/tests/run-pester.ps1, .claude/tests/test-helpers.ps1
 
 Describe 'run-pester.ps1' {
@@ -137,6 +137,10 @@ Describe 'run-pester.ps1' {
     }
     It 'writes no coverage.xml' {
       (Test-Path (Join-Path $TestDrive 'coverage.xml')) | Should-BeFalse
+    }
+    It 'the repo ignores testResults.xml' {
+      git -C (git -C $PSScriptRoot rev-parse --show-toplevel) check-ignore -q testResults.xml
+      $LASTEXITCODE | Should-Be 0
     }
   }
 }

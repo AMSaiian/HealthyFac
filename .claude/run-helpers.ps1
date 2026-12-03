@@ -81,6 +81,10 @@ function Invoke-ToolSuites([string] $Repo, [string[]] $Suites, [string] $LogPref
   [pscustomobject]@{ Lines = $lines; Failure = $failure }
 }
 
+# The kind text of each result mode (the first words of the last line of a run, and the kind of a stored result), defined
+# once for Write-RunResult, Invoke-ToolingRun, run-tests.ps1, and Write-CaseResult of the tests.
+$script:RunResultKinds = @{ full = 'Full run'; affected = 'Affected run'; filtered = 'Filtered run'; verify = 'Verification' }
+
 # Stores the result of a run script in <git dir>/claude-runs/result-<area>-<mode>.json (each worktree has its own git
 # directory). Mode is "full" (run-area.ps1), "affected" (run-tests.ps1 -Changed), "filtered" (run-tests.ps1 -Feature or
 # -Project), or "verify" (the verification stage); Status is "pass" or "fail".
@@ -88,7 +92,7 @@ function Write-RunResult([string] $Repo, [ValidateSet('full', 'affected', 'filte
   $folder = Get-GitStatePath $Repo 'claude-runs'
   New-Item -ItemType Directory -Force $folder | Out-Null
   [ordered]@{
-    kind = @{ full = 'Full run'; affected = 'Affected run'; filtered = 'Filtered run'; verify = 'Verification' }[$Mode]
+    kind = $script:RunResultKinds[$Mode]
     area = $Area
     tree = $Tree
     status = $Status
@@ -110,27 +114,30 @@ function Get-RunResults([string] $Repo) {
 # full), and IsSatisfied. An unchanged area needs no run. In the last cycle a changed backend or frontend area needs a
 # full run (satisfied by a passed Full run of the current tree); every other changed area needs an affected run
 # (satisfied by a passed Full run or Affected run of the current tree). A Filtered run and a Verification never satisfy a need.
+# Command is the command that satisfies the need ($null for none).
 function Get-AreaRunNeeds([string] $Repo, [string] $Base, [bool] $IsLastCycle) {
   $results = @(Get-RunResults $Repo)
   foreach ($area in 'backend', 'frontend', 'tooling') {
     $tree = Get-TreeId -Repo $Repo -Area $area
     $isChanged = $tree -ne (Get-TreeId -Repo $Repo -Area $area -Ref $Base)
     $need = if (-not $isChanged) { 'none' } elseif ($IsLastCycle -and $area -ne 'tooling') { 'full' } else { 'affected' }
-    $acceptedKinds = if ($need -eq 'full') { @('Full run') } else { @('Full run', 'Affected run') }
+    $acceptedKinds = if ($need -eq 'full') { @($script:RunResultKinds.full) } else { @($script:RunResultKinds.full, $script:RunResultKinds.affected) }
+    $command = switch ($need) {
+      'full' { "pwsh .claude/run-area.ps1 -Area $area" }
+      'affected' { "pwsh .claude/run-tests.ps1 -Area $area -Changed" }
+      default { $null }
+    }
     $isSatisfied = $need -eq 'none' -or @($results | Where-Object {
         $_.area -eq $area -and $_.status -eq 'pass' -and $_.tree -eq $tree -and $_.kind -in $acceptedKinds }).Count -gt 0
-    [pscustomobject]@{ Area = $area; Tree = $tree; IsChanged = $isChanged; Need = $need; IsSatisfied = $isSatisfied }
+    [pscustomobject]@{ Area = $area; Tree = $tree; IsChanged = $isChanged; Need = $need; IsSatisfied = $isSatisfied; Command = $command }
   }
 }
 
 # The problem lines of the needs that no stored result satisfies (check-handoff.ps1 prints them).
 function Get-RunNeedProblems([int] $Cycle, [object[]] $Needs) {
   foreach ($need in @($Needs | Where-Object { -not $_.IsSatisfied })) {
-    if ($need.Need -eq 'full') {
-      "Cycle ${Cycle}: the $($need.Area) area changed, but no passed full run has the current tree $($need.Tree). Run pwsh .claude/run-area.ps1 -Area $($need.Area)."
-    } else {
-      "Cycle ${Cycle}: the $($need.Area) area changed, but no passed run has the current tree $($need.Tree). Run pwsh .claude/run-tests.ps1 -Area $($need.Area) -Changed."
-    }
+    $runText = if ($need.Need -eq 'full') { 'full run' } else { 'run' }
+    "Cycle ${Cycle}: the $($need.Area) area changed, but no passed $runText has the current tree $($need.Tree). Run $($need.Command)."
   }
 }
 
@@ -187,7 +194,7 @@ function Invoke-ToolingRun([string] $Repo, [string] $Area, [string[]] $Paths, [V
   $failure = $run.Failure
   if (-not $failure -and (Get-TreeId -Repo $Repo -Area $Area) -ne $treeBefore) { $failure = 'the tree changed during the run' }
   $names = if ($suites.Count -gt 0) { @($suites | ForEach-Object { Split-Path $_ -Leaf }) -join ', ' } else { 'none' }
-  $kind = if ($Mode -eq 'full') { 'Full run' } else { 'Affected run' }
+  $kind = $script:RunResultKinds[$Mode]
   [pscustomobject]@{
     Lines = $run.Lines; Failure = $failure; Tree = $treeBefore
     LastLine = "$kind ${Area}: tree $treeBefore; suites $names -> passed"

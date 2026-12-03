@@ -97,6 +97,11 @@ Describe 'run-helpers.ps1 run needs' {
   It 'a result of another tree does not satisfy a need' { $script:Stale['backend'].IsSatisfied | Should-BeFalse }
   It 'a failed result does not satisfy a need' { $script:Failed['backend'].IsSatisfied | Should-BeFalse }
   It 'a result file that is no JSON counts as no result' { $script:Broken['backend'].IsSatisfied | Should-BeFalse }
+  It 'a missing need holds the command that satisfies it' {
+    $script:Bare['backend'].Command | Should-Be 'pwsh .claude/run-area.ps1 -Area backend'
+    $script:Bare['tooling'].Command | Should-Be 'pwsh .claude/run-tests.ps1 -Area tooling -Changed'
+    Should-BeNull -Actual $script:Bare['frontend'].Command
+  }
   It 'Get-RunNeedProblems gives one line for each unsatisfied need, as check-handoff.ps1 prints it today' {
     $script:Problems.Count | Should-Be 2
     $script:Problems[0] | Should-Be "Cycle 3: the backend area changed, but no passed full run has the current tree $($script:BackendTree). Run pwsh .claude/run-area.ps1 -Area backend."
