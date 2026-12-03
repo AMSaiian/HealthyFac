@@ -7,8 +7,8 @@
 # - A mapped backend path runs the integration command of its feature (one --filter-trait); an unmapped path selects every
 #   feature; -Kind unit starts no integration command; -Feature; -Project.
 # - A frontend path of a feature gives --include and HF_TEST_TAGS; a shared/ path gives neither; a feature without frontend
-#   globs starts no command; a keycloak-theme path adds its lint and its test.
-# Covers: .claude/run-tests.ps1, .claude/hooks/checkout-helpers.ps1, .claude/format-changed.ps1, .claude/run-area.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/command-line-batches.ps1, .claude/run-helpers.ps1, .claude/plan-sections.ps1
+#   globs starts no command; a keycloak-theme path adds its lint (in the verification stage) and its test; a failed lint stops the run.
+# Covers: .claude/run-tests.ps1, .claude/hooks/checkout-helpers.ps1, .claude/format-changed.ps1, .claude/run-area.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/command-line-batches.ps1, .claude/run-helpers.ps1, .claude/plan-sections.ps1, .claude/hooks/area-verification.ps1
 param([string] $ScriptsDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')))
 
 Describe 'run-tests.ps1' {
@@ -35,7 +35,7 @@ Describe 'run-tests.ps1' {
     }
     It 'a mapped backend path runs the integration command of its feature and prints the Affected run line' {
       $script:MappedRun.Exit | Should-Be 0
-      $script:MappedRun.Last | Should-Be "Affected run backend: tree $($script:MappedTree); features Alpha; build, integration+API command -> 7 passed, 0 failed"
+      $script:MappedRun.Last | Should-Be "Affected run backend: tree $($script:MappedTree); features Alpha; verification, integration+API command -> 7 passed, 0 failed"
     }
     It 'a mapped path passes --filter-trait of its feature only' {
       @($script:MappedRun.Log | Where-Object { $_ -like 'dotnet test*--filter-trait Feature=Alpha*' }).Count | Should-Be 1
@@ -84,6 +84,7 @@ Describe 'run-tests.ps1' {
       $themeFailRepo = New-TestsRepo 'rt-theme-fail' @('keycloak-theme/src/x.ts', 'frontend/src/app/alpha/y.ts')
       $script:ThemeFail = Invoke-Tests $ScriptsDir $themeFailRepo @('-Area', 'frontend', '-Changed') @{ FAKE_NPM_FAIL = 'run lint' }
       $script:ThemeFailResult = Read-StoredResult $themeFailRepo 'frontend' 'affected'
+      $script:NoFormatRun = Invoke-Tests $ScriptsDir (New-TestsRepo 'rt-noformat' @('src/Alpha/a.cs')) @('-Area', 'backend', '-Kind', 'unit', '-Changed', '-NoFormat')
       $script:PlainFrontend = Invoke-Tests $ScriptsDir (New-TestsRepo 'rt-theme-none' @('frontend/src/app/alpha/x.ts')) @('-Area', 'frontend', '-Changed')
     }
     It 'a frontend path of a feature gives --include of its folder and HF_TEST_TAGS' {
@@ -99,17 +100,31 @@ Describe 'run-tests.ps1' {
     It 'a feature without frontend globs starts no frontend command' {
       $script:NoFrontendRun.Exit | Should-Be 0
       @($script:NoFrontendRun.Log | Where-Object { $_ -like 'npx ng test*' }).Count | Should-Be 0
-      $script:NoFrontendRun.Last | Should-BeLikeString 'Filtered run frontend: tree *; features Beta; no frontend tests -> 0 passed, 0 failed'
+      $script:NoFrontendRun.Last | Should-BeLikeString 'Filtered run frontend: tree *; features Beta; verification, no frontend tests -> 0 passed, 0 failed'
     }
     It 'a changed keycloak-theme path runs npm run lint and npm test in keycloak-theme/ after ng test' {
       $script:ThemeRun.Exit | Should-Be 0
-      ($script:ThemeRun.Log -join '|') | Should-BeLikeString '*npx ng test*|npm run lint @ keycloak-theme|npm test @ keycloak-theme*'
-      $script:ThemeRun.Last | Should-BeLikeString '*keycloak-theme lint, keycloak-theme test*'
+      ($script:ThemeRun.Log -join '|') | Should-BeLikeString '*npm run lint @ keycloak-theme*npx ng test*|npm test @ keycloak-theme*'
+      $script:ThemeRun.Last | Should-BeLikeString '*verification, ng test, keycloak-theme test*'
     }
-    It 'a failing npm run lint in keycloak-theme/ prints RUN FAILED frontend and stores no pass' {
+    It 'a failing npm run lint prints the verification line before ng test and stores no pass' {
       $script:ThemeFail.Exit | Should-Be 1
-      $script:ThemeFail.Last | Should-Be 'RUN FAILED frontend: keycloak-theme lint failed'
+      $script:ThemeFail.Last | Should-BeLikeString 'RUN FAILED frontend: verification failed (* problems)'
+      $script:ThemeFail.Log | Should-NotContainCollection 'npx ng test --watch=false --include src/app/alpha @ frontend'
       $script:ThemeFailResult.status | Should-Be 'fail'
+    }
+    It 'a frontend -Changed run logs npm run lint @ frontend before ng test' {
+      ($script:FrontendRun.Log -join '|') | Should-BeLikeString '*npm run lint @ frontend*npx ng test*'
+    }
+    It 'a backend run starts exactly one dotnet build' {
+      @($script:MappedRun.Log | Where-Object { $_ -eq 'dotnet build' }).Count | Should-Be 1
+    }
+    It 'a run calls the format script with the changed file by default' {
+      $script:MappedRun.Log | Should-ContainCollection 'format src/Alpha/a.cs'
+    }
+    It '-NoFormat calls no format script' {
+      $script:NoFormatRun.Exit | Should-Be 0
+      @($script:NoFormatRun.Log | Where-Object { $_ -like 'format *' }).Count | Should-Be 0
     }
     It 'a change only under frontend/ runs no keycloak command' {
       $script:PlainFrontend.Exit | Should-Be 0

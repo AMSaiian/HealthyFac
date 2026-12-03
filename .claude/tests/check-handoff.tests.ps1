@@ -155,6 +155,7 @@ Describe 'check-handoff.ps1' {
       Add-Content (Join-Path $planWide.Folder 'plan.md') @('', '## Deviations', '', '*   Steps 1-2: Added src/extra.cs because the helper was missing.')
       $script:PlanWide = Invoke-Handoff $ScriptsDir $planWide
       $script:NonAscii = Invoke-Handoff $ScriptsDir (New-HandoffCase $ScriptsDir 'ho-non-ascii' @{ ExtraFile = 'src/Résumé-ü.cs'; DeviationFile = 'src/Résumé-ü.cs' })
+      $script:NonAsciiFiles = Invoke-Handoff $ScriptsDir (New-HandoffCase $ScriptsDir 'ho-non-ascii-files' @{ ExtraFile = 'src/Résumé-ü.cs'; StepFile = 'src/Résumé-ü.cs' })
       $script:DevProof = Invoke-Handoff $ScriptsDir (New-HandoffCase $ScriptsDir 'ho-dev-proof' @{ DeviationProof = $true })
       $script:DevDone = Invoke-Handoff $ScriptsDir (New-HandoffCase $ScriptsDir 'ho-dev-done' @{ DeviationDone = $true })
     }
@@ -167,6 +168,10 @@ Describe 'check-handoff.ps1' {
     It 'a changed file in a Deviations entry passes' {
       $script:Logged.Exit | Should-Be 0
       $script:Logged.Output.Count | Should-Be 0
+    }
+    It 'a changed file with a non-ASCII name that a Files: line names passes' {
+      $script:NonAsciiFiles.Exit | Should-Be 0
+      $script:NonAsciiFiles.Output.Count | Should-Be 0
     }
     It 'a changed file with a non-ASCII name that a Deviations entry names passes' {
       $script:NonAscii.Exit | Should-Be 0

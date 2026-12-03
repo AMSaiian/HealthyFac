@@ -7,7 +7,7 @@
 #   hook, the same lint line is lost (proof).
 # - Failed step keeps its tree: after a lint failure, the next stop formats the same files again. When a failed step
 #   saves its tree in a copy of the hook, the next stop skips its files (proof).
-# Covers: .claude/hooks/verify-changed.ps1, .claude/hooks/checkout-helpers.ps1, .claude/hooks/command-line-batches.ps1, .claude/hooks/cleanup-changed.ps1, .claude/hooks/record-turn-start.ps1, .claude/tests/test-helpers.ps1
+# Covers: .claude/hooks/verify-changed.ps1, .claude/hooks/checkout-helpers.ps1, .claude/hooks/command-line-batches.ps1, .claude/hooks/cleanup-changed.ps1, .claude/hooks/record-turn-start.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/area-verification.ps1, .claude/run-helpers.ps1
 
 Describe 'verify-changed.ps1' {
   BeforeAll {

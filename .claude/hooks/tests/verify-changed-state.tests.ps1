@@ -3,10 +3,10 @@
 #
 # Cases:
 # - Step state as a tree: after a clean stop, the next stop cleans only the files changed since then. Without the saved
-#   step tree in a copy of the hook, the next stop cleans the unchanged file again (proof). After a run script wrote the
-#   backend state of the tree, the hook cleans and builds nothing; a later edit of a backend file makes it clean that
+#   step tree in a copy of the hook, the next stop cleans the unchanged file again (proof). After the backend state of the
+#   tree was saved (Save-StepState), the hook cleans and builds nothing; a later edit of a backend file makes it clean that
 #   file again.
-# Covers: .claude/hooks/verify-changed.ps1, .claude/hooks/checkout-helpers.ps1, .claude/hooks/command-line-batches.ps1, .claude/hooks/cleanup-changed.ps1, .claude/hooks/record-turn-start.ps1, .claude/tests/test-helpers.ps1
+# Covers: .claude/hooks/verify-changed.ps1, .claude/hooks/checkout-helpers.ps1, .claude/hooks/command-line-batches.ps1, .claude/hooks/cleanup-changed.ps1, .claude/hooks/record-turn-start.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/area-verification.ps1, .claude/run-helpers.ps1
 
 Describe 'verify-changed.ps1' {
   BeforeAll {
@@ -52,7 +52,7 @@ Describe 'verify-changed.ps1' {
     It 'Proof: without the saved step tree, the next stop cleans the unchanged file again' {
       $script:ProofA | Should-Be 2
     }
-    It 'After a run script wrote the backend state of the tree, the hook cleans and builds nothing' {
+    It 'After the backend state of the tree was saved, the hook cleans and builds nothing' {
       $script:RunA | Should-Be 0
       $script:RunB | Should-Be 0
     }

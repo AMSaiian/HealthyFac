@@ -1,14 +1,14 @@
 #Requires -Version 7
 # Deterministic check of what the Stop hook (verify-changed.ps1) reports from the build: the SARIF diagnostics of the
-# changed files, the named index arguments, and the build text. A fake dotnet writes the build output.
+# changed files, and the build text. A fake dotnet writes the build output.
 #
 # Cases:
 # - Stop hook reads SARIF: the hook reports the SARIF warning of a changed file, also when the build compiles nothing, and
-#   no warning of an unchanged file; it reports a named index argument of a changed file; a failed build reports the
+#   no warning of an unchanged file; a failed build reports the
 #   error of an unchanged file; it ignores the old SARIF file of a project that MSBuild skipped.
 # - Stop hook build text: an NU1903 text warning does not block the stop; an MSB error of a failed build is reported; a
 #   changed .targets file starts the build.
-# Covers: .claude/hooks/verify-changed.ps1, .claude/hooks/checkout-helpers.ps1, .claude/hooks/command-line-batches.ps1, .claude/hooks/cleanup-changed.ps1, .claude/hooks/record-turn-start.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/tests/sarif/*
+# Covers: .claude/hooks/verify-changed.ps1, .claude/hooks/checkout-helpers.ps1, .claude/hooks/command-line-batches.ps1, .claude/hooks/cleanup-changed.ps1, .claude/hooks/record-turn-start.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/tests/sarif/*, .claude/hooks/area-verification.ps1, .claude/run-helpers.ps1
 
 Describe 'verify-changed.ps1' {
   BeforeAll {
@@ -49,10 +49,6 @@ Describe 'verify-changed.ps1' {
         (New-SarifResult $repoUri 'CS0219' 'warning' 'A.cs' 3), (New-SarifResult $repoUri 'CS0168' 'warning' 'Z.cs' 4))
       $script:SarifResult = Invoke-HookWithEnvironment $repo @{ FAKE_DOTNET_BUILD = '1' }
 
-      $repo = New-TestRepo 'hook-named-index'
-      'namespace Test; public class A { int M(int[] list) => list[index: 0]; }' | Set-Content (Join-Path $repo 'backend/App/A.cs')
-      $script:NamedResult = Invoke-HookWithEnvironment $repo @{ FAKE_DOTNET_BUILD = '1' }
-
       $repo = New-TestRepo 'hook-sarif-failed'
       $sarifObj = Join-Path $repo 'artifacts/claude-verify/obj/App'
       New-Item -ItemType Directory -Force $sarifObj | Out-Null
@@ -79,14 +75,6 @@ Describe 'verify-changed.ps1' {
     }
     It 'The hook reports no SARIF warning of an unchanged file' {
       $script:SarifResult.Output.Contains('Z.cs') | Should-BeFalse
-    }
-    It 'The hook reports a named index argument of a changed file' {
-      $script:NamedResult.ExitCode | Should-Be 2
-      $script:NamedResult.Output.Contains('backend/App/A.cs(1,') | Should-BeTrue
-      $script:NamedResult.Output.Contains('error NAMED_INDEX:') | Should-BeTrue
-    }
-    It 'The hook reports no named index argument of a file without one' {
-      $script:NamedResult.Output.Contains('B.cs') | Should-BeFalse
     }
     It 'A failed build reports the warning of a changed file and the error of an unchanged file' {
       $script:FailedResult.ExitCode | Should-Be 2

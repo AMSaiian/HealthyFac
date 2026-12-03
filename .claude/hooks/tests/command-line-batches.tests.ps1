@@ -4,7 +4,7 @@
 # Cases:
 # - Long file lists: with 400 changed files in each area (longer than one command line), the hook passes, and the
 #   cleanup and Prettier change every file. The proofs pass the whole list to jb or Prettier on one command line.
-# Covers: .claude/hooks/command-line-batches.ps1, .claude/hooks/verify-changed.ps1, .claude/hooks/cleanup-changed.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/checkout-helpers.ps1
+# Covers: .claude/hooks/command-line-batches.ps1, .claude/hooks/verify-changed.ps1, .claude/hooks/cleanup-changed.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/checkout-helpers.ps1, .claude/hooks/area-verification.ps1, .claude/run-helpers.ps1
 
 Describe 'command-line-batches.ps1' {
   BeforeAll {

@@ -10,7 +10,7 @@
 #   A SubagentStop of the reviewer subagent does nothing; the same SubagentStop of the executor runs the cleanup.
 # - Executor in flight: a Stop of the main session with an executor subagent in background_tasks does nothing; the same
 #   Stop with only a shell task in flight runs the cleanup.
-# Covers: .claude/hooks/verify-changed.ps1, .claude/hooks/checkout-helpers.ps1, .claude/hooks/command-line-batches.ps1, .claude/hooks/cleanup-changed.ps1, .claude/hooks/record-turn-start.ps1, .claude/tests/test-helpers.ps1
+# Covers: .claude/hooks/verify-changed.ps1, .claude/hooks/checkout-helpers.ps1, .claude/hooks/command-line-batches.ps1, .claude/hooks/cleanup-changed.ps1, .claude/hooks/record-turn-start.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/area-verification.ps1, .claude/run-helpers.ps1
 
 Describe 'verify-changed.ps1' {
   BeforeAll {

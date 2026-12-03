@@ -3,8 +3,7 @@
 # warnings and errors in those files back to the agent that stops. The diagnostics come from the SARIF files of the
 # build (Get-SarifDiagnostics), so a changed file of a project that MSBuild skipped as up to date still reports its
 # warnings. Build text warnings (NU and MSB) are left out; restore and MSBuild errors count. A line over
-# max_line_length is the build warning S103 (backend/SonarLint.xml). It also reports a named index argument
-# (NAMED_INDEX, Get-NamedIndexArguments). Exit code 2 blocks the stop and sends stderr to
+# max_line_length is the build warning S103 (backend/SonarLint.xml). Exit code 2 blocks the stop and sends stderr to
 # that agent, so a subagent fixes its own diagnostics before it reports to the main session.
 # The hook uses git only. It verifies the checkout (the main one or a git worktree) that holds this script file:
 # "git -C <script folder> rev-parse --show-toplevel". Claude Code runs the script of the project root in which the
@@ -17,8 +16,7 @@
 # paths of "git diff --name-only <that tree> <current tree>" that match its patterns, so uncommitted changes that an
 # earlier stop verified do not trigger a new run. Without a state tree (or when git gc pruned it), they are the files
 # changed since HEAD plus the untracked files. A failed step keeps its old tree, so the next stop checks every file that
-# changed since its last clean run again. A passing run of run-area.ps1 or run-tests.ps1 writes the state of its area too
-# (Write-HookState), so the hook skips what the run verified. Limit: sessions that share one checkout share this state and these files.
+# changed since its last clean run again. Limit: sessions that share one checkout share this state and these files.
 # Give each session its own worktree to separate them.
 # One verification or cleanup per checkout runs at a time (named mutex), and the cleanup never overwrites a file
 # that another writer changed or deleted during the run (cleanup-changed.ps1).
@@ -34,7 +32,7 @@
 # its half-done edits would report them to the spec writer, which must not fix them.
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot 'checkout-helpers.ps1')
+. (Join-Path $PSScriptRoot 'area-verification.ps1')
 . (Join-Path $PSScriptRoot 'command-line-batches.ps1')
 
 $hookInput = try { [Console]::In.ReadToEnd() | ConvertFrom-Json } catch { $null }
@@ -102,7 +100,7 @@ function Invoke-Verification([string] $repo, [string] $currentTree) {
   if (-not $hasLock) {
     $lock.Dispose()
     $result.Notice = "Verification of $repo skipped: another run held the lock for " +
-      "$($lockWait.TotalSeconds) seconds. The next stop checks the files again."
+      "$($script:VerificationLockWait.TotalSeconds) seconds. The next stop checks the files again."
     $result.IsSkipped = $true
     return $result
   }
@@ -135,7 +133,7 @@ function Invoke-Verification([string] $repo, [string] $currentTree) {
     $sinceArguments = if ($buildFailed) { @{ Since = $buildStartedAt } } else { @{} }
     $sarifRoot = Join-Path $artifacts 'obj'
     $diagnostics = @(Get-SarifDiagnostics -Repo $repo -Root $sarifRoot -BuildOutput $output -BuildOutputLevel error `
-        -Files $touched @sinceArguments)
+        -Files $touched -OnlyBuildOutput:($touched.Count -eq 0) @sinceArguments)
     if ($buildFailed) {
       # A failed build reports the errors of every file (a changed signature breaks a caller in an unchanged file) and
       # the warnings of the changed files.
@@ -144,8 +142,7 @@ function Invoke-Verification([string] $repo, [string] $currentTree) {
     }
 
     if ($buildFailed -and $diagnostics.Count -eq 0) { $diagnostics = @($output | Select-Object -Last 20) }
-    $namedIndexes = @(Get-NamedIndexArguments -Repo $repo -Files $touchedCode)
-    $result.Problems = @($diagnostics + $namedIndexes)
+    $result.Problems = @($diagnostics)
     return $result
   }
   finally {
@@ -179,7 +176,7 @@ $outerLock = New-AreaMutex $worktree 'backend'
 $hasOuterLock = try { $outerLock.WaitOne($script:VerificationLockWait) } catch [Threading.AbandonedMutexException] { $true }
 if (-not $hasOuterLock) {
   $outerLock.Dispose()
-  Write-Output "Verification of $worktree skipped: another run held the lock for 480 seconds. The next stop checks the files again."
+  Write-Output "Verification of $worktree skipped: another run held the lock for $($script:VerificationLockWait.TotalSeconds) seconds. The next stop checks the files again."
   exit 0
 }
 try {
@@ -207,7 +204,7 @@ $results | Where-Object Notice | ForEach-Object { Write-Output $_.Notice }
 if ($failed.Count -eq 0) { exit 0 }
 
 $report = @(
-  'The build, the named index check, or the frontend lint reports problems in the changed files of the checkout. ' +
+  'The build or the frontend lint reports problems in the changed files of the checkout. ' +
     'Fix every item before you finish.'
   foreach ($result in $failed) {
     "Changed files in $($result.Repo):"

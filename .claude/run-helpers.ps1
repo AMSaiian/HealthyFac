@@ -1,8 +1,10 @@
 #Requires -Version 7
-# run-helpers.ps1 - dot-sourced by run-area.ps1, run-tests.ps1, and check-handoff.ps1: the helpers of the run scripts. The
-# run results (Write-RunResult, Get-RunResults), the passed count and the failed tests of a command (Get-PassedCount,
+# run-helpers.ps1 - dot-sourced by hooks/area-verification.ps1 (so by run-area.ps1, run-tests.ps1, and verify-changed.ps1) and by
+# check-handoff.ps1: the helpers of the run scripts. The run results (Write-RunResult, Get-RunResults), the run need of the
+# areas (Get-AreaRunNeeds, Get-RunNeedProblems), the passed count and the failed tests of a command (Get-PassedCount,
 # Get-FailedTests), the test module constants, Invoke-RunCommand, the tool tests that the changed paths select
-# (Get-PesterCovers, Get-ToolSuites, Invoke-ToolSuites), and Invoke-ToolingRun. It loads hooks/checkout-helpers.ps1 itself.
+# (Get-PesterCovers, Get-ToolSuites, Invoke-ToolSuites), Invoke-ToolingRun, and the run lock of an area (Enter-RunLock,
+# Remove-RunLock, Stop-Lock). It loads hooks/checkout-helpers.ps1 itself.
 . (Join-Path $PSScriptRoot 'hooks/checkout-helpers.ps1')
 
 # The entries of the "# Covers: <path or glob>[, <path or glob>...]" line of a Pester test file, or $null when the file has
@@ -154,11 +156,9 @@ $script:IntegrationParallelModules = 4
 
 # Runs one command of a run script in its folder and writes its output to $Log. It returns an object with Lines (what the
 # run script prints, in order: "<label>: passed|failed (exit <n>) -> <count> passed|no test count; log <path>", and for
-# a failing command the failed tests; for a failing build also its SARIF diagnostics, errors first, before the failed
-# tests), ExitCode, Count (the passed count or $null), and Output (the log lines without ANSI codes).
+# a failing command the failed tests), ExitCode, Count (the passed count or $null), and Output (the log lines without ANSI codes).
 function Invoke-RunCommand([string] $Repo, [string] $Label, [string] $Folder, [string] $Tool, [string[]] $Arguments,
   [string] $Log) {
-  $startedAt = [DateTime]::UtcNow
   Push-Location (Join-Path $Repo $Folder)
   try {
     & $Tool @Arguments *> $Log
@@ -171,11 +171,6 @@ function Invoke-RunCommand([string] $Repo, [string] $Label, [string] $Folder, [s
   $result = if ($exitCode -eq 0) { 'passed' } else { 'failed' }
   $lines = [Collections.Generic.List[string]]::new()
   $lines.Add("${Label}: $result (exit $exitCode) -> $countText; log $Log")
-  if ($Label -eq 'build' -and $exitCode -ne 0) {
-    $diagnostics = @(Get-SarifDiagnostics -Repo $Repo -Root (Join-Path $Repo 'backend') -BuildOutput $output -Since $startedAt)
-    foreach ($line in @($diagnostics | Where-Object { $_ -match ': error ' })) { $lines.Add($line) }
-    foreach ($line in @($diagnostics | Where-Object { $_ -notmatch ': error ' })) { $lines.Add($line) }
-  }
   if ($exitCode -ne 0) { foreach ($line in @(Get-FailedTests $output)) { $lines.Add($line) } }
   [pscustomobject]@{ Lines = $lines; ExitCode = $exitCode; Count = $count; Output = $output }
 }

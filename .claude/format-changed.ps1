@@ -1,7 +1,8 @@
 #Requires -Version 7
 # format-changed.ps1 - runs the formatters of the repo on the given files (repository-relative paths), as the Stop hook
 # does: the JetBrains cleanup for C# files (hooks/cleanup-changed.ps1) and Prettier for the files of the web projects.
-# run-area.ps1 and run-tests.ps1 call it before a run, so the tree of the run is the tree after the format step.
+# The verification stage (Invoke-AreaVerification) calls it as the format step of run-area.ps1 and run-tests.ps1, so the tree of
+# the run is the tree after the format step.
 # The script formats every given file on each call.
 # Output: the notes of a skipped or dropped cleanup ("Cleanup ..."), one per line. A web project without node_modules
 # is skipped without a note, as in the hook.

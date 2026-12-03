@@ -1,6 +1,6 @@
 #Requires -Version 7
 # Deterministic check that the maximumLineLength of backend/SonarLint.xml equals max_line_length of .editorconfig.
-# Covers: .claude/hooks/verify-changed.ps1, .claude/hooks/cleanup-changed.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/checkout-helpers.ps1, .claude/hooks/command-line-batches.ps1
+# Covers: .claude/hooks/verify-changed.ps1, .claude/hooks/cleanup-changed.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/checkout-helpers.ps1, .claude/hooks/command-line-batches.ps1, .claude/hooks/area-verification.ps1, .claude/run-helpers.ps1
 
 Describe 'line-length' {
   BeforeAll {

@@ -6,7 +6,7 @@
 # - The lock of a passed and of a failed run is gone; a run holds its lock file open, so no other process can delete it.
 # - A run while another run holds the lock file open fails at once, names the holder, and leaves the lock.
 # - A lock file that no run holds open (a dead process ID, an empty file) is stale: it does not block.
-# Covers: .claude/run-area.ps1, .claude/hooks/checkout-helpers.ps1, .claude/format-changed.ps1, .claude/tree-id.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/command-line-batches.ps1, .claude/run-helpers.ps1
+# Covers: .claude/run-area.ps1, .claude/hooks/checkout-helpers.ps1, .claude/format-changed.ps1, .claude/tree-id.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/command-line-batches.ps1, .claude/run-helpers.ps1, .claude/hooks/area-verification.ps1
 param([string] $ScriptsDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')))
 
 Describe 'run-area.ps1 lock' {
@@ -126,6 +126,23 @@ Describe 'run-area.ps1 lock' {
       $script:OpenRun.Last | Should-BeLikeString 'RUN FAILED backend: another run of backend is active*'
       $script:OpenLockExists | Should-BeTrue
       $script:OpenRun.Log | Should-NotContainCollection 'dotnet build'
+    }
+  }
+
+  Context 'the verification lock' {
+    BeforeAll {
+      $heldRepo = New-AreaRepo 'ra-verify-lock'
+      $holder = Start-MutexHolder $heldRepo 'backend'
+      try {
+        $script:HeldRun = Invoke-Area $ScriptsDir $heldRepo 'backend' @{} @('-LockWaitSeconds', '1')
+      } finally { Stop-MutexHolder $holder }
+      $script:HeldResult = Read-StoredResult $heldRepo 'backend' 'full'
+    }
+    It '-LockWaitSeconds 1 while another process holds the backend mutex ends with the verification lock line' {
+      $script:HeldRun.Exit | Should-Be 1
+      $script:HeldRun.Last | Should-Be 'RUN FAILED backend: the verification lock was held for 1 seconds'
+      $script:HeldRun.Log | Should-NotContainCollection 'dotnet build'
+      $script:HeldResult.status | Should-Be 'fail'
     }
   }
 }

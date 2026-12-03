@@ -1,7 +1,7 @@
 #Requires -Version 7
 # Cases of the tooling run (run-tests.ps1 -Area tooling -Changed) with Pester test files: the selection by the
 # `# Covers:` line, one process for each selected file, the failure line, and a repo that stays unchanged.
-# Covers: .claude/run-tests.ps1, .claude/run-area.ps1, .claude/hooks/checkout-helpers.ps1, .claude/tests/run-pester.ps1, .claude/tests/test-helpers.ps1, .claude/tests/covers-convention.tests.ps1, .claude/run-helpers.ps1, .claude/plan-sections.ps1
+# Covers: .claude/run-tests.ps1, .claude/run-area.ps1, .claude/hooks/checkout-helpers.ps1, .claude/tests/run-pester.ps1, .claude/tests/test-helpers.ps1, .claude/tests/covers-convention.tests.ps1, .claude/run-helpers.ps1, .claude/plan-sections.ps1, .claude/hooks/area-verification.ps1
 param([string] $ScriptsDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')))
 
 BeforeDiscovery {

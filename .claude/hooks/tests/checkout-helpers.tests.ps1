@@ -16,6 +16,11 @@ Describe 'checkout-helpers.ps1' {
     . (Join-Path $PSScriptRoot '../../tests/test-helpers.ps1')
     $script:CheckHandoff = Join-Path $PSScriptRoot '../../check-handoff.ps1'
 
+    # True for a line that lists the untracked files: ls-files with --others, or -o as a whole argument.
+    function Test-ListsOthers([string] $Line) {
+      $Line.Contains('ls-files') -and $Line -match "--others|(^|[\s'`"])-o([\s'`"]|$)"
+    }
+
     function New-AreaRepo([string] $Name) {
       $dir = Join-Path $TestDrive $Name
       New-Item -ItemType Directory -Force $dir | Out-Null
@@ -124,6 +129,44 @@ Describe 'checkout-helpers.ps1' {
     }
     It 'waits for the mutex 480 seconds' { $script:VerificationLockWait | Should-Be ([TimeSpan]::FromSeconds(480)) }
   }
+  Context 'the places of the functions' {
+    BeforeAll {
+
+      $claudeRoot = Join-Path $PSScriptRoot '../..'
+      $script:ScriptFiles = @(Get-ChildItem -LiteralPath $claudeRoot -Recurse -File -Filter '*.ps1' |
+          Where-Object { $_.FullName.Replace('\', '/') -notmatch '/tests/' } |
+          ForEach-Object { @{ Name = $_.Name; Text = (Get-Content -Raw -LiteralPath $_.FullName) } })
+      $script:RuleFiles = @(Get-ChildItem -LiteralPath (Join-Path $claudeRoot 'rules') -File |
+          ForEach-Object { @{ Name = $_.Name; Text = (Get-Content -Raw -LiteralPath $_.FullName) } })
+    }
+    It 'the scan of the untracked files matches <Text>' -ForEach @(
+      @{ Text = "@('ls-files', '-o', '--exclude-standard')" }, @{ Text = 'git ls-files -o --exclude-standard' }, @{ Text = 'git ls-files --others' }) {
+      (Test-ListsOthers $Text) | Should-BeTrue
+    }
+    It 'the scan of the untracked files does not match <Text>' -ForEach @(
+      @{ Text = "@('ls-files', '--', $path)" }, @{ Text = 'git diff --name-only -o x' }) {
+      (Test-ListsOthers $Text) | Should-BeFalse
+    }
+    It 'verify-changed.ps1 reads the lock wait from the one constant: no removed variable and no 480 in its texts' {
+      $text = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../verify-changed.ps1')
+      @([regex]::Matches($text, [regex]::Escape('$script:VerificationLockWait.TotalSeconds'))).Count | Should-Be 2
+      $text.Contains('$lockWait') | Should-BeFalse
+      $text.Contains('480') | Should-BeFalse
+    }
+    It '<Function> is defined in exactly 1 .ps1 file outside the tests folders, and not in checkout-helpers.ps1' -ForEach @(
+      @{ Function = 'Get-SarifDiagnostics' }, @{ Function = 'Write-RunResult' }, @{ Function = 'Invoke-RunCommand' }) {
+      $definitions = @($script:ScriptFiles | Where-Object { $_.Text -match "(?m)^function $Function\b" })
+      $definitions.Count | Should-Be 1
+      $definitions[0].Name | Should-NotBe 'checkout-helpers.ps1'
+    }
+    It 'no script outside the tests folders and no rule file holds <Text>' -ForEach @(
+      @{ Text = 'NAMED_INDEX' }, @{ Text = 'Get-NamedIndexArguments' }, @{ Text = 'Get-MaskedCSharp' }, @{ Text = 'Write-HookState' },
+      @{ Text = 'Hook check' }) {
+      $holders = @(@($script:ScriptFiles) + @($script:RuleFiles) | Where-Object { $_.Text.Contains($Text) } | ForEach-Object { $_.Name })
+      ($holders -join ', ') | Should-BeEmptyString
+    }
+  }
+
   Context 'Get-ChangedPaths' {
     BeforeAll {
       $changedRepo = New-AreaRepo 'changed-paths'
@@ -139,7 +182,7 @@ Describe 'checkout-helpers.ps1' {
           foreach ($line in Get-Content -LiteralPath $file.FullName) {
             if ($line.TrimStart().StartsWith('#')) { continue }
             if ($line.Contains('--name-only') -and -not $line.Contains('--diff-filter')) { "$($file.Name): $($line.Trim())" }
-            if ($line.Contains('ls-files') -and ($line.Contains('--others') -or $line.Contains(' -o '))) { "$($file.Name): $($line.Trim())" }
+            if (Test-ListsOthers $line) { "$($file.Name): $($line.Trim())" }
           }
         })
     }

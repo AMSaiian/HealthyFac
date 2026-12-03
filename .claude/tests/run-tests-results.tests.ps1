@@ -1,13 +1,13 @@
 #Requires -Version 7
-# Deterministic check of the stored results of run-tests.ps1 and run-area.ps1, of -ShowResults, and of the hook state after a
+# Deterministic check of the stored results of run-tests.ps1 and run-area.ps1, of -ShowResults, and of the Verification result of a
 # run. It builds throw-away git repositories and runs the real scripts with fake dotnet, npm, and npx commands.
 #
 # Cases:
 # - A passing and a failing run store their result (kind, tree, status, last line).
 # - -ShowResults prints one line for each stored result: current for the tree of the area now, stale after a change; it
 #   works with -Repo . from the root of the checkout.
-# - A passing backend run writes the hook state of the backend step; a warning, a named index argument, or a failure writes none.
-# Covers: .claude/run-tests.ps1, .claude/hooks/checkout-helpers.ps1, .claude/format-changed.ps1, .claude/run-area.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/command-line-batches.ps1, .claude/run-helpers.ps1, .claude/plan-sections.ps1
+# - A passing backend run stores a Verification result; a SARIF warning in a changed file fails the run before the tests.
+# Covers: .claude/run-tests.ps1, .claude/hooks/checkout-helpers.ps1, .claude/format-changed.ps1, .claude/run-area.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/command-line-batches.ps1, .claude/run-helpers.ps1, .claude/plan-sections.ps1, .claude/hooks/area-verification.ps1
 param([string] $ScriptsDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')))
 
 Describe 'run-tests.ps1 results' {
@@ -83,63 +83,55 @@ Describe 'run-tests.ps1 results' {
     }
   }
 
-  Context 'the hook state after a run' {
+  Context 'the verification result of a run' {
     BeforeAll {
       $stateRepo = New-StateRepo 'rt-state'
       $script:StateRun = Invoke-Tests $ScriptsDir $stateRepo @('-Area', 'backend', '-Kind', 'unit', '-Changed')
-      $statePath = Join-Path $stateRepo '.git/claude-verify-backend-tree.txt'
-      $script:StateExists = Test-Path $statePath
-      $script:StateTree = if ($script:StateExists) { (Get-Content $statePath -Raw).Trim() } else { '' }
-      $script:StateRepoTree = Get-TreeId -Repo $stateRepo
-
-      $stateFullRepo = New-StateRepo 'rt-state-full'
-      $null = Invoke-FullRun $ScriptsDir $stateFullRepo
-      $fullStatePath = Join-Path $stateFullRepo '.git/claude-verify-backend-tree.txt'
-      $script:FullStateExists = Test-Path $fullStatePath
-      $script:FullStateTree = if ($script:FullStateExists) { (Get-Content $fullStatePath -Raw).Trim() } else { '' }
-      $script:FullStateRepoTree = Get-TreeId -Repo $stateFullRepo
+      $script:VerifyResult = Read-StoredResult $stateRepo 'backend' 'verify'
+      $script:StateRepoTree = Get-TreeId -Repo $stateRepo -Area backend
 
       $warnRepo = New-StateRepo 'rt-state-warn'
       $script:WarnRun = Invoke-Tests $ScriptsDir $warnRepo @('-Area', 'backend', '-Kind', 'unit', '-Changed') @{ FAKE_BUILD_WARN = $warnRepo }
       $script:WarnResult = Read-StoredResult $warnRepo 'backend' 'affected'
-      $script:WarnStateExists = Test-Path (Join-Path $warnRepo '.git/claude-verify-backend-tree.txt')
-
-      $namedRepo = New-StateRepo 'rt-state-named'
-      Add-Content (Join-Path $namedRepo 'backend/App/A.cs') 'class B { int F(int[] list) => list[index: 0]; }'
-      $script:NamedRun = Invoke-Tests $ScriptsDir $namedRepo @('-Area', 'backend', '-Kind', 'unit', '-Changed')
-      $script:NamedResult = Read-StoredResult $namedRepo 'backend' 'affected'
-      $script:NamedStateExists = Test-Path (Join-Path $namedRepo '.git/claude-verify-backend-tree.txt')
 
       $stateFailRepo = New-StateRepo 'rt-state-fail'
-      $null = Invoke-Tests $ScriptsDir $stateFailRepo @('-Area', 'backend', '-Kind', 'unit', '-Changed') @{ FAKE_UNIT_FAIL = '1' }
-      $script:FailStateExists = Test-Path (Join-Path $stateFailRepo '.git/claude-verify-backend-tree.txt')
-    }
-    It 'a passing backend run-tests run writes the hook state of the backend step with the current tree' {
-      $script:StateRun.Exit | Should-Be 0
-      $script:StateExists | Should-BeTrue
-      $script:StateTree | Should-Be $script:StateRepoTree
-    }
-    It 'a passing run-area backend run writes the hook state too' {
-      $script:FullStateExists | Should-BeTrue
-      $script:FullStateTree | Should-Be $script:FullStateRepoTree
-    }
-    It 'a SARIF warning in a changed file prints Hook check: and writes no state; the run result stays pass' {
-      $script:WarnRun.Exit | Should-Be 0
-      @($script:WarnRun.Output | Where-Object { $_ -like 'Hook check: backend/App/A.cs(3,5): warning CS0219:*' }).Count | Should-Be 1
-      $script:WarnStateExists | Should-BeFalse
-      $script:WarnResult.status | Should-Be 'pass'
-      $script:WarnRun.Last | Should-BeLikeString 'Affected run backend:*'
-    }
-    It 'a named index argument in a changed file prints Hook check: and writes no backend state; the run result stays pass' {
-      $script:NamedRun.Exit | Should-Be 0
-      @($script:NamedRun.Output | Where-Object { $_ -like 'Hook check: backend/App/A.cs(*): error NAMED_INDEX:*' }).Count | Should-Be 1
-      $script:NamedStateExists | Should-BeFalse
-      $script:NamedResult.status | Should-Be 'pass'
-      $script:NamedRun.Last | Should-BeLikeString 'Affected run backend:*'
-    }
-    It 'a failing run writes no hook state' { $script:FailStateExists | Should-BeFalse }
-  }
+      $script:UnitFailRun = Invoke-Tests $ScriptsDir $stateFailRepo @('-Area', 'backend', '-Kind', 'unit', '-Changed') @{ FAKE_UNIT_FAIL = '1' }
+      $script:UnitFailVerify = Read-StoredResult $stateFailRepo 'backend' 'verify'
+      $script:UnitFailAffected = Read-StoredResult $stateFailRepo 'backend' 'affected'
 
+      $oldRepo = New-StateRepo 'rt-state-old'
+      $oldRoot = Join-Path $oldRepo 'backend/Old/obj/Debug'
+      New-Item -ItemType Directory -Force $oldRoot | Out-Null
+      $oldUri = 'file:///' + $oldRepo.Replace('\', '/') + '/backend/Old/B.cs'
+      @{ version = '2.1.0'; runs = @(@{ results = @(@{ ruleId = 'CS0168'; level = 'warning'; message = @{ text = 'An old warning' }
+                locations = @(@{ physicalLocation = @{ artifactLocation = @{ uri = $oldUri }; region = @{ startLine = 3; startColumn = 4 } } }) }) }) } |
+        ConvertTo-Json -Depth 10 | Set-Content (Join-Path $oldRoot 'Old.sarif')
+      $script:OldRun = Invoke-Tests $ScriptsDir $oldRepo @('-Area', 'backend', '-Kind', 'unit', '-Changed')
+    }
+    It 'a passing backend run stores result-backend-verify.json with the kind Verification and the tree of the run' {
+      $script:StateRun.Exit | Should-Be 0
+      $script:VerifyResult.kind | Should-Be 'Verification'
+      $script:VerifyResult.status | Should-Be 'pass'
+      $script:VerifyResult.tree | Should-Be $script:StateRepoTree
+    }
+    It 'a SARIF warning in a changed file prints the typed line, ends with the verification line, and starts no test command' {
+      $script:WarnRun.Exit | Should-Be 1
+      $script:WarnRun.Output | Should-ContainCollection 'backend/App/A.cs(3,5): warning CS0219: The variable is assigned but never used'
+      $script:WarnRun.Last | Should-Be 'RUN FAILED backend: verification failed (1 problems)'
+      $script:WarnRun.Log | Should-NotContainCollection 'dotnet unit'
+      $script:WarnResult.status | Should-Be 'fail'
+      @($script:WarnRun.Output | Where-Object { $_ -like 'Hook check:*' }).Count | Should-Be 0
+    }
+    It 'a failing unit command after a clean stage stores a pass verify result and a fail affected result' {
+      $script:UnitFailRun.Exit | Should-Be 1
+      $script:UnitFailVerify.status | Should-Be 'pass'
+      $script:UnitFailAffected.status | Should-Be 'fail'
+    }
+    It 'a warning in a file that did not change since the base does not fail the run' {
+      $script:OldRun.Exit | Should-Be 0
+      $script:OldRun.Last | Should-BeLikeString 'Affected run backend:*'
+    }
+  }
   Context 'the filtered runs' {
     BeforeAll {
       $filteredRepo = New-TestsRepo 'rt-filtered' @('src/Alpha/a.cs')

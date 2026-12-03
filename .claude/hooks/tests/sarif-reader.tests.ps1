@@ -1,14 +1,14 @@
 #Requires -Version 7
-# Deterministic check of Get-SarifDiagnostics (checkout-helpers.ps1) with the sample files in .claude/hooks/tests/sarif/:
+# Deterministic check of Get-SarifDiagnostics (area-verification.ps1) with the sample files in .claude/hooks/tests/sarif/:
 # it skips suppressed results, results under /obj/, and results of the level note; the same result of two files is one
 # line; a path is relative to the repo; a message of several lines is one line; NU and MSB build text lines come in
 # without their [project] suffix; -Since and -Files limit the result.
-# Covers: .claude/hooks/checkout-helpers.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/tests/sarif/*
+# Covers: .claude/hooks/area-verification.ps1, .claude/hooks/checkout-helpers.ps1, .claude/run-helpers.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/tests/sarif/*
 
 Describe 'Get-SarifDiagnostics' {
   BeforeAll {
     . (Join-Path $PSScriptRoot '../../tests/test-helpers.ps1')
-    . (Join-Path $script:HooksDir 'checkout-helpers.ps1')
+    . (Join-Path $script:HooksDir 'area-verification.ps1')
 
     function New-SarifRoot([string] $Repo, [string] $Name) {
       $root = Join-Path $TestDrive $Name

@@ -1,30 +1,34 @@
 #Requires -Version 7
 # Runs the tests that a change affects, or the tests of named features, or one test project.
 # Usage: pwsh .claude/run-tests.ps1 -Area <backend|frontend|tooling> [-Kind <unit|integration|all>]
-#          (-Feature <names> | -Changed | -Project <path> [-Filter <filter>]) [-Base <ref>] [-Repo <path>]
+#          (-Feature <names> | -Changed | -Project <path> [-Filter <filter>]) [-Base <ref>] [-Repo <path>] [-NoFormat]
+#          [-LockWaitSeconds <int>]
 #        pwsh .claude/run-tests.ps1 -ShowResults [-Repo <path>] [-Folder <feature folder>] [-Base <ref>]
 #
-# Backend and frontend runs format first, like run-area.ps1: the format script (format-changed.ps1) runs on the existing
-# files of the area that changed since the base, then the build and the tests, then the tree ID. After a passing backend run
-# the script writes the Stop hook state (Write-HookState), so the hook formats and builds nothing; the frontend run writes
-# none, because it runs no lint.
+# Backend and frontend runs start with the verification stage, like run-area.ps1 (Invoke-AreaVerification in
+# hooks/area-verification.ps1): the format script (format-changed.ps1), the build (backend) or the lint of the web projects
+# (frontend), and the diagnostics of the changed files, with the changed paths of the area since the base and -Always. A
+# Verification result is stored (result-<area>-verify.json). Three failure lines end the run: "RUN FAILED <area>: verification
+# failed (<n> problems)" (the problems print first), "RUN FAILED frontend: <project>/node_modules is missing (npm ci)", and
+# "RUN FAILED <area>: the verification lock was held for <n> seconds". -NoFormat skips the format step; -LockWaitSeconds is the
+# wait for the area mutex (default: the seconds of $script:VerificationLockWait). The tests follow, then the tree ID.
 #
 # Features: test-features.json at the repo root lists the features with the backend and frontend globs of their code.
 # -Changed selects the features whose globs match a path that changed since the base (git diff plus untracked files).
 # A changed path of the area that matches no glob selects every feature. In the frontend, a path under
 # frontend/src/app/shared/ or a file directly in frontend/src/app/ selects every feature too.
 #
-# Backend: the quiet agent build runs first. After a failed build, the script prints the SARIF diagnostics. Then:
+# Backend, after the stage (no build of its own):
 # - unit: the unit and architecture test modules, no filter.
 # - integration: the integration and API test modules (4 projects at a time), one --filter-trait "Feature=<name>" for
 #   each selected feature (none when every feature is selected).
 # - all (default): unit first, integration only when unit passes.
 # - -Project: dotnet test --project <path> --no-build, with --filter <filter> when given.
-# Frontend: npx ng test --watch=false in frontend/, with one --include <folder> for each frontend glob of the selected
-# features and HF_TEST_TAGS set to the names joined with " || " (the Vitest tag expression). No include and no tag
-# filter when every feature is selected. Selected features without a frontend glob start no frontend command. When a changed
-# path starts with keycloak-theme/, ng test is followed by npm run lint and npm test in keycloak-theme/ (labels keycloak-theme lint
-# and keycloak-theme test, as in run-area.ps1); a failure prints RUN FAILED frontend: <label> failed.
+# Frontend, after the stage: npx ng test --watch=false in frontend/, with one --include <folder> for each frontend glob of
+# the selected features and HF_TEST_TAGS set to the names joined with " || " (the Vitest tag expression). No include and no
+# tag filter when every feature is selected. Selected features without a frontend glob start no frontend command. When a
+# changed path starts with keycloak-theme/, ng test is followed by npm test in keycloak-theme/ (label keycloak-theme test; the
+# stage lints it); a failure prints RUN FAILED frontend: <label> failed.
 #
 # Tooling: -Area tooling -Changed runs the Pester test files whose "# Covers:" line names a changed tool file (Get-ToolSuites),
 # once each, at the same time. Last line: "Affected run tooling: tree <id>; suites <names> -> passed" or "RUN FAILED tooling: <suite> - <first FAIL line>".
@@ -33,12 +37,14 @@
 # in result-<area>-affected.json (the last line starts with "Affected run"), a -Feature or -Project run in
 # result-<area>-filtered.json (the last line starts with "Filtered run").
 # -ShowResults prints one line for each stored result of the checkout (run-area.ps1 stores "full" results too):
-# "<kind> <area>: tree <id>; <status>; <current|stale>" (current: the tree equals the tree of the area now).
+# "<kind> <area>: tree <id>; <status>; <current|stale>" (current: the tree equals the tree of the area now). With -Folder it
+# prints one line for each area after them: "<area>: <unchanged|changed>; needs <no run|an affected run|a full run>;
+# <satisfied|missing>", and for a missing need the command that satisfies it.
 #
 # Each command writes its output to a log file in the git directory (claude-runs/) and prints one result line, then
-# the names of its failing tests. The last line is "Affected run <area>: tree <id>; features <names>; <commands> ->
-# <counts> passed, 0 failed" (exit code 0), or "RUN FAILED <area>: <reason>" (exit code 1). The tree ID is the one of
-# the area (tree-id.ps1 -Area); a change of the area during the run fails it.
+# the names of its failing tests. The last line is "Affected run <area>: tree <id>; features <names>; verification,
+# <commands> -> <counts> passed, 0 failed" (exit code 0), or "RUN FAILED <area>: <reason>" (exit code 1). The tree ID is the one
+# of the area (tree-id.ps1 -Area); a change of the area during the run fails it.
 # Lock: every run (not -ShowResults) takes the run lock of its area (Enter-RunLock in run-helpers.ps1, as run-area.ps1 does),
 # prints "RUN FAILED <area>: another run of <area> is active (pid <id>)" and exits 1 at once when another run holds it,
 # and releases it at the end, after RUN FAILED, and after an exception.
@@ -55,11 +61,13 @@ param(
   [string]$Base,
   [string]$Repo = (git -C $PSScriptRoot rev-parse --show-toplevel),
   [string]$MainBranch = 'develop',
-  [string]$FormatScript = (Join-Path $PSScriptRoot 'format-changed.ps1')
+  [string]$FormatScript = (Join-Path $PSScriptRoot 'format-changed.ps1'),
+  [switch]$NoFormat,
+  [int]$LockWaitSeconds
 )
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot 'run-helpers.ps1')
+. (Join-Path $PSScriptRoot 'hooks/area-verification.ps1')
 $FeatureFileName = 'test-features.json'
 $ResultMode = if ($Project -or ($null -ne $Feature -and @($Feature).Count -gt 0)) { 'filtered' } else { 'affected' }
 $ResultKind = if ($ResultMode -eq 'filtered') { 'Filtered run' } else { 'Affected run' }
@@ -109,7 +117,6 @@ function Invoke-TestCommand([string] $label, [string] $folder, [string] $tool, [
   $log = Join-Path $script:LogFolder "$Area-affected-$script:Stamp-$script:CommandNumber.log"
   $run = Invoke-RunCommand -Repo $Repo -Label $label -Folder $folder -Tool $tool -Arguments $arguments -Log $log
   $run.Lines
-  if ($label -eq 'build') { $script:BuildLines = $run.Output }
   if ($run.ExitCode -ne 0) { Stop-Run "$label failed" }
   if ($null -ne $run.Count) { $script:Passed.Add($run.Count) }
   $script:Labels.Add($label)
@@ -146,23 +153,21 @@ function Invoke-TestRun {
   $isEveryFeature = $names.Count -eq $allNames.Count
   $featureText = if ($Project) { "project $Project" } elseif ($isEveryFeature) { 'all' } elseif ($names.Count -eq 0) { 'none' } else { $names -join ', ' }
 
-  $existing = @($changedPaths | Where-Object { Test-Path -LiteralPath (Join-Path $Repo $_) -PathType Leaf })
-  if ($existing.Count -gt 0 -and $FormatScript) {
-    foreach ($note in @(& $FormatScript -Repo $Repo -Files $existing)) { "Formatter: $note" }
-  }
-
-  $treeBefore = Get-TreeId -Repo $Repo -Area $Area
+  $verification = Invoke-RunVerification -Repo $Repo -Area $Area -Files $changedPaths -NoFormat:$NoFormat -FormatScript $FormatScript `
+    -LockWaitSeconds $LockWaitSeconds
+  $verification.Lines
+  if ($verification.Failure) { Stop-Run $verification.Failure }
+  $treeBefore = $verification.Tree
   $script:LogFolder = Get-GitStatePath $Repo 'claude-runs'
   New-Item -ItemType Directory -Force $script:LogFolder | Out-Null
   $script:Stamp = [DateTime]::Now.ToString('yyyyMMdd-HHmmss')
   $script:CommandNumber = 0
   $script:Passed = [Collections.Generic.List[int]]::new()
   $script:Labels = [Collections.Generic.List[string]]::new()
-  $script:BuildLines = @()
+  $script:Labels.Add('verification')
 
   if ($Area -eq 'backend') {
     if ($names.Count -eq 0 -and -not $Project) { $featureText = 'none' }
-    Invoke-TestCommand 'build' '.' 'dotnet' @('build', 'backend/HealthyFac.slnx', '-v:q', '-nologo', '-clp:NoSummary')
     if ($Project) {
       $arguments = @('test', '--project', $Project, '--no-build') + $(if ($Filter) { @('--filter', $Filter) } else { @() })
       Invoke-TestCommand 'project tests' '.' 'dotnet' $arguments
@@ -194,7 +199,6 @@ function Invoke-TestRun {
       finally { Remove-Item Env:HF_TEST_TAGS -ErrorAction SilentlyContinue }
     }
     if (@($changedPaths | Where-Object { $_ -like 'keycloak-theme/*' }).Count -gt 0) {
-      Invoke-TestCommand 'keycloak-theme lint' 'keycloak-theme' 'npm' @('run', 'lint')
       Invoke-TestCommand 'keycloak-theme test' 'keycloak-theme' 'npm' @('test')
     }
   }
@@ -202,7 +206,6 @@ function Invoke-TestRun {
   $treeAfter = Get-TreeId -Repo $Repo -Area $Area
   if ($treeAfter -ne $treeBefore) { Stop-Run 'the tree changed during the run' }
 
-  if ($Area -eq 'backend') { Write-HookState $Repo $Area -BuildOutput $script:BuildLines }
   $countText = if ($script:Passed.Count -gt 0) { $script:Passed -join ' and ' } else { '0' }
   Complete-Run $treeBefore "$ResultKind ${Area}: tree $treeBefore; features $featureText; $($script:Labels -join ', ') -> $countText passed, 0 failed"
 }

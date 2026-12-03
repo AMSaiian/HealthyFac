@@ -165,6 +165,7 @@ function Invoke-Hook(
   $installed = Join-Path $Repo '.claude/hooks'
   New-Item -ItemType Directory -Force $installed | Out-Null
   Copy-Item (Join-Path $Hooks '*.ps1') $installed -Force
+  Copy-Item (Join-Path $script:HooksDir '../run-helpers.ps1') (Join-Path $Repo '.claude/run-helpers.ps1') -Force
   $hookFields = @{ session_id = $Session; cwd = $Cwd }
   foreach ($key in $Fields.Keys) { $hookFields[$key] = $Fields[$key] }
   $inputJson = $hookFields | ConvertTo-Json -Compress -Depth 5
@@ -394,7 +395,9 @@ function New-HandoffCase([string] $ScriptsDir, [string] $Name, [hashtable] $Chan
     $lines += ''
   }
   $lines += '### Cycle 1', '', 'Spec: **Feature A**, AC1.', ''
-  $lines += '- [x] Step 1: Change the code with a TDD red step.', '    *   Files: `src/a.cs`, `src/b.cs`, `frontend/app.ts`, `.claude/tree-id.ps1`, `.claude/tests/flow-scripts.tests.ps1`'
+  $stepFiles = '`src/a.cs`, `src/b.cs`, `frontend/app.ts`, `.claude/tree-id.ps1`, `.claude/tests/flow-scripts.tests.ps1`'
+  if ($Change['StepFile']) { $stepFiles += ", ``$($Change['StepFile'])``" }
+  $lines += '- [x] Step 1: Change the code with a TDD red step.', "    *   Files: $stepFiles"
   if (-not $Change['NoRedLine']) { $lines += '    *   Red: the new test fails first with `Expected 1, found 0`.' }
   $step2Text = if ($Change['Step2Tdd']) { 'Document it with a TDD red step.' } elseif ($Change['Step2ProofRequired']) { 'Test it. Proof required.' } else { 'Document it.' }
   $step2Line = if ($Change['Step2Line']) { $Change['Step2Line'] } else { "- [$step2Mark] Step 2: $step2Text" }
@@ -546,11 +549,19 @@ function New-AreaRepo([string] $Name, [hashtable] $Change = @{}) {
   Set-Content (Join-Path $dir 'src/a.cs') 'class A {}'
   Set-Content (Join-Path $dir 'frontend/app.ts') 'export const a = 1;'
   Set-Content (Join-Path $dir 'keycloak-theme/theme.ts') 'export const t = 1;'
+  Set-Content (Join-Path $dir '.gitignore') 'node_modules/'
+  if ($Change['BackendFile']) {
+    New-Item -ItemType Directory -Force (Join-Path $dir 'backend/App') | Out-Null
+    Set-Content (Join-Path $dir 'backend/App/A.cs') 'class A {}'
+  }
   Save-Commit $dir 'base'
   git -C $dir tag base
+  if (-not $Change['NoNodeModules']) {
+    foreach ($folder in 'frontend', 'keycloak-theme') { New-Item -ItemType Directory -Force (Join-Path $dir "$folder/node_modules") | Out-Null }
+  }
+  if ($Change['BackendFile']) { Add-Content (Join-Path $dir 'backend/App/A.cs') '// edit' }
   Add-Content (Join-Path $dir 'src/a.cs') '// edit'
   Set-Content (Join-Path $dir 'src/b.cs') 'class B {}'
-  if ($Change['NamedIndex']) { Add-Content (Join-Path $dir 'src/b.cs') 'var a = list[index: 0];' }
   Add-Content (Join-Path $dir 'frontend/app.ts') '// edit'
   if ($Change['ThemeChange']) { Add-Content (Join-Path $dir 'keycloak-theme/theme.ts') '// edit' }
   $dir
@@ -570,13 +581,13 @@ function Get-AreaFormatScript {
 
 # Runs run-area.ps1 for the repo with the fake tools (FAKE_LOG names a new log file). It returns Output, Exit, Log (the lines
 # of the fake tools), and Last (the last output line).
-function Invoke-Area([string] $ScriptsDir, [string] $RepoDir, [string] $Area, [hashtable] $Environment = @{}) {
+function Invoke-Area([string] $ScriptsDir, [string] $RepoDir, [string] $Area, [hashtable] $Environment = @{}, [string[]] $ExtraArguments = @()) {
   $log = Join-Path $TestDrive "area-$([Guid]::NewGuid().ToString('N').Substring(0, 8)).log"
   New-Item -ItemType File $log | Out-Null
   try {
     $env:FAKE_LOG = $log
     foreach ($key in $Environment.Keys) { Set-Item "Env:$key" $Environment[$key] }
-    $result = Invoke-Script $ScriptsDir 'run-area.ps1' @('-Area', $Area, '-Repo', $RepoDir, '-Base', 'base', '-FormatScript', (Get-AreaFormatScript))
+    $result = Invoke-Script $ScriptsDir 'run-area.ps1' (@('-Area', $Area, '-Repo', $RepoDir, '-Base', 'base', '-FormatScript', (Get-AreaFormatScript)) + $ExtraArguments)
   } finally {
     Remove-Item Env:FAKE_LOG -ErrorAction SilentlyContinue
     foreach ($key in $Environment.Keys) { Remove-Item "Env:$key" -ErrorAction SilentlyContinue }
@@ -600,8 +611,10 @@ function New-TestsRepo([string] $Name, [string[]] $Changed) {
     New-Item -ItemType Directory -Force (Split-Path (Join-Path $dir $path) -Parent) | Out-Null
     Set-Content (Join-Path $dir $path) 'base'
   }
+  Set-Content (Join-Path $dir '.gitignore') @('node_modules/', 'obj/')
   Save-Commit $dir 'base'
   git -C $dir tag base
+  foreach ($folder in 'frontend', 'keycloak-theme') { New-Item -ItemType Directory -Force (Join-Path $dir "$folder/node_modules") | Out-Null }
   foreach ($path in $Changed) { Add-Content (Join-Path $dir $path) '// edit' }
   $dir
 }
@@ -610,7 +623,10 @@ function New-TestsRepo([string] $Name, [string[]] $Changed) {
 # lines of the fake tools), and Last (the last output line).
 function Invoke-Tests([string] $ScriptsDir, [string] $RepoDir, [string[]] $Arguments, [hashtable] $Environment = @{}) {
   $format = Join-Path $TestDrive 'fake-tests-format.ps1'
-  if (-not (Test-Path $format)) { Set-Content $format 'param([string]$Repo, [string[]]$Files)' }
+  if (-not (Test-Path $format)) {
+    Set-Content $format @('param([string]$Repo, [string[]]$Files)',
+      'if ($env:FAKE_LOG) { Add-Content $env:FAKE_LOG "format $(@($Files | Sort-Object) -join '','')" }')
+  }
   $log = Join-Path $TestDrive "tests-$([Guid]::NewGuid().ToString('N').Substring(0, 8)).log"
   New-Item -ItemType File $log | Out-Null
   try {
@@ -639,7 +655,7 @@ function Invoke-FullRun([string] $ScriptsDir, [string] $RepoDir, [hashtable] $En
   }
 }
 
-# A repo with one backend feature, for the hook state after a run.
+# A repo with one backend feature, for the Verification result of a run.
 function New-StateRepo([string] $Name) {
   $dir = New-Repo $Name
   New-Item -ItemType Directory -Force (Join-Path $dir 'backend/App') | Out-Null
@@ -685,6 +701,11 @@ function Measure-CleanupWithHeldMutex([string] $Repo, [string] $Area) {
       '-NoProfile', '-File', (Join-Path $script:HooksDir 'cleanup-changed.ps1'), '-Files', 'backend/App/A.cs', '-Repo', $Repo, '-Verbose')
     if ($Area -eq 'backend') {
       Wait-Until { (Get-Content $waiting -ErrorAction SilentlyContinue) -match 'Waiting for the checkout lock' } 'the cleanup reports that it waits'
+      # A cleanup that does not wait starts its jb within this time while the holder still owns the mutex.
+      $graceEnd = [DateTime]::UtcNow.AddSeconds(5)
+      while ([DateTime]::UtcNow -lt $graceEnd -and -not (@(Get-Content $log -ErrorAction SilentlyContinue) -match '^start \d+ cleanup$')) {
+        Start-Sleep -Milliseconds 100
+      }
     } else {
       Wait-Until { @(Get-Content $log -ErrorAction SilentlyContinue) -match '^start \d+ cleanup$' } 'the cleanup starts its jb'
     }
@@ -698,4 +719,31 @@ function Measure-CleanupWithHeldMutex([string] $Repo, [string] $Area) {
   $released = $events | Where-Object { $_.Kind -eq 'released' }
   $start = $events | Where-Object { $_.Kind -eq 'start' }
   [pscustomobject]@{ Runs = @($start).Count; ReleasedBeforeStart = [bool]($released -and $start -and $released.Ticks -lt $start.Ticks) }
+}
+
+# Holds the area mutex of a repo in another process until Stop-MutexHolder is called. It returns the holder.
+function Start-MutexHolder([string] $Repo, [string] $Area) {
+  $id = [Guid]::NewGuid().ToString('N').Substring(0, 8)
+  $held = Join-Path $TestDrive "holder-$id.held"
+  $release = Join-Path $TestDrive "holder-$id.release"
+  $holderScript = Join-Path $TestDrive "holder-$id.ps1"
+  Set-Content $holderScript @(
+    'param([string] $Helpers, [string] $Repo, [string] $Area, [string] $Held, [string] $Release)',
+    '$ErrorActionPreference = ''Stop''',
+    '. $Helpers',
+    '$mutex = New-AreaMutex $Repo $Area',
+    '$null = $mutex.WaitOne()',
+    'Set-Content $Held ''held''',
+    'while (-not (Test-Path $Release)) { Start-Sleep -Milliseconds 50 }',
+    '$mutex.ReleaseMutex()')
+  $process = Start-Process pwsh -PassThru -WindowStyle Hidden -ArgumentList @('-NoProfile', '-File', $holderScript,
+    (Join-Path $script:HooksDir 'checkout-helpers.ps1'), $Repo, $Area, $held, $release)
+  Wait-Until { (Test-Path $held) -or $process.HasExited } 'the holder owns the mutex'
+  if (-not (Test-Path $held)) { throw 'The holder process could not take the area mutex.' }
+  [pscustomobject]@{ Release = $release; Process = $process }
+}
+
+function Stop-MutexHolder([object] $Holder) {
+  Set-Content $Holder.Release 'go'
+  $Holder.Process.WaitForExit()
 }
