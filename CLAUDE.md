@@ -13,7 +13,8 @@ HealthyFac is built using a strict layered Clean Architecture: Domain, Applicati
 *   `docs/` — architecture and design documents. File names are kebab-case.
 *   `frontend/` — Angular 22 app (PrimeNG, Tailwind, ngx-translate, SignalStore).
 *   `.claude/` — rules, commands, agents, hooks, and the flow scripts. `scripts/` — the verify stack. The tool scripts are PowerShell 7; do not port them to bash or WSL.
-*   Feature flow: `/spec <feature>` (`.claude/commands/spec.md`) is the only session of a feature. It runs the executor and the reviewer subagents (`.claude/agents/`) and routes their handoffs; `/fix` stays in that session. Never start a role with `claude --agent`: it replaces the whole default system prompt. Commits, fixups, and the autosquash follow `.claude/rules/git-commits.md`, **History**.
+*   Feature flow: `/spec <feature>` (`.claude/commands/spec.md`) is the only session of the generic flow of a feature; a quick session (`/quick`) can run beside it on the same branch. The `/spec` session runs the executor and the reviewer subagents (`.claude/agents/`) and routes their handoffs. Never start a role with `claude --agent`: it replaces the whole default system prompt. Commits, fixups, and the autosquash follow `.claude/rules/git-commits.md`, **History**.
+*   Quick lane: `/quick <name>` (`.claude/commands/quick.md`) takes a surgical follow-up to a tested commit in one session, on a feature, release, or hotfix branch (`start-feature.ps1 <branch> -Quick`). It also runs inside an open `/spec` session. `commit-quick.ps1` makes its commits. A follow-up that is not surgical goes to `/spec`.
 
 ## Build and Test
 The repo has three test areas: backend, frontend, and tooling (`.claude/`, `CLAUDE.md`, and `scripts/`). A change in one area needs only the full commands of that area.
@@ -107,7 +108,7 @@ The Stop and SubagentStop hooks (`.claude/hooks/verify-changed.ps1`) call the sa
 
 *   The hooks skip an area whose tree has a stored verification result: after a run, or after a failure that an agent already got.
 *   One verification of an area runs at a time in a checkout (a mutex per area; the cleanup takes the backend mutex), and one run of an area at a time (the run lock). Different areas never wait for each other.
-*   `commit-cycle.ps1` refuses a commit without the passed run of each changed area.
+*   `commit-cycle.ps1` and `commit-quick.ps1` refuse a commit without the passed run of each changed area.
 *   The hooks check only the checkout (the main one or a worktree) that holds the hook script: the project root in which the session started. Git resolves it; the current folder of the session plays no part. Start each feature session in its feature worktree (`.claude/start-feature.ps1`), or the hooks never see its files.
 *   The flow scripts (`tree-id.ps1`, `check-handoff.ps1`, `scripts/verify-stack.ps1`) act on the checkout that holds the script file too. Run the copy of the worktree that you work in.
 *   The hooks do nothing when the turn changed no file, at the stop of the reviewer subagent (or a session with `HEALTHYFAC_SESSION_ROLE=reviewer`), and at a stop of the main session while the executor subagent runs: the executor verifies its own files.
