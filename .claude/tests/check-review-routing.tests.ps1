@@ -5,6 +5,7 @@
 # - The "## Open" layout routes, counts REOPENED only in ## Open, and fails on a wrong heading, APPROVE with an open MAJOR,
 #   or a review.md without "## Open"; a wrong summary table is ignored.
 # - A Scope: branch review routes branch approved and branch findings; the scope line must match -Scope.
+# - A Scope: quick review routes quick approved and quick findings; the scope line must match -Scope.
 # Covers: .claude/check-review-routing.ps1, .claude/tests/test-helpers.ps1
 param([string] $ScriptsDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')))
 
@@ -19,7 +20,7 @@ Describe 'check-review-routing.ps1' {
       $status = if ($Change['OpenReopened']) { '*   Status: REOPENED (2)' } else { '*   Status: NEW' }
       $majorCode = if ($Change['WrongTable']) { 2 } elseif ($Change['NoOpen']) { 0 } else { 1 }
       $verdict = if ($Change['Approve']) { 'APPROVE' } else { 'CHANGES_REQUESTED' }
-      $scopeLine = if ($Change['Branch']) { 'Scope: branch' } else { '' }
+      $scopeLine = if ($Change['Branch']) { 'Scope: branch' } elseif ($Change['Quick']) { 'Scope: quick' } else { '' }
       $lateScope = if ($Change['ScopeLate']) { @('Scope: branch', '') } else { @() }
       $codeBlock = if ($Change['NoOpen'] -or $Change['OnlySpec']) { @() } else { @($heading, $status, '*   Where: `src/a.cs:10`', '') }
       $specBlock = if ($Change['SpecFinding'] -or $Change['OnlySpec']) { @('### F3 MINOR [SPEC] The spec has a gap', '*   Status: NEW', '*   Where: `spec.md`', '') } else { @() }
@@ -114,6 +115,12 @@ Describe 'check-review-routing.ps1' {
       $script:BranchMissing = Invoke-Routing 'review-branch-missing' @{} 'branch'
       $script:BranchLate = Invoke-Routing 'review-branch-late' @{ ScopeLate = $true } 'branch'
       $script:BranchBadApprove = Invoke-Routing 'review-branch-bad-approve' @{ Approve = $true; Branch = $true } 'branch'
+      $script:QuickApproved = Invoke-Routing 'review-quick-approve' @{ Approve = $true; NoOpen = $true; Quick = $true } 'quick'
+      $script:QuickFindings = Invoke-Routing 'review-quick-findings' @{ Quick = $true } 'quick'
+      $script:QuickMissing = Invoke-Routing 'review-quick-missing' @{} 'quick'
+      $script:CycleQuickLine = Invoke-Routing 'review-cycle-quick-line' @{ Quick = $true }
+      $script:BranchQuickLine = Invoke-Routing 'review-branch-quick-line' @{ Quick = $true } 'branch'
+      $script:QuickBadApprove = Invoke-Routing 'review-quick-bad-approve' @{ Approve = $true; Quick = $true } 'quick'
     }
     It 'a Scope: branch review with APPROVE routes branch approved' {
       $script:BranchApproved.Exit | Should-Be 0
@@ -142,6 +149,30 @@ Describe 'check-review-routing.ps1' {
     It 'a Scope: branch review with APPROVE and an open MAJOR still fails' {
       $script:BranchBadApprove.Exit | Should-Be 1
       ($script:BranchBadApprove.Output -join ' ') | Should-MatchString 'APPROVE with 1 open'
+    }
+    It 'a Scope: quick review with APPROVE routes quick approved' {
+      $script:QuickApproved.Exit | Should-Be 0
+      ($script:QuickApproved.Output -join '') | Should-Be 'quick approved (round 2)'
+    }
+    It 'a Scope: quick review with an open MAJOR finding routes quick findings' {
+      $script:QuickFindings.Exit | Should-Be 0
+      ($script:QuickFindings.Output -join '') | Should-Be 'quick findings (round 2)'
+    }
+    It '-Scope quick without the Scope: quick line fails' {
+      $script:QuickMissing.Exit | Should-Be 1
+      ($script:QuickMissing.Output -join ' ') | Should-BeLikeString "*review.md line 4 does not match the scope quick: write 'Scope: quick'.*"
+    }
+    It '-Scope cycle with a Scope: quick line fails' {
+      $script:CycleQuickLine.Exit | Should-Be 1
+      ($script:CycleQuickLine.Output -join ' ') | Should-BeLikeString "*review.md line 4 does not match the scope cycle: remove 'Scope: quick'.*"
+    }
+    It '-Scope branch with a Scope: quick line fails' {
+      $script:BranchQuickLine.Exit | Should-Be 1
+      ($script:BranchQuickLine.Output -join ' ') | Should-BeLikeString "*review.md line 4 does not match the scope branch: remove 'Scope: quick'.*"
+    }
+    It 'a Scope: quick review with APPROVE and an open MAJOR still fails' {
+      $script:QuickBadApprove.Exit | Should-Be 1
+      ($script:QuickBadApprove.Output -join ' ') | Should-MatchString 'APPROVE with 1 open'
     }
   }
 }

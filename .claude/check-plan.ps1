@@ -31,6 +31,9 @@
 # - a path in two fixup entries (steps or inline fix entries) with different subjects, or in an inline fix with Fixup and
 #   in a step without "Fixup:" (Get-FixupPathProblems);
 # - a "Reviewed by Artur:" SHA in the plan.md header that is no ancestor of HEAD;
+# - a "Branch: <name>" line in the first 20 lines of plan.md (Get-PlanBranch) whose name is not the branch of the
+#   checkout ("plan.md names the branch <a>, but the checkout is on <b>."; "(detached HEAD)" without a branch). A plan
+#   without the line adds no problem;
 # - a "Browser check: none" line of the cycle that quotes the same reason ("...") as such a line of another cycle: a
 #   "no UI check" note holds for one cycle (.claude/commands/spec.md, plan.md).
 param(
@@ -140,6 +143,15 @@ $reviewedMark = Get-ReviewedMark $planLines
 if ($reviewedMark) {
   git -C $Repo merge-base --is-ancestor $reviewedMark HEAD 2>$null
   if ($LASTEXITCODE -ne 0) { $problems.Add("plan.md: the Reviewed by Artur SHA $reviewedMark is no ancestor of HEAD.") }
+}
+
+$planBranch = Get-PlanBranch $planLines
+if ($planBranch) {
+  $currentBranch = "$(git -C $Repo branch --show-current)".Trim()
+  if ($currentBranch -ne $planBranch) {
+    $currentText = if ($currentBranch) { $currentBranch } else { '(detached HEAD)' }
+    $problems.Add("plan.md names the branch $planBranch, but the checkout is on $currentText.")
+  }
 }
 
 $noCheckReasons = [Collections.Generic.List[object]]::new()

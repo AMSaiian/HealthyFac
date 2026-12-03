@@ -157,6 +157,9 @@ Describe 'check-handoff.ps1' {
       $script:PlanWide = Invoke-Handoff $ScriptsDir $planWide
       $script:NonAscii = Invoke-Handoff $ScriptsDir (New-HandoffCase $ScriptsDir 'ho-non-ascii' @{ ExtraFile = 'src/Résumé-ü.cs'; DeviationFile = 'src/Résumé-ü.cs' })
       $script:NonAsciiFiles = Invoke-Handoff $ScriptsDir (New-HandoffCase $ScriptsDir 'ho-non-ascii-files' @{ ExtraFile = 'src/Résumé-ü.cs'; StepFile = 'src/Résumé-ü.cs' })
+      $quickLogged = New-HandoffCase $ScriptsDir 'ho-quick-log' @{ ExtraFile = 'src/extra.cs' }
+      Set-Content (Join-Path $quickLogged.Folder 'quick-log.md') @('# Quick log', '', '*   Item 1: changed src\extra.cs, committed.')
+      $script:QuickLogged = Invoke-Handoff $ScriptsDir $quickLogged
       $script:DevProof = Invoke-Handoff $ScriptsDir (New-HandoffCase $ScriptsDir 'ho-dev-proof' @{ DeviationProof = $true })
       $script:DevDone = Invoke-Handoff $ScriptsDir (New-HandoffCase $ScriptsDir 'ho-dev-done' @{ DeviationDone = $true })
     }
@@ -165,6 +168,10 @@ Describe 'check-handoff.ps1' {
       $script:Extra.Output.Count | Should-Be 2
       $script:Extra.Output[1] | Should-BeLikeString 'Text checks failed*'
       $script:Extra.Output[0] | Should-MatchString 'src/extra.cs is in no Files'
+    }
+    It 'a changed file that only the quick log names passes' {
+      $script:QuickLogged.Exit | Should-Be 0
+      $script:QuickLogged.Output.Count | Should-Be 0
     }
     It 'a changed file in a Deviations entry passes' {
       $script:Logged.Exit | Should-Be 0

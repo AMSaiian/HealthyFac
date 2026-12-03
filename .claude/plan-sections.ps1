@@ -194,6 +194,15 @@ function Get-PlanBase([string[]] $PlanLines) {
   return $null
 }
 
+# The name of the first "Branch: <name>" line in the first 20 lines of plan.md, else $null.
+function Get-PlanBranch([string[]] $PlanLines) {
+  foreach ($line in ($PlanLines | Select-Object -First 20)) {
+    $match = [regex]::Match($line, '^Branch:\s*(\S+)\s*$')
+    if ($match.Success) { return $match.Groups[1].Value }
+  }
+  return $null
+}
+
 # One text per fixup entry (Get-StepFixups or Get-InlineFixups output) whose Subject matches no logged commit subject or
 # 2 or more: "[Step N: ]the Fixup subject '<subject>' matches no commit of <Base>..HEAD." (a step entry names its step;
 # "matches <n> commits" for 2 or more). Subjects are the commit subjects of Base..HEAD. The caller adds any prefix.
