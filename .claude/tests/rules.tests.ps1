@@ -14,7 +14,7 @@ BeforeDiscovery {
       Sort-Object BaseName | ForEach-Object { @{ Name = $_.BaseName } })
   $ruleNames = @($script:RuleCases | ForEach-Object { $_.Name })
   $rowNames = @(Get-Content -LiteralPath (Join-Path $Repo 'CLAUDE.md') |
-      ForEach-Object { [regex]::Match($_, '^\|\s*`([a-z0-9-]+)`\s*\|\s*(.+?)\s*\|\s*$') } |
+      ForEach-Object { [regex]::Match($_, '^\|\s*`([a-z0-9-]+)`\s*\|\s*([^|]+?)\s*\|\s*$') } |
       Where-Object { $_.Success } | ForEach-Object { $_.Groups[1].Value })
   $script:RowCases = @($ruleNames | Where-Object { $_ -in $rowNames } | Sort-Object | ForEach-Object { @{ Name = $_ } })
   $script:GitCommitsFiles = @('.claude/agents/executor.md', '.claude/agents/reviewer.md', '.claude/commands/spec.md',
@@ -49,7 +49,7 @@ Describe 'rules.tests.ps1' {
     $script:Claude = @(Get-Content -LiteralPath (Join-Path $Repo 'CLAUDE.md'))
     $script:Rows = @{}
     foreach ($line in $script:Claude) {
-      $row = [regex]::Match($line, '^\|\s*`([a-z0-9-]+)`\s*\|\s*(.+?)\s*\|\s*$')
+      $row = [regex]::Match($line, '^\|\s*`([a-z0-9-]+)`\s*\|\s*([^|]+?)\s*\|\s*$')
       if (-not $row.Success) { continue }
       $cell = $row.Groups[2].Value
       $script:Rows[$row.Groups[1].Value] = if ($cell -eq 'always loaded') { @() } else {
@@ -196,6 +196,39 @@ Describe 'rules.tests.ps1' {
     }
     It 'spec.md holds the routing text for open MINOR [CODE] findings' {
       $script:SpecText.Contains('open MINOR [CODE]') | Should-BeTrue
+    }
+  }
+
+  Context 'the Command Line Tools section and the reviewer shell list' {
+    BeforeAll {
+      $script:ClaudeText = Get-Content -Raw -LiteralPath (Join-Path $Repo 'CLAUDE.md')
+      $script:ReviewerShellText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/agents/reviewer.md')
+      $script:ReviewerShellList = [regex]::Match($script:ReviewerShellText, '(?ms)^- Test runs.*?(?=^- )').Value
+    }
+    It 'CLAUDE.md holds the heading Command Line Tools' {
+      [regex]::IsMatch($script:ClaudeText, '(?m)^## Command Line Tools\s*$') | Should-BeTrue
+    }
+    It 'CLAUDE.md holds a table row that starts with the tool <Tool>' -ForEach (
+      'fd', 'jq', 'yq', 'duckdb', 'sd', 'ast-grep', 'bun' | ForEach-Object { @{ Tool = $_ } }) {
+      [regex]::IsMatch($script:ClaudeText, "(?m)^\|\s*``$([regex]::Escape($Tool))``\s*\|") | Should-BeTrue
+    }
+    It 'CLAUDE.md holds the text <Text>' -ForEach (
+      '# python-lib:', 'prefer-cli-tools.ps1', 'Zero hits prove nothing alone', 'git diff --stat' |
+        ForEach-Object { @{ Text = $_ } }) {
+      $script:ClaudeText.Contains($Text) | Should-BeTrue
+    }
+    It 'CLAUDE.md does not hold the text built-in tool first' {
+      $script:ClaudeText.Contains('built-in tool first') | Should-BeFalse
+    }
+    It 'reviewer.md names the tool <Tool> in its shell list' -ForEach (
+      'fd', 'jq', 'yq', 'duckdb', 'ast-grep' | ForEach-Object { @{ Tool = $_ } }) {
+      [string]::IsNullOrEmpty($script:ReviewerShellList) | Should-BeFalse
+      [regex]::IsMatch($script:ReviewerShellList, "(?<![\w-])$([regex]::Escape($Tool))(?![\w-])") | Should-BeTrue
+    }
+    It 'reviewer.md holds the text <Text>' -ForEach (
+      'never a regex with wildcards', 'two searches of different forms', 'Never change the git index' |
+        ForEach-Object { @{ Text = $_ } }) {
+      $script:ReviewerShellText.Contains($Text) | Should-BeTrue
     }
   }
 }

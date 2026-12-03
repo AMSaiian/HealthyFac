@@ -31,6 +31,40 @@ The repo has three test areas: backend, frontend, and tooling (`.claude/`, `CLAU
 *   **Frontend area** (`frontend/`, `keycloak-theme/`): `cd frontend && npm run lint && npx ng build && npx ng test --watch=false`. When `keycloak-theme/` changed, also `cd keycloak-theme && npm run lint && npm test`. `run-tests.ps1 -Area frontend` runs these two commands too when a `keycloak-theme/` path changed.
 *   **Script tests:** after a change under `.claude/` or `scripts/`, run the test file of the changed script with `pwsh .claude/tests/run-pester.ps1 <test file>` (`-Name <filter>` selects tests by name). The test files are in `.claude/tests/`, `.claude/hooks/tests/`, and `scripts/tests/`, one per script, and each names its scripts in a `# Covers:` line. `pwsh .claude/run-tests.ps1 -Area tooling -Changed` runs the test files that cover the changed tool files once per cycle.
 
+## Command Line Tools
+Choose the tool by the task. No tool ranks above another.
+
+| Task | Tool |
+| --- | --- |
+| Read one file, or make one exact change in one file | Read, Edit |
+| Search literal text (a name, a string, a path, a log line) | Grep |
+| Search code by its structure (C#, TypeScript, HTML) | `ast-grep` |
+| Find files by name | Glob |
+| Find files by type, change time, size, or depth | `fd` |
+| Make the same replacement in 2 or more files | `sd`, then `git diff --stat` |
+| Query JSON, YAML, or tabular data | `jq`, `yq`, `duckdb` |
+| Run a one-liner or a scratch script | `bun` (`bun -e '<code>'` or `bun <file>.ts`); Python only for a library that Bun lacks: end the command with `# python-lib: <library>` |
+
+Search rules. Grep is a regex over text: it matches comments and strings, and a line break or another spacing makes it miss.
+1. Use Grep for literal text. Prefer the plain name to a clever regex.
+2. A question about code structure in C#, TypeScript, or HTML uses `ast-grep`: every call of a method, every use of a pattern, a sweep for the same defect, the `Search:` bullet of a finding.
+3. `ast-grep` has no PowerShell grammar. For a `.ps1` file, search the literal name with Grep, and prove a rule with a test.
+4. Zero hits prove nothing alone. Before you write "no use" or "no other instance", confirm it with a second search of another form (the literal name, or `ast-grep`), and name both searches.
+5. Never search JSON or YAML content with a regex: use `jq` or `yq`.
+6. `sd` replaces every match without a check. Read `git diff --stat` after each `sd` call.
+
+| Tool | Use it for | Example |
+| --- | --- | --- |
+| `fd` | Find files by name, extension, type, or change time. It follows `.gitignore`. | `fd -e ps1 run- .claude` |
+| `jq` | Read or reshape JSON (run results, SARIF, `package.json`, `docker compose config --format json`). | `jq -r '.status' result.json` |
+| `yq` | Read YAML, also TOML and XML (`docker-compose.yml`). | `yq '.services \| keys' docker-compose.yml` |
+| `duckdb` | Count, group, or join CSV, JSON lines, or Parquet with SQL (logs, transcripts). | `duckdb -c "select status, count(*) from read_json_auto('r.jsonl') group by all"` |
+| `sd` | Replace text in many files. For one file, use the Edit tool. | `sd 'old' 'new' a.txt b.txt` |
+| `ast-grep` | Search code by its structure (C#, TypeScript, HTML), where a regex cannot. | `ast-grep run -p '$X.Result' -l csharp backend/src` |
+| `bun` | A one-liner or a scratch script in TypeScript, when no tool above fits. | `bun -e 'console.log(1 + 1)'` |
+
+The hook `.claude/hooks/prefer-cli-tools.ps1` denies `find`, `sed -i`, `perl -i`, and `python` when the substitute is installed. The repo tool scripts stay PowerShell 7. Bun is only for one-liners and scratch files. Never write a handoff file of a feature folder (the specification, plan.md, review.md) with one of these tools.
+
 ## Rules
 `.claude/rules/` holds every rule, one file per rule, with its full text. That directory is the single source of truth.
 

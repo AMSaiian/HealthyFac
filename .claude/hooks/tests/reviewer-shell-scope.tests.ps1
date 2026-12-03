@@ -37,9 +37,45 @@ BeforeDiscovery {
     @('tee', 'echo x | tee log.txt'),
     @('rm', 'rm -f a'),
     @('mkdir', 'mkdir scratch'),
-    @('writeFileSync', "node -e `"require('fs').writeFileSync('a','b')`"")) |
+    @('writeFileSync', "node -e `"require('fs').writeFileSync('a','b')`""),
+    @('sd', 'sd a b f.cs'),
+    @('perl -pi', "perl -pi -e 's/a/b/' f.cs"),
+    @('sed --in-place', "sed --in-place 's/a/b/' f.cs"),
+    @('yq -i', "yq -i '.a = 1' f.yml"),
+    @('ast-grep -U', 'ast-grep run -p a -r b -U src'),
+    @('fd -x', 'fd -x rm'),
+    @('duckdb COPY TO', "duckdb -c `"COPY t TO 'f.csv'`""),
+    @('duckdb with a database file', 'duckdb new.db -c "select 1"'),
+    @('duckdb with a database file after an option', 'duckdb -csv new.db -c "select 1"'),
+    @('duckdb with a database file after a pipe', 'echo x | duckdb new.db'),
+    @('duckdb COPY TO after a semicolon in a quoted program', "duckdb -c `"select 1; COPY t TO 'f.csv'`""),
+    @('duckdb ATTACH', "duckdb -c `"ATTACH 'x.db' AS x`"")) |
+      ForEach-Object { @{ Name = $_[0]; Command = $_[1] } }
+  $script:GitDenied = @(
+    @('git add -N', 'git add -N .'),
+    @('git -C . add', 'git -C . add -N x'),
+    @('git reset', 'git reset -q -- x'),
+    @('git stash after &&', 'git status && git stash push -m x'),
+    @('git checkout', 'git checkout -- x'),
+    @('git revert', 'git revert HEAD'),
+    @('git am', 'git am x.patch'),
+    @('git pull', 'git pull'),
+    @('git push', 'git push'),
+    @('git read-tree', 'git read-tree HEAD'),
+    @('git checkout-index', 'git checkout-index -a'),
+    @('git worktree', 'git worktree add x'),
+    @('git tag', 'git tag v1'),
+    @('git stash push', 'git stash push -m x'),
+    @('git tag -d', 'git tag -d v1'),
+    @('git notes add', 'git notes add -m x')) |
       ForEach-Object { @{ Name = $_[0]; Command = $_[1] } }
   $script:Allowed = @(
+    @('git diff against a commit', 'git diff ce964cef -- x'),
+    @('git status --porcelain', 'git status --porcelain'),
+    @('git log', 'git log --oneline -3'),
+    @('git show', 'git show HEAD:x'),
+    @('git diff --no-index', 'git diff --no-index /dev/null x'),
+    @('a search of the text git add', 'rg "git add"'),
     @('git status', 'git status'),
     @('a stream merge', 'git diff --stat 2>&1'),
     @('a redirect to /dev/null', 'git log > /dev/null'),
@@ -52,7 +88,33 @@ BeforeDiscovery {
     @('a > inside a git format', "git log -1 --format='%an <%ae>'"),
     @('a script run from the scratch folder', 'pwsh -NoProfile -File artifacts/claude-review/check.ps1'),
     @('a git format in a pwsh -Command program', "pwsh -NoProfile -Command `"git log -1 --format='%an <%ae>'`""),
-    @('a stream merge in a pwsh -Command program', 'pwsh -NoProfile -Command "Get-Content a.txt 2>&1"')) |
+    @('a stream merge in a pwsh -Command program', 'pwsh -NoProfile -Command "Get-Content a.txt 2>&1"'),
+    @('jq', 'jq . f.json'),
+    @('yq without -i', "yq '.a' f.yml"),
+    @('yq with the indent option -I', "yq -I 2 '.a' f.yml"),
+    @('fd', 'fd x'),
+    @('ast-grep without -U', 'ast-grep run -p a src'),
+    @('a duckdb query', 'duckdb -c "select 1"'),
+    @('a duckdb query with a stream merge', 'duckdb -c "select 1" 2>&1'),
+    @('a duckdb query with a redirect to /dev/null', 'duckdb -c "select 1" 2>/dev/null'),
+    @('a bare git tag with a stream merge', 'git tag 2>&1'),
+    @('an export search after a duckdb query', 'duckdb -c "select 1"; rg -i export docs'),
+    @('an export search after a duckdb search', 'rg -l duckdb docs | rg -i export'),
+    @('a duckdb in-memory database', 'duckdb :memory: -c "select 1"'),
+    @('git worktree list', 'git worktree list'),
+    @('git worktree list with an option before', 'git -C . worktree list'),
+    @('git stash list', 'git stash list'),
+    @('git stash show', 'git stash show'),
+    @('a bare git tag', 'git tag'),
+    @('git tag -l', 'git tag -l'),
+    @('git notes list', 'git notes list'),
+    @('perl -Ilib', 'perl -Ilib x.pl'),
+    @('perl -Mstrict', 'perl -Mstrict -e "print 1"'),
+    @('perl -MList::Util', 'perl -MList::Util -e "print 1"'),
+    @('a search of the word duckdb', 'rg duckdb .claude'),
+    @('a search of a phrase with duckdb', 'rg "use duckdb for queries" docs'),
+    @('a git grep of a phrase with duckdb', 'git log --grep "run duckdb tests"'),
+    @('a duckdb option with an argument', 'duckdb -separator , -c "select 1"')) |
       ForEach-Object { @{ Name = $_[0]; Command = $_[1] } }
 }
 
@@ -67,6 +129,11 @@ Describe 'reviewer-shell-scope.ps1' {
       $result = Invoke-ShellHook $script:Repo 'reviewer-shell-scope.ps1' $Command
       $result.ExitCode | Should-Be 2
       $result.Output | Should-MatchString 'writes only review.md'
+    }
+    It 'The reviewer shell hook denies <Name> as a change of the git state' -ForEach $script:GitDenied {
+      $result = Invoke-ShellHook $script:Repo 'reviewer-shell-scope.ps1' $Command
+      $result.ExitCode | Should-Be 2
+      $result.Output | Should-MatchString 'changes no git state'
     }
     It 'The reviewer shell hook allows <Name>' -ForEach $script:Allowed {
       $result = Invoke-ShellHook $script:Repo 'reviewer-shell-scope.ps1' $Command

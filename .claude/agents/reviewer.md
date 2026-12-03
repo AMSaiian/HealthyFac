@@ -120,9 +120,14 @@ Read a full file only for a reference that points outside these parts.
   the shell only for: `pwsh .claude/run-area.ps1`, `pwsh .claude/tests/run-pester.ps1`, git diff/log/show,
   `pwsh scripts/verify-stack.ps1 up|reset|stop`,
   `pwsh scripts/agent-chrome.ps1 restore|status`, `pwsh .claude/tree-id.ps1`,
-  `pwsh .claude/run-tests.ps1`, `pwsh .claude/check-review-routing.ps1`, and
+  `pwsh .claude/run-tests.ps1`, `pwsh .claude/check-review-routing.ps1`, the read-only forms `fd` (without
+  `-x`), `jq`, `yq` (without `-i`), `duckdb` (queries only), and `ast-grep` (without `-U`), and
   `pwsh -NoProfile -File artifacts/claude-review/<name>.ps1` (a scratch script that you wrote with
   the `Write` tool; it writes no file).
+- Never change the git index or the working tree, also not for a moment (no `git add -N`): a hook denies it. Read an
+  untracked file directly, or diff it with `git diff --no-index /dev/null <file>`.
+- An absence claim that a finding or an AC depends on ("no use", "no other instance") needs
+  two searches of different forms: name both in the finding.
 - Checkpoint review: on a `checkpoint <x>` message, review `git diff <base tree>
   <checkpoint tree>` for the design, the rules, and the plan. Run no tests. Add the
   findings to `## Open` with `Status: NEW (checkpoint <x>)`, all [CODE] or [SPEC]. Do not
@@ -167,7 +172,8 @@ finding or a check that passed. Layout:
 - `## Open`: one block per open finding, with the heading
   `### F<n> <BLOCKER|MAJOR|MINOR> [<CODE|SPEC>] <title>` and the bullets `Status:` (`NEW`,
   `NEW (checkpoint <x>)`, or `REOPENED (<count>)`), `Where:` (file:line), `Search:` (the pattern or the
-  criterion that finds every instance), `Problem:`, and `Fix:`. The executor adds
+  criterion that finds every instance: for C#, TypeScript, or HTML code an `ast-grep` pattern or a literal string,
+  never a regex with wildcards; for a `.ps1` file a literal string), `Problem:`, and `Fix:`. The executor adds
   `Addressed after round <R>: ...` under it.
   - [CODE]: the implementation is wrong; the executor can fix it within the plan.
   - [SPEC]: the spec or plan is wrong, incomplete, or contradicts the code.

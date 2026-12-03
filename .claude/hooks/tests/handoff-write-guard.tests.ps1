@@ -26,7 +26,13 @@ BeforeDiscovery {
     @('rm', "rm $handoff/review.md"),
     @('Move-Item', "Move-Item x.md $handoff/plan.md"),
     @('Copy-Item', "Copy-Item x.md $handoff/spec.md"),
-    @('Remove-Item', "Remove-Item $handoff/plan.md")) |
+    @('Remove-Item', "Remove-Item $handoff/plan.md"),
+    @('sd', "sd a b $handoff/plan.md"),
+    @('perl -pi', "perl -pi -e 's/a/b/' $handoff/plan.md"),
+    @('sed -Ei', "sed -Ei 's/a/b/' $handoff/plan.md"),
+    @('sed --in-place', "sed --in-place 's/a/b/' $handoff/review.md"),
+    @('yq -i', "yq -i '.a = 1' $handoff/review.md"),
+    @('ast-grep -U', "ast-grep run -p a -r b -U $handoff/plan.md")) |
       ForEach-Object { @{ Name = $_[0]; Command = $_[1] } }
   $script:Allowed = @(
     @('cat', "cat $handoff/plan.md"),
@@ -36,6 +42,12 @@ BeforeDiscovery {
     @('Select-String', "Select-String -Path $handoff/plan.md -Pattern 'Step'"),
     @('a read redirected to another file', "grep x $handoff/plan.md > /tmp/out.txt 2>&1"),
     @('sed -i on .claude/commands/spec.md', "sed -i 's/a/b/' .claude/commands/spec.md"),
+    @('jq', "jq . $handoff/plan.md"),
+    @('sed -n', "sed -n '1,5p' $handoff/plan.md"),
+    @('perl -Ilib', "perl -Ilib x.pl $handoff/plan.md"),
+    @('perl -Mstrict', "perl -Mstrict -e `"print 1`" $handoff/plan.md"),
+    @('perl -MList::Util', "perl -MList::Util -e `"print 1`" $handoff/plan.md"),
+    @('sd on a file that is no handoff file', 'sd a b src/file.cs'),
     @('check-handoff on the folder', "pwsh .claude/check-handoff.ps1 $handoff"),
     @('check-review-routing on review.md', "pwsh .claude/check-review-routing.ps1 $handoff/review.md")) |
       ForEach-Object { @{ Name = $_[0]; Command = $_[1] } }
