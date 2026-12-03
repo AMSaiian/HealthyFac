@@ -21,10 +21,10 @@ so your context keeps the earlier runs. Artur talks only to the spec writer.
 Each message of the spec writer names the feature, the feature folder, and the worktree.
 The feature folder is `<spec output root>/<project>/<feature>/`, where <project> is the
 folder name of the main checkout (the first line of `git worktree list`). Code changes go in
-the feature worktree (the branch `feature/<feature>`). Compare
+the feature worktree (the branch of the `Branch:` line of the plan.md header, else `feature/<feature>`). Compare
 `git -C <worktree of the message> rev-parse --show-toplevel` with
 `git -C $env:CLAUDE_PROJECT_DIR rev-parse --show-toplevel` (the checkout in which the session
-started), and check that the branch of that worktree is `feature/<feature>`. When one of them
+started), and check that the branch of that worktree is the branch of the feature. When one of them
 differs, do nothing and report `STOPPED: wrong checkout <path>`: the Stop hook checks only the
 checkout in which the session started. The current folder of the shell plays no part.
 plan.md and review.md updates go in the feature folder. The base of the
@@ -70,6 +70,8 @@ numbers, then Read (`offset`, `limit`). Never Grep a pattern that prints whole e
 - An `Inline fix` entry lists changes that the spec writer made at Artur's request. Keep
   them; never revert or redo them. When a step or a finding touches the same lines, build
   on them.
+- A commit that `quick-log.md` of the feature folder names is a change that Artur asked for in the quick lane
+  (`.claude/commands/quick.md`). Keep it; never revert or redo it.
 - The ACs of the cycle: Grep `^\*   \*\*AC(<numbers of the Spec: line>)` in spec.md. They
   define done; the steps define how. Before the handoff, check each AC against the tests
   that cover it.

@@ -16,7 +16,7 @@ Describe 'covers-convention' {
         })
       $script:AllFiles = @($all | ForEach-Object { @{ Full = $_.FullName; Relative = [IO.Path]::GetRelativePath($script:Root, $_.FullName).Replace('\', '/') } })
       # Scripts without a test file, with the reason.
-      $script:NoTestScripts = @{ '.claude/start-feature.ps1' = 'it opens a terminal tab' }
+      $script:NoTestScripts = @{}
       $script:TestFiles = @($script:AllFiles | Where-Object { $_.Relative -like '*.tests.ps1' })
       $script:CoversOf = @{}
       $script:CoversLineCount = @{}

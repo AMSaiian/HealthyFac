@@ -201,4 +201,80 @@ Describe 'checkout-helpers.ps1' {
       ($script:ScanLines -join '; ') | Should-BeEmptyString
     }
   }
+
+  Context "the start state and the folder name" {
+    BeforeAll {
+      function New-StartRepo([string] $Name) {
+        $dir = Join-Path $TestDrive $Name
+        New-Item -ItemType Directory -Force $dir | Out-Null
+        git -C $dir init -q -b feature/one
+        git -C $dir config user.email "test@example.com"
+        git -C $dir config user.name "Test"
+        git -C $dir commit -q --allow-empty -m base
+        $dir
+      }
+    }
+    It "converts the branch <Branch> to the folder name <Folder>" -ForEach @(
+      @{ Branch = "feature/late-fees"; Folder = "late-fees" }
+      @{ Branch = "bug/fix-something"; Folder = "bug-fix-something" }
+      @{ Branch = "release/0.9.1"; Folder = "release-0.9.1" }
+      @{ Branch = "late-fees"; Folder = "late-fees" }
+      @{ Branch = "feature/a/b"; Folder = "a-b" }
+      @{ Branch = "Feature/late-fees"; Folder = "Feature-late-fees" }
+    ) { ConvertTo-FolderName $Branch | Should-Be $Folder }
+    It "reads back the state that Write-StartState wrote" {
+      $repo = New-StartRepo "state-roundtrip"
+      Write-StartState $repo "feature/one" "quick" $true "origin/develop" ("a" * 40)
+      $state = Get-StartState $repo
+      $state.Branch | Should-Be "feature/one"
+      $state.Kind | Should-Be "quick"
+      $state.IsReused | Should-BeTrue
+      $state.StartPoint | Should-Be "origin/develop"
+      $state.StartSha | Should-Be ("a" * 40)
+    }
+    It "stores an empty start point and an empty start SHA as null" {
+      $repo = New-StartRepo "state-null"
+      Write-StartState $repo "feature/one" "spec" $false "" ""
+      $state = Get-StartState $repo
+      $state.StartPoint | Should-BeNull
+      $state.StartSha | Should-BeNull
+    }
+    It "returns null when no state file exists" {
+      Get-StartState (New-StartRepo "state-missing") | Should-BeNull
+    }
+    It "returns null when the state file holds no JSON" {
+      $repo = New-StartRepo "state-bad"
+      Set-Content -LiteralPath (Get-StartStatePath $repo) "not json"
+      Get-StartState $repo | Should-BeNull
+    }
+    It "returns the current start state when it names the current branch" {
+      $repo = New-StartRepo "state-current"
+      Write-StartState $repo "feature/one" "quick" $true "origin/develop" ("a" * 40)
+      $state = Get-CurrentStartState $repo
+      $state.Branch | Should-Be "feature/one"
+      $state.Kind | Should-Be "quick"
+      $state.IsReused | Should-BeTrue
+      $state.StartPoint | Should-Be "origin/develop"
+      $state.StartSha | Should-Be ("a" * 40)
+    }
+    It "returns no current start state after a switch to another branch" {
+      $repo = New-StartRepo "state-current-switch"
+      Write-StartState $repo "feature/one" "quick" $true "" ""
+      git -C $repo switch -q -c other
+      Get-CurrentStartState $repo | Should-BeNull
+    }
+    It "returns no current start state without a file" {
+      Get-CurrentStartState (New-StartRepo "state-current-missing") | Should-BeNull
+    }
+    It "tests the reused branch only for the current branch with a reused state" {
+      $repo = New-StartRepo "state-reused"
+      Test-ReusedBranch $repo | Should-BeFalse
+      Write-StartState $repo "feature/one" "quick" $true "" ""
+      Test-ReusedBranch $repo | Should-BeTrue
+      git -C $repo switch -q -c other
+      Test-ReusedBranch $repo | Should-BeFalse
+      Write-StartState $repo "other" "quick" $false "" ""
+      Test-ReusedBranch $repo | Should-BeFalse
+    }
+  }
 }

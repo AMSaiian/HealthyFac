@@ -305,6 +305,9 @@ Describe 'check-plan.ps1' {
       $script:OtherSha = '0123456789012345678901234567890123456789'
       $script:MarkBad = Invoke-PlanInRepo 'plan-mark-bad' @{ HeaderLines = @("Reviewed by Artur: $($script:OtherSha)") } $fixupRepo
 
+      $script:BranchOk = Invoke-PlanInRepo 'plan-branch-ok' @{ HeaderLines = @('Branch: feature') } $fixupRepo
+      $script:BranchBad = Invoke-PlanInRepo 'plan-branch-bad' @{ HeaderLines = @('Branch: bug/other') } $fixupRepo
+
       $script:CancelledPlan = Invoke-PlanInRepo 'plan-fixup-cancelled' @{
         Step2Mark = '~'; Step2Fixup = 'feature(sample): added a'; Step2Files = '`src/b.cs`'; Step3Files = '`src/b.cs`' } $fixupRepo
     }
@@ -339,6 +342,18 @@ Describe 'check-plan.ps1' {
       $script:MarkBad.Exit | Should-Be 1
       $script:MarkBad.Output.Count | Should-Be 1
       $script:MarkBad.Output[0] | Should-Be "plan.md: the Reviewed by Artur SHA $($script:OtherSha) is no ancestor of HEAD."
+    }
+    It 'a Branch line with the branch of the checkout passes' {
+      $script:BranchOk.Exit | Should-Be 0
+      $script:BranchOk.Output.Count | Should-Be 0
+    }
+    It 'a Branch line with another branch fails with its line' {
+      $script:BranchBad.Exit | Should-Be 1
+      $script:BranchBad.Output.Count | Should-Be 1
+      $script:BranchBad.Output[0] | Should-Be 'plan.md names the branch bug/other, but the checkout is on feature.'
+    }
+    It 'a plan without a Branch line passes' {
+      $script:FixupOk.Exit | Should-Be 0
     }
     It 'a cancelled Fixup step and a plain replacing step with the same file report no shared path' {
       $script:CancelledPlan.Exit | Should-Be 0

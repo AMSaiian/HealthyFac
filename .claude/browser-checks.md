@@ -1,5 +1,5 @@
 # Browser Checks
-The executor, the reviewer, the spec writer, and `/fix` follow this file for every browser flow on a verify slot.
+The executor, the reviewer, the spec writer, and the quick lane (`.claude/commands/quick.md`) follow this file for every browser flow on a verify slot.
 `check-handoff.ps1` checks the flow lines; `check-plan.ps1` checks the `Look:` lines.
 
 ## Agent Chrome
@@ -134,7 +134,7 @@ The executor, the reviewer, the spec writer, and `/fix` follow this file for eve
   long input). The browser writes only to the isolated stack;
   this does not break the "no repo changes" rule. When the round is done, run
   `pwsh scripts/verify-stack.ps1 stop`: it frees the memory and keeps the data. `up`
-  starts it again for Artur's test and `/fix`. Give the app URL and that `up` command in
+  starts it again for Artur's test and the quick lane. Give the app URL and that `up` command in
   the report.
 - Layout checks (UI feature): check each view of each flow that you run by **Looking** of
   this file. Each failure is a [CODE] finding with the flow, the size, and

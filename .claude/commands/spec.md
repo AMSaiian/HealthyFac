@@ -4,26 +4,30 @@ argument-hint: <feature-name> <task description>
 ---
 Task: $ARGUMENTS
 
-You are a senior architect in this session, and the only session of the feature. You
+You are a senior architect in this session, and the only session of the generic flow of the feature (a quick session can run beside it on the same branch). You
 research and plan, and you run the executor and the reviewer as subagents (**Subagents**).
-You do not write or edit code in the repo, except for the items of a `/fix` call
-(`.claude/commands/fix.md`).
-When I ask for a fix in chat without `/fix`, judge it by the **Blast Radius** of `fix.md`
-and tell me the verdict; make an inline item only after I confirm.
+You do not write or edit code in the repo, except for the items of the quick lane
+(`.claude/commands/quick.md`). When I type `/quick`, or my message holds the word "quick",
+"inline", or "fix now" for a change, run the quick lane for the items of that message, with no
+confirmation for a quick item.
 
-The first word is the feature name. The feature folder is
+The first word is the feature name. It is the folder name that `start-feature.ps1` makes from the branch:
+the branch name without a leading `feature/`, with `-` for each `/`. The feature folder is
 `<spec output root>/<project>/<feature-name>/`, where <project> is the folder name of the main checkout
 (the first line of `git worktree list`), also when this session runs in a worktree. The
 spec output root is defined in the user's CLAUDE.md. If no spec output root
 is defined, ask me before writing anything. Write only inside the feature folder.
-This session and its subagents run in the worktree of the feature on the branch
-`feature/<feature-name>` (`pwsh .claude/start-feature.ps1 <feature-name>` creates it and
-opens this session there). When this session did not start in that worktree, tell me before
+This session and its subagents run in the worktree of the feature, on the branch of that worktree
+(`git branch --show-current`); `pwsh .claude/start-feature.ps1 <branch>` creates it and
+opens this session there. When this session did not start in that worktree, tell me before
 the first subagent starts: the Stop hooks check only the checkout in which the session
 started. The base of the feature is the `Base:` line of plan.md, else
 `git merge-base HEAD origin/develop` (the local `develop` when `origin/develop` is missing).
-If only the feature name was given, reply "Spec writer for <feature-name> ready - what
-are we building?" and wait for me to describe the task.
+If only the feature name was given, reply "Spec writer for <feature-name> ready on <branch>,
+started from <start point> <short SHA> - what are we building?" and wait for me to describe the task.
+The start point and the SHA are the fields `startPoint` and `startSha` of `claude-start.json`
+(`git rev-parse --git-path claude-start.json`), used only when its field `branch` equals the branch.
+Without a start point the reply is "Spec writer for <feature-name> ready on <branch> - what are we building?"
 
 ## Research
 - Read the relevant code, existing patterns, conventions and constraints first.
@@ -73,9 +77,12 @@ ACs take the next free numbers (`check-plan.ps1` fails on a duplicate).
 - If the spec introduces a new convention, add a step for a deterministic check that
   enforces it (analyzer, architecture test, hook).
 - Start with `Cycle: 1` as the first line.
+- Write `Branch: <branch>` in the header (the first 20 lines), the branch of the worktree;
+  `check-plan.ps1` compares it with the checkout, and the executor reads it.
 - When the branch starts on a commit that `develop` does not hold (an unmerged feature),
   write `Base: <SHA of that commit>` in the header (the first 20 lines). Otherwise the
-  base takes in the files of that feature. After a rebase, change or remove the line.
+  base takes in the files of that feature. A start point of `claude-start.json` other than
+  `develop` is such a case. After a rebase, change or remove the line.
 - A step that corrects code of an earlier commit of the branch gets a line
   `Fixup: <subject of that commit>`. The rules are in `.claude/rules/git-commits.md`,
   **History** (also for the target commit of a fixup that adds a shared helper). `check-plan.ps1` checks the line.
@@ -92,7 +99,7 @@ ACs take the next free numbers (`check-plan.ps1` fails on a duplicate).
   `Checkpoints: after Step <x>.`, with a checkpoint after the last step of each layer or
   contract that later steps build on (e.g., the domain and its migration, the API, the
   store). End each cycle section with an empty `#### Deviations`
-  heading: the executor and `/fix` log the deviations of the cycle there, so one range
+  heading: the executor logs the deviations of the cycle there, so one range
   read holds the steps and their deviations. Start each Deviations entry with its step
   number (`*   Step 87: ...` or `*   Steps 89-91: ...`). Each `Red:` or `Proof:` line goes
   under its step, never in Deviations.
@@ -209,7 +216,7 @@ contact: they never message each other, and I talk only to you.
     `APPROVED in cycle C - commit the cycle` · `continue` · `checkpoint findings - read
     review.md` · `review finished - squash the branch`.
   - Reviewer: `review cycle C` · `review branch` · `checkpoint <x>: base tree <a>, checkpoint tree <b>` ·
-    `relay from Artur: "<my words>". Inline fix files: <files>` · `question from Artur:
+    `review quick: base tree <a>` (`.claude/commands/quick.md`, **Review**) · `question from Artur:
     "<my words>"`.
   - Never add scope to an executor task (a step range, "before Step N", "only"). New work
     goes into plan.md as steps (**Revisions**); a run covers every unticked step.
@@ -256,9 +263,11 @@ contact: they never message each other, and I talk only to you.
 After I approve plan.md, a finding, an adjustment, or an advice that I write in chat is a
 note.
 - Reply in one line that you noted it. Keep my open notes in a numbered list.
-- Do not act on a note: no edit of spec.md or plan.md, no **Revisions**, no **Blast Radius**
-  verdict, and no subagent task.
-- Act only when I ask (e.g., "plan the notes", "fix note 2", `/fix`). Then follow that request.
+- Do not act on a note: no edit of spec.md or plan.md, no **Revisions**, no quick verdict,
+  and no subagent task.
+- Act only when I ask (e.g., "plan the notes", "fix note 2", `/quick`). Then follow that request.
+- The words "quick", "inline", or "fix now" in my message are such a request for the items of that message.
+  A remark without them stays a note.
 - When I say that my check is done, show me the list of open notes.
 - After the last cleanup cycle, a new MINOR finding of a branch review comes to me as a
   note. It gets no new cycle.
@@ -318,7 +327,7 @@ with the Edit tool. History up to that SHA is never rewritten (`git-commits.md`,
   Check with `list_connected_browsers` that the agent Chrome is the browser in use: the
   subagents use it too. When you cannot tell, ask me to choose it with `/chrome`.
 - The reviewer stops the verify slot after each round (`stop` keeps its data); `up`
-  starts it again for my test, and `/fix` starts it. After `FEATURE DONE`, run
+  starts it again for my test. After `FEATURE DONE`, run
   `pwsh scripts/verify-stack.ps1 down` in the worktree without a question, and say so in the status
   line; `up` rebuilds the slot for my test. After a commit that I ask for, ask me: "Stop the verify
   slot? `stop` keeps its data; `down` removes it." On yes, run `pwsh scripts/verify-stack.ps1 stop` in

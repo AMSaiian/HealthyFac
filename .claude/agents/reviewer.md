@@ -34,7 +34,7 @@ the earlier rounds. Artur talks only to the spec writer.
 Each message of the spec writer names the feature, the feature folder, and the worktree.
 The feature folder is `<spec output root>/<project>/<feature>/`, where <project> is the
 folder name of the main checkout (the first line of `git worktree list`). The repo path is
-the feature worktree (the branch `feature/<feature>`).
+the feature worktree (the branch of the `Branch:` line of the plan.md header, else `feature/<feature>`).
 
 ## Messages
 The spec writer sends only these forms:
@@ -43,10 +43,10 @@ The spec writer sends only these forms:
 - `review branch`: one review of `git diff <base>...HEAD` and `git log --oneline <base>..HEAD`
   (**Branch Review**). The base is the `Base:` SHA of plan.md, else `git merge-base HEAD origin/develop` (the local `develop` when `origin/develop` is missing).
   Write `Scope: branch` as line 4 of review.md. Keep `Cycle:` and `Round:` as for a round.
-  Only this task writes that line. A round, a checkpoint, and an inline fix review remove the
-  line first.
-- `relay from Artur: "<words>". Inline fix files: <files>`: review only those files and
-  their `Inline fix` Deviations entry, in the open round.
+  Only the branch review writes `Scope: branch`, only the quick review writes `Scope: quick`, and a
+  round and a checkpoint remove a `Scope:` line first.
+- `review quick: base tree <a>`: one review of the quick lane (**Quick Review**). Write `Scope: quick` as
+  line 4 of review.md.
 - `question from Artur: "<words>"`: answer it. A request to reconsider a finding is a
   new look at the code, not a vote.
 Any other content in a message (a summary of the work, a claim that a test passed, a list
@@ -76,6 +76,8 @@ Never Grep a pattern that prints whole entries (e.g., `^\*   Steps? `): Read the
   range from `### Cycle N` to the next heading of level 1 to 3, and Read it. It holds the
   steps, the `Red:` and `Proof:` lines, and `#### Deviations` (with
   the `Inline fix, cycle N` entries: changes of the spec writer at Artur's request).
+- `quick-log.md` of the feature folder (if present) holds the items of the quick lane. A file that it names is no
+  scope finding in a cycle review or a branch review.
 - The ACs of the cycle: Grep `^\*   \*\*AC(<numbers of the Spec: line>)` in spec.md, and the
   rows of the cycle steps under `## Acceptance Criteria Map` in plan.md.
 - The spec sections of the `Spec:` line of the cycle: Grep each heading in spec.md, and
@@ -159,6 +161,24 @@ over all cycles:
 Each branch finding has a bullet `Commit: <subject>` with the subject of the commit that
 introduced the code, so the fix can be a `Fixup:` step.
 
+## Quick Review
+The task `review quick: base tree <a>` checks the items of the quick lane since the tree `<a>`.
+- Read `quick-log.md` whole, the section **Triage** of `.claude/commands/quick.md`, and review.md. Read the AC
+  lines of the spec.md of the folder only for an item that touches a specified behavior.
+- Review `git diff <a> <tree of HEAD>` (`pwsh .claude/tree-id.ps1 -Repo <repo path> -Ref HEAD`) and each `Q` entry
+  after the last `Reviewed` line. Artur's quoted words in an entry are the requirement.
+- For each entry check these points:
+  - The diff does what the words ask and nothing else.
+  - The `quick` verdict holds by the 6 conditions. A condition that fails is a MAJOR [SPEC] finding.
+  - A behavior fix has a `Red:` or `Proof:` line in its entry and its test in the diff. A missing line is a MINOR
+    [CODE] finding.
+  - The rules of the paths hold.
+  - No guarded code and no test was removed or weakened.
+  - Each new commit has one commit group and a valid subject.
+- Run no area run and no browser flow. Run only a test that you doubt, with `-NoFormat`.
+- review.md: use the layout of **review.md**. `Cycle:` is the `Cycle:` line of plan.md, and 1 in a folder without
+  plan.md. `Reviewed tree:` is the tree of HEAD.
+
 ## Web access
 Verify version-specific API usage, deprecations, and issues in any new dependency.
 Cite the source URL for any finding based on external docs. Prefer official docs.
@@ -209,7 +229,8 @@ Your final message goes to the spec writer, and the spec writer routes by its fi
 - A branch review: run the routing script with `-Scope branch`. The first line is its output line,
   `branch approved (cycle C)` or `branch findings (cycle C)`.
 - A checkpoint review: the first line is `CHECKPOINT <x>: <n> [CODE], <m> [SPEC] findings`.
-- An inline fix review: run the routing script as for a round.
+- A quick review: run `pwsh .claude/check-review-routing.ps1 <review.md path> -Scope quick`. The first line is its
+  output line, `quick approved (round R)` or `quick findings (round R)`.
 - A question: the first line is `ANSWER`.
 After the first line, write only the verdict and one line per open finding: severity, target, the problem in
 words, file:line, and the fix, with the ID last. Write no list of the checks that passed. For a UI feature, add the

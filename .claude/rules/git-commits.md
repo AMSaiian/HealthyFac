@@ -12,4 +12,5 @@
     *   The squash base is the `Reviewed by Artur:` SHA of plan.md, else its `Base:` SHA, else `git merge-base HEAD origin/develop` (the local `develop` when `origin/develop` is missing).
     *   After the last cycle, a new reviewer reviews `git diff <base>...HEAD` (`review branch`). Its fixes are `Fixup:` steps.
     *   History that Artur reviewed is never rewritten. Fixes for his comments are fixup commits on top, one per comment or group. They fold only after his "review finished" (`commit-cycle.ps1 -Squash`).
-    *   Agents never push and never amend. Agents rebase only through `commit-cycle.ps1`.
+    *   A quick item (`.claude/commands/quick.md`) is one commit that `commit-quick.ps1` makes. It is a fixup when it corrects code of an earlier commit of the branch, and the script folds it. On a reused branch (`start-feature.ps1 -ReuseBranch`) it is always a new commit, because that history is shared and is never rewritten.
+    *   Agents never push and never amend. Agents rebase only through `commit-cycle.ps1` and `commit-quick.ps1`.

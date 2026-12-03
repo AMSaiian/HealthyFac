@@ -18,7 +18,7 @@ BeforeDiscovery {
       Where-Object { $_.Success } | ForEach-Object { $_.Groups[1].Value })
   $script:RowCases = @($ruleNames | Where-Object { $_ -in $rowNames } | Sort-Object | ForEach-Object { @{ Name = $_ } })
   $script:GitCommitsFiles = @('.claude/agents/executor.md', '.claude/agents/reviewer.md', '.claude/commands/spec.md',
-    '.claude/commands/fix.md', 'CLAUDE.md') | ForEach-Object { @{ Path = $_ } }
+    '.claude/commands/quick.md', 'CLAUDE.md') | ForEach-Object { @{ Path = $_ } }
   $script:ReviewerTexts = 'differs from the base', 'never stops at the first', 'Search:', 'Late:' | ForEach-Object { @{ Text = $_ } }
   $script:Severities = 'BLOCKER:', 'MAJOR:', 'MINOR:' | ForEach-Object { @{ Severity = $_ } }
 }
@@ -148,12 +148,12 @@ Describe 'rules.tests.ps1' {
   Context 'the texts of the other roles and of the repo for the run scripts' {
     BeforeAll {
       $script:RoleTexts = @{}
-      foreach ($path in '.claude/commands/fix.md', '.claude/agents/executor.md', 'CLAUDE.md', 'docs/setup.md') {
+      foreach ($path in '.claude/commands/quick.md', '.claude/agents/executor.md', 'CLAUDE.md', 'docs/setup.md') {
         $script:RoleTexts[$path] = Get-Content -Raw -LiteralPath (Join-Path $Repo $path)
       }
     }
     It '<Path> holds the text <Text>' -ForEach @(
-      @{ Path = '.claude/commands/fix.md'; Text = 'run-tests.ps1 -Area backend -Project' },
+      @{ Path = '.claude/commands/quick.md'; Text = 'run-tests.ps1 -Area <area> -Changed -Base HEAD' },
       @{ Path = '.claude/agents/executor.md'; Text = '-ShowResults -Folder' },
       @{ Path = '.claude/agents/executor.md'; Text = 'Filtered run' },
       @{ Path = '.claude/agents/executor.md'; Text = 'run-pester.ps1' },
@@ -169,6 +169,94 @@ Describe 'rules.tests.ps1' {
       @{ Path = 'docs/setup.md'; Text = 'Write-HookState' },
       @{ Path = 'docs/setup.md'; Text = 'claude-verify-' }) {
       $script:RoleTexts[$Path].Contains($Text) | Should-BeFalse
+    }
+  }
+
+  Context 'the quick command' {
+    BeforeAll {
+      $script:QuickText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/commands/quick.md')
+    }
+    It '<Path> does not hold the placeholder SPECFILE' -ForEach @(
+      @{ Path = '.claude/commands/quick.md' }, @{ Path = '.claude/agents/reviewer.md' }) {
+      (Get-Content -Raw -LiteralPath (Join-Path $Repo $Path)).Contains('SPECFILE') | Should-BeFalse
+    }
+    It '.claude/commands/fix.md does not exist' {
+      Test-Path -LiteralPath (Join-Path $Repo '.claude/commands/fix.md') | Should-BeFalse
+    }
+    It 'quick.md holds the text <Text>' -ForEach @(
+      'quick - ', 'generic - ', 'quick anyway', 'Stated result', 'Every AC stays', 'No contract changes', 'No safety code',
+      'Known cause', 'Callers', 'commit-quick.ps1', 'quick-log.md', 'Start tree:', 'Unreviewed quick items:',
+      'review quick: base tree', 'Quick session for', 'claude-start.json', 'verify-stack.ps1 up', 'spec.md' |
+        ForEach-Object { @{ Text = $_ } }) {
+      $script:QuickText.Contains($Text) | Should-BeTrue
+    }
+  }
+
+  Context 'the spec command for the quick lane' {
+    BeforeAll {
+      $script:SpecCommandText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/commands/spec.md')
+    }
+    It 'spec.md holds the text <Text>' -ForEach @(
+      '/quick', 'review quick: base tree', 'Branch: <branch>', 'claude-start.json' | ForEach-Object { @{ Text = $_ } }) {
+      $script:SpecCommandText.Contains($Text) | Should-BeTrue
+    }
+    It 'spec.md does not hold the text <Text>' -ForEach @(
+      'relay from Artur', 'Blast Radius', 'feature/<feature-name>' | ForEach-Object { @{ Text = $_ } }) {
+      $script:SpecCommandText.Contains($Text) | Should-BeFalse
+    }
+  }
+
+  Context 'the executor and reviewer prompts for the quick lane' {
+    BeforeAll {
+      $script:ExecutorPromptText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/agents/executor.md')
+      $script:ReviewerPromptText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/agents/reviewer.md')
+    }
+    It 'reviewer.md holds the text <Text>' -ForEach @(
+      'review quick: base tree', 'Scope: quick', '-Scope quick', 'quick-log.md' | ForEach-Object { @{ Text = $_ } }) {
+      $script:ReviewerPromptText.Contains($Text) | Should-BeTrue
+    }
+    It 'reviewer.md does not hold the text relay from Artur' {
+      $script:ReviewerPromptText.Contains('relay from Artur') | Should-BeFalse
+    }
+    It 'executor.md holds the text <Text>' -ForEach @(@{ Text = 'Branch:' }, @{ Text = 'quick-log.md' }) {
+      $script:ExecutorPromptText.Contains($Text) | Should-BeTrue
+    }
+  }
+
+  Context 'the rules and CLAUDE.md for the quick lane' {
+    It '<Path> holds the text <Text>' -ForEach @(
+      @{ Path = '.claude/rules/git-commits.md'; Text = 'commit-quick.ps1' },
+      @{ Path = '.claude/rules/git-commits.md'; Text = '-ReuseBranch' },
+      @{ Path = '.claude/rules/testing.md'; Text = 'quick-log.md' },
+      @{ Path = 'CLAUDE.md'; Text = '/quick' },
+      @{ Path = 'CLAUDE.md'; Text = 'commit-quick.ps1' }) {
+      (Get-Content -Raw -LiteralPath (Join-Path $Repo $Path)).Contains($Text) | Should-BeTrue
+    }
+  }
+
+  Context 'the documents and the removed fix command' {
+    It 'no file outside the tests folders names the removed fix command' {
+      $files = @(git -C $Repo ls-files --cached --others --exclude-standard .claude CLAUDE.md README.md docs |
+          Where-Object { $_ -notmatch '(^|/)tests/' } | Sort-Object -Unique |
+          Where-Object { Test-Path -LiteralPath (Join-Path $Repo $_) -PathType Leaf })
+      $hits = @(foreach ($file in $files) {
+          $number = 0
+          foreach ($line in Get-Content -LiteralPath (Join-Path $Repo $file)) {
+            $number++
+            if ($line -cmatch '/fix\b|\bfix\.md') { "${file}:${number}" }
+          }
+        })
+      ($hits -join ', ') | Should-BeEmptyString
+    }
+    It 'docs/workflow.md holds the text <Text>' -ForEach @(
+      '-Quick', '-BaseBranch', '-ReuseBranch', '-NoSession' | ForEach-Object { @{ Text = $_ } }) {
+      (Get-Content -Raw -LiteralPath (Join-Path $Repo 'docs/workflow.md')).Contains($Text) | Should-BeTrue
+    }
+    It '<Path> does not hold the text <Text>' -ForEach @(
+      foreach ($path in 'docs/workflow.md', 'docs/setup.md') {
+        foreach ($text in '-MainBranch', '<feature>-spec') { @{ Path = $path; Text = $text } }
+      }) {
+      (Get-Content -Raw -LiteralPath (Join-Path $Repo $Path)).Contains($Text) | Should-BeFalse
     }
   }
 

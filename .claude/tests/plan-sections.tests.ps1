@@ -166,6 +166,15 @@ Describe 'plan-sections.ps1' {
     It 'Get-ReviewedMark reads the SHA from the header' {
       (Get-ReviewedMark @('Cycle: 1', "Reviewed by Artur: $($script:MarkSha)")) | Should-Be $script:MarkSha
     }
+    It 'Get-PlanBranch reads the name of the Branch line' {
+      (Get-PlanBranch @('Cycle: 3', 'Branch: bug/fix-it')) | Should-Be 'bug/fix-it'
+    }
+    It 'Get-PlanBranch returns null without a Branch line' {
+      Should-BeNull -Actual (Get-PlanBranch @('Cycle: 3', 'Goal: x'))
+    }
+    It 'Get-PlanBranch ignores a Branch line below line 20' {
+      Should-BeNull -Actual (Get-PlanBranch (@('Cycle: 1') + (1..25 | ForEach-Object { '' }) + @('Branch: bug/fix-it')))
+    }
     It 'Get-ReviewedMark ignores a mark below line 20' {
       Should-BeNull -Actual (Get-ReviewedMark (@('Cycle: 1') + (1..25 | ForEach-Object { '' }) + @("Reviewed by Artur: $($script:MarkSha)")))
     }

@@ -1,9 +1,11 @@
 # checkout-helpers.ps1 - dot-sourced by area-verification.ps1 (so by verify-changed.ps1, run-area.ps1, and run-tests.ps1),
 # run-helpers.ps1 (so by check-handoff.ps1), cleanup-changed.ps1, record-turn-start.ps1, tree-id.ps1, check-plan.ps1,
-# commit-cycle.ps1, format-changed.ps1, start-feature.ps1, reviewer-write-scope.ps1, and reviewer-shell-scope.ps1: the one
+# commit-cycle.ps1, commit-quick.ps1, format-changed.ps1, start-feature.ps1, reviewer-write-scope.ps1, and reviewer-shell-scope.ps1: the one
 # definition of the tree ID and the area paths, the main branch ref, the default base, the feature base, the state paths,
 # the area mutex (New-AreaMutex), the turn state of the Stop hook (Get-TurnTreePath), the one reader of the changed
-# paths (Get-ChangedPaths, Get-AreaChangedPaths), the file patterns of the verification, and the scratch folder of the reviewer (ReviewerScratchFolder). The run
+# paths (Get-ChangedPaths, Get-AreaChangedPaths), the file patterns of the verification, the scratch folder of the reviewer (ReviewerScratchFolder), the
+# folder name of a branch (ConvertTo-FolderName), and the start state of a session (Get-StartStatePath, Write-StartState,
+# Get-StartState, Get-CurrentStartState, Test-ReusedBranch). The run
 # helpers are in ../run-helpers.ps1. Git only.
 # The cleanup and the verification take the same area mutex, so it is re-entrant for the hook and the cleanup in one thread.
 
@@ -198,4 +200,61 @@ function Get-AreaChangedPaths([string] $Repo, [string] $Base, [string] $Area) {
 # part. The regex matches a whole repo path (forward slashes).
 function ConvertTo-GlobRegex([string] $Glob) {
   '^' + ([regex]::Escape($Glob) -replace '\\\*\\\*/', '(.*/)?' -replace '\\\*\\\*', '.*' -replace '\\\*', '[^/]*') + '$'
+}
+
+# The folder name of a branch: the branch name without a leading "feature/", then "-" for each "/".
+function ConvertTo-FolderName([string] $Branch) {
+  ($Branch -creplace '^feature/', '') -replace '/', '-'
+}
+
+# The file that holds the start state of a checkout (start-feature.ps1 writes it).
+function Get-StartStatePath([string] $Repo) {
+  Get-GitStatePath $Repo 'claude-start.json'
+}
+
+# Writes the start state: the branch, the kind of the session (spec or quick), whether the call reused an existing
+# branch, and the start point and its SHA of a new branch. An empty start point or SHA is stored as null.
+function Write-StartState(
+  [string] $Repo, [string] $Branch, [ValidateSet('spec', 'quick')] [string] $Kind, [bool] $IsReused,
+  [string] $StartPoint, [string] $StartSha) {
+  $state = [ordered]@{
+    branch = $Branch
+    kind = $Kind
+    isReused = $IsReused
+    startPoint = if ($StartPoint) { $StartPoint } else { $null }
+    startSha = if ($StartSha) { $StartSha } else { $null }
+  }
+  [IO.File]::WriteAllText((Get-StartStatePath $Repo), ($state | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
+}
+
+# The start state of a checkout (Branch, Kind, IsReused, StartPoint, StartSha), or $null when the file is missing or
+# holds no JSON object.
+function Get-StartState([string] $Repo) {
+  $path = Get-StartStatePath $Repo
+  if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return $null }
+  try { $json = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json -ErrorAction Stop } catch { return $null }
+  if ($json -isnot [pscustomobject]) { return $null }
+  [pscustomobject]@{
+    Branch = $json.branch
+    Kind = $json.kind
+    IsReused = [bool] $json.isReused
+    StartPoint = $json.startPoint
+    StartSha = $json.startSha
+  }
+}
+
+# The start state, but only when it names the branch that the checkout has now, else $null. The one rule for "the start
+# state counts".
+function Get-CurrentStartState([string] $Repo) {
+  $state = Get-StartState $Repo
+  if ($null -eq $state) { return $null }
+  $current = git -C $Repo branch --show-current 2>$null
+  if ($state.Branch -ne "$current".Trim()) { return $null }
+  return $state
+}
+
+# True only when the start state exists, marks a reused branch, and names the branch that the checkout has now.
+function Test-ReusedBranch([string] $Repo) {
+  $state = Get-CurrentStartState $Repo
+  return $null -ne $state -and $state.IsReused
 }
