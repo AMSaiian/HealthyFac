@@ -1,5 +1,7 @@
 # HealthyFac
 
+`docs/setup.md` sets up a machine; `docs/workflow.md` explains the scripts and the conventions for work without an agent.
+
 HealthyFac is a monitoring and maintenance system for industrial equipment. Read `README.md` for the product domain and goals before you design a feature. Read `docs/architecture.md` for the service boundaries, data ownership, messaging, and identity decisions. Update it when a decision changes.
 
 HealthyFac is built using a strict layered Clean Architecture: Domain, Application, Infrastructure, and Web.
@@ -8,7 +10,7 @@ HealthyFac is built using a strict layered Clean Architecture: Domain, Applicati
 *   `backend/src/Core/` — the Core microservice (Domain, Application, Infrastructure, Web).
 *   `backend/src/Shared/` — shared layer libraries referenced by every microservice.
 *   `backend/tests/` — unit and integration test projects.
-*   `docs/` — architecture and design documents.
+*   `docs/` — architecture and design documents. File names are kebab-case.
 *   `frontend/` — Angular 22 app (PrimeNG, Tailwind, ngx-translate, SignalStore).
 *   `.claude/` — rules, commands, agents, hooks, and the flow scripts. `scripts/` — the verify stack. The tool scripts are PowerShell 7; do not port them to bash or WSL.
 *   Feature flow: `/spec <feature>` (`.claude/commands/spec.md`) is the only session of a feature. It runs the executor and the reviewer subagents (`.claude/agents/`) and routes their handoffs; `/fix` stays in that session. Never start a role with `claude --agent`: it replaces the whole default system prompt. Commits, fixups, and the autosquash follow `.claude/rules/git-commits.md`, **History**.

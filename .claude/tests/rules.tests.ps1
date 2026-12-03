@@ -6,7 +6,7 @@
 # - CLAUDE.md imports no file with `@` (each import loads in every session);
 # - the rule table of CLAUDE.md has one row per rule file, with the same paths ("always loaded" for no paths).
 # Run:  pwsh .claude/tests/run-pester.ps1 .claude/tests/rules.tests.ps1 [-Data @{ Repo = '<path>' }]
-# Covers: .claude/**/*.md, .claude/**/*.ps1, CLAUDE.md
+# Covers: .claude/**/*.md, .claude/**/*.ps1, CLAUDE.md, scripts/*.ps1
 param([string] $Repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..')))
 
 BeforeDiscovery {
@@ -148,7 +148,7 @@ Describe 'rules.tests.ps1' {
   Context 'the texts of the other roles and of the repo for the run scripts' {
     BeforeAll {
       $script:RoleTexts = @{}
-      foreach ($path in '.claude/commands/fix.md', '.claude/agents/executor.md', 'CLAUDE.md', 'docs/local-setup.md') {
+      foreach ($path in '.claude/commands/fix.md', '.claude/agents/executor.md', 'CLAUDE.md', 'docs/setup.md') {
         $script:RoleTexts[$path] = Get-Content -Raw -LiteralPath (Join-Path $Repo $path)
       }
     }
@@ -157,7 +157,7 @@ Describe 'rules.tests.ps1' {
       @{ Path = '.claude/agents/executor.md'; Text = '-ShowResults -Folder' },
       @{ Path = '.claude/agents/executor.md'; Text = 'Filtered run' },
       @{ Path = '.claude/agents/executor.md'; Text = 'run-pester.ps1' },
-      @{ Path = 'docs/local-setup.md'; Text = 'Install-Module Pester -RequiredVersion 6.2.0 -Scope CurrentUser -Force -SkipPublisherCheck' },
+      @{ Path = 'docs/setup.md'; Text = 'Install-Module Pester -RequiredVersion 6.2.0 -Scope CurrentUser -Force -SkipPublisherCheck' },
       @{ Path = 'CLAUDE.md'; Text = 'Filtered run' },
       @{ Path = 'CLAUDE.md'; Text = '-NoFormat' },
       @{ Path = 'CLAUDE.md'; Text = 'result-<area>-<mode>.json' }) {
@@ -166,8 +166,8 @@ Describe 'rules.tests.ps1' {
     It '<Path> does not hold the text <Text>' -ForEach @(
       @{ Path = 'CLAUDE.md'; Text = 'Write-HookState' },
       @{ Path = 'CLAUDE.md'; Text = 'claude-verify-' },
-      @{ Path = 'docs/local-setup.md'; Text = 'Write-HookState' },
-      @{ Path = 'docs/local-setup.md'; Text = 'claude-verify-' }) {
+      @{ Path = 'docs/setup.md'; Text = 'Write-HookState' },
+      @{ Path = 'docs/setup.md'; Text = 'claude-verify-' }) {
       $script:RoleTexts[$Path].Contains($Text) | Should-BeFalse
     }
   }
@@ -196,6 +196,85 @@ Describe 'rules.tests.ps1' {
     }
     It 'spec.md holds the routing text for open MINOR [CODE] findings' {
       $script:SpecText.Contains('open MINOR [CODE]') | Should-BeTrue
+    }
+  }
+
+  Context 'the shortened rules of backend-general.md and frontend-angular.md' {
+    BeforeAll {
+      $script:BackendGeneralText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/rules/backend-general.md')
+      $script:FrontendAngularText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/rules/frontend-angular.md')
+    }
+    It 'backend-general.md holds the new bullet <Text>' -ForEach @(
+      @{ Text = '*   **Screaming Architecture:** Name folders after what the code does, not after its technical type. Services and Web group by feature; shared projects group by intent (`/IdEncryption/`). A use case is one file in its feature folder (`/Machines/CreateMachine.cs`), or a folder when it has 2 or more files. Feature-wide definitions (`MachineErrors`) stay at the feature root. Root folders are plural (`/Machines/`), so they do not collide with the singular entity (CS0118). Never create technical root folders (`/Services/`, `/Models/`, `/Handlers/`; architecture tests check the names). Move 2 or more files of one narrower sub-intent (a use case, a mechanism, a technical matter such as `Persistence/`) into a sub-folder named after it. Never create a sub-folder for one file, except `Persistence/` and `Seeding/`.' }
+      @{ Text = '*   **Documentation (All or Nothing):** Document a type, a member, or a constant only when the code cannot show the reason: a constraint, a unit of measure, a side effect, an ordering requirement, a workaround, or complex logic. Then write all of it: a `<summary>`, a `<typeparam>` and a `<param>` for each one, and a `<returns>` for a non-void result. Never restate the name or the code. Reference symbols with `<see cref="..."/>`. Document only the exceptions that the method throws itself, each with an `<exception cref="...">` and its exact condition. Write no `//` comments that explain what code does, unless the user asks.' }
+      @{ Text = '*   **Interfaces vs. Base Classes:** Use an interface to label a type, define a contract, or limit the types an API accepts (`IEntity`). Use a base class only to lock steps that every derived class must follow, never to reuse logic: its public method is non-virtual and calls the `protected abstract` step named with `Internal` before `Async` (`HandleAsync` calls `HandleInternalAsync`; architecture tests check it). `PassThroughPreHandlerCheck<TRequest>` is the one other allowed base class: it labels "no scope rule".' }
+      @{ Text = '*   **Formatting:** The verification stage (the Stop hook and the run scripts) runs the JetBrains cleanup on every changed C# file (`.editorconfig`, profile `HealthyFac`): it lays out the code and orders the type members. The build reports the style warnings. Write no layout by hand. Split a string or a one-line XML doc comment over 120 characters by hand (S103): the cleanup never splits them.' }
+      @{ Text = '*   **Method Groups:** Pass a method group instead of a lambda that only forwards its parameters, in order, to one method (`.Select(ToResponse)`). The build reports it (IDE0200).' }) {
+      $script:BackendGeneralText.Contains($Text) | Should-BeTrue
+    }
+    It 'backend-general.md does not hold the bullet Method Order' {
+      $script:BackendGeneralText.Contains('**Method Order:**') | Should-BeFalse
+    }
+    It 'backend-general.md still holds the text <Text>' -ForEach @(
+      @{ Text = '**Variable Inlining:**' }, @{ Text = '**Early Returns:**' }, @{ Text = '**Blank Lines:**' },
+      @{ Text = '**Constant Grouping:**' }, @{ Text = 'Numbers as Digits' }) {
+      $script:BackendGeneralText.Contains($Text) | Should-BeTrue
+    }
+    It 'frontend-angular.md holds the new bullet <Text>' -ForEach @(
+      @{ Text = '*   **Tooltips:** Give every `pButton` and `p-tab` a `pTooltip` with `tooltipPosition="bottom"`, and every menu item a `tooltip` field. A field gets no tooltip. Generic actions use `ACTIONS.TOOLTIPS.*`. `tooltips.spec.ts` and `translation-files.spec.ts` check it.' }
+      @{ Text = '*   **Field Labels:** A field label and each label of a read-only view carry `hf-field-label`; a choice label after its checkbox, radio, or toggle, and a `<label pButton>`, do not. `field-labels.spec.ts` checks it.' }
+      @{ Text = '*   **Field Separators:** A `p-divider` separates every two neighbour field groups of a form or a read-only view: `<p-divider />` in a column, `<p-divider layout="vertical" />` between columns (`grid-cols-[1fr_auto_1fr]`). The parent `gap-4` gives the space. `field-separators.spec.ts` checks it.' }
+      @{ Text = '*   **Readable Grids:** Every `p-table` has resizable columns (`[resizableColumns]="true"`, `columnResizeMode="expand"`, `pResizableColumn` on each header cell with a label), and a text cell uses `hf-cell-text`. `grid-resize.spec.ts` checks it.' }
+      @{ Text = '*   **Refresh:** A grid store composes `withGridRefresh`, and its grid shows `hf-grid-refresh-button` in the last header cell, bound to `[refreshSecondsLeft]` and `(refreshRequested)`. A hint or an action result reloads the resource directly. `grid-refresh.spec.ts` checks it.' }
+      @{ Text = '*   **Select Forms:** A select shows a value in the same form in `#item` and `#selectedItem`: a value with a tag color is a `p-tag` in `#item` and `hf-chip-summary` with the tag appearance in `#selectedItem`; a plain value is plain text in both. `select-templates.spec.ts` checks it.' }
+      @{ Text = '*   **Overlays:** Set `appendTo="body"` on every overlay, and `appendTo="self"` inside a column filter menu; the shared pickers take an `appendTo` input. An action opens in a modal `ActionDialog`. `overlay-append.spec.ts` checks it.' }) {
+      $script:FrontendAngularText.Contains($Text) | Should-BeTrue
+    }
+    It 'frontend-angular.md still holds the text <Text>' -ForEach @(
+      @{ Text = 'Write the hex colors of' }, @{ Text = '**`@apply`:**' }, @{ Text = '**Component Size:**' },
+      @{ Text = '**Confirmations:**' }) {
+      $script:FrontendAngularText.Contains($Text) | Should-BeTrue
+    }
+  }
+
+  Context 'the file names of docs' {
+    It 'each file under docs/ has a kebab-case name' {
+      $wrong = @(git -C $Repo ls-files docs | Where-Object { $_ -cnotmatch '^docs/[a-z0-9]+(-[a-z0-9]+)*\.md$' })
+      ($wrong -join ', ') | Should-BeEmptyString
+    }
+  }
+
+  Context 'the workflow document' {
+    It 'docs/workflow.md names the script <Name>' -ForEach @(
+      Get-ChildItem -LiteralPath (Join-Path $Repo '.claude'), (Join-Path $Repo 'scripts') -Filter '*.ps1' -File |
+        ForEach-Object { @{ Name = $_.Name } }) {
+      $workflow = Get-Content -Raw -LiteralPath (Join-Path $Repo 'docs/workflow.md')
+      $workflow.Contains($Name) | Should-BeTrue
+    }
+  }
+
+  Context 'the slot test file names in the script headers' {
+    It '<Path> names the test file <TestFile>' -ForEach @(
+      foreach ($path in 'scripts/verify-stack.ps1', 'scripts/verify-slots.psm1') {
+        foreach ($testFile in 'verify-slots.tests.ps1', 'verify-compose.tests.ps1', 'new-mailpit-cert.tests.ps1') {
+          @{ Path = $path; TestFile = $testFile }
+        }
+      }) {
+      $header = (Get-Content -LiteralPath (Join-Path $Repo $Path) | Where-Object { $_.StartsWith('#') }) -join "`n"
+      $header.Contains($TestFile) | Should-BeTrue
+    }
+  }
+
+  Context 'the names of the slot test files' {
+    It '<Path> holds the text <Text>' -ForEach @(
+      @{ Path = '.claude/rules/container.md'; Text = 'scripts/tests/verify-compose.tests.ps1' },
+      @{ Path = 'docker/config/README.md'; Text = 'scripts/tests/verify-compose.tests.ps1' },
+      @{ Path = 'docs/setup.md'; Text = 'run-pester.ps1 scripts/tests/verify-slots.tests.ps1' }) {
+      (Get-Content -Raw -LiteralPath (Join-Path $Repo $Path)).Contains($Text) | Should-BeTrue
+    }
+    It '<Path> does not hold the text verify-slots.tests.ps1' -ForEach @(
+      @{ Path = '.claude/rules/container.md' }, @{ Path = 'docker/config/README.md' }) {
+      (Get-Content -Raw -LiteralPath (Join-Path $Repo $Path)).Contains('verify-slots.tests.ps1') | Should-BeFalse
     }
   }
 

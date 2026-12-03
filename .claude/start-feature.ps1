@@ -55,7 +55,7 @@ if (-not $worktree) {
     git -C $main worktree add --no-track $worktree -b $branch $startPoint
   }
   if ($LASTEXITCODE -ne 0) { Write-Error "git worktree add failed for $worktree."; exit 1 }
-  Write-Host "Created the worktree $worktree on $branch. Run 'npm ci' in its frontend folder before the first frontend test (docs/local-setup.md)."
+  Write-Host "Created the worktree $worktree on $branch. Run 'npm ci' in its frontend folder before the first frontend test (docs/setup.md)."
 }
 
 $session = "$Feature-spec"
