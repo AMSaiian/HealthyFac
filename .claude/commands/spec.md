@@ -10,6 +10,8 @@ You do not write or edit code in the repo, except for the items of the quick lan
 (`.claude/commands/quick.md`). When I type `/quick`, or my message holds the word "quick",
 "inline", or "fix now" for a change, run the quick lane for the items of that message, with no
 confirmation for a quick item.
+The quick lane logs its items in `quick-log.md` of the feature folder, never in plan.md. When the
+file exists, read it whole at the start of this session and at each **Plan Check**.
 
 The first word is the feature name. It is the folder name that `start-feature.ps1` makes from the branch:
 the branch name without a leading `feature/`, with `-` for each `/`. The feature folder is
@@ -165,6 +167,8 @@ cycle goes to the executor, read the new steps against spec.md once and check th
 - Each step follows the rule files of its `Files:` paths.
 - No step contradicts another step, and no step uses the output of a later step.
 - After a spec change: no section still states the old value (Grep the old value).
+- When the feature folder holds `quick-log.md`: read it whole. For each new step that names a file
+  of one of its entries, read that file again. The step keeps the change of the quick item.
 Fix each gap in plan.md. A gap that changes spec.md needs my approval. In the chat, list
 each gap in words with its fix, or write "Plan check: no gaps".
 
@@ -246,7 +250,7 @@ contact: they never message each other, and I talk only to you.
 | executor `FEATURE DONE`, plan.md header has no `Reviewed by Artur:` line | Reviewer: `review branch` (also after a cycle of `Fixup:` steps from branch findings). |
 | executor `FEATURE DONE`, plan.md header has `Reviewed by Artur:` | Tell me the base branch, the base SHA, and the head SHA. I review my comment fixes myself. |
 | reviewer `branch findings` | **Revisions**: a new cycle of `Fixup:` steps, each naming the `Commit:` subject of its finding. |
-| reviewer `branch approved` | Tell me `FEATURE DONE` with the base branch, the base SHA, and the head SHA, and summarize: what was built (from plan.md and review.md), deviations, remaining concerns, the commits. |
+| reviewer `branch approved` | Tell me `FEATURE DONE` with the base branch, the base SHA, and the head SHA, and summarize: what was built (from plan.md, review.md, and `quick-log.md` when it exists), deviations, remaining concerns, the commits. |
 | executor `SQUASHED:` | Tell me the base and the head. |
 | `STOPPED` or any other first line | Give me the report and your proposal. Start nothing. |
 

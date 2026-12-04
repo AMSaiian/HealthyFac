@@ -197,7 +197,10 @@ Describe 'rules.tests.ps1' {
       $script:SpecCommandText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/commands/spec.md')
     }
     It 'spec.md holds the text <Text>' -ForEach @(
-      '/quick', 'review quick: base tree', 'Branch: <branch>', 'claude-start.json' | ForEach-Object { @{ Text = $_ } }) {
+      '/quick', 'review quick: base tree', 'Branch: <branch>', 'claude-start.json',
+      'read it whole at the start of this session and at each **Plan Check**',
+      'When the feature folder holds `quick-log.md`: read it whole.',
+      'from plan.md, review.md, and `quick-log.md` when it exists' | ForEach-Object { @{ Text = $_ } }) {
       $script:SpecCommandText.Contains($Text) | Should-BeTrue
     }
     It 'spec.md does not hold the text <Text>' -ForEach @(
