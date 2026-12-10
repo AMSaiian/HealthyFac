@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HealthyFac: predictive maintenance for industrial equipment</title>
-<meta name="description" content="HealthyFac reads equipment manuals, watches machine telemetry, and turns drift into planned work orders. A personal project by Artur.">
+<meta name="description" content="HealthyFac reads equipment manuals, watches machine telemetry, and turns drift into planned work orders. A personal project by Artur Saiian.">
+<meta name="author" content="Artur Saiian">
 <meta property="og:title" content="HealthyFac">
 <meta property="og:description" content="Reads the manual. Watches the machine. Plans the fix.">
 <meta property="og:image" content="shots/metric-chart.png">
@@ -137,8 +138,100 @@ h2 { margin: 0 0 12px; font-size: clamp(30px, 3.4vw, 46px); line-height: 1.05; f
 .pager .btn { padding: 9px 16px; font-size: 15px; }
 .note { font-size: 14px; color: var(--muted); margin-top: 26px; }
 
+/* Language blocks */
+html[lang="en"] [data-l="uk"], html[lang="uk"] [data-l="en"] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .88em; background: rgba(21, 32, 42, .06); padding: 1px 5px; border-radius: 3px; }
+
+/* Insight sections */
+.sec { padding: clamp(48px, 7vw, 96px) 0; }
+.sec.white { background: var(--sheet); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.sec + .sec.white, .sec.white + .sec { border-top: 0; }
+.tour + .sec { border-top: 0; }
+.split { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(28px, 4vw, 64px); align-items: start; }
+.split > * { min-width: 0; }
+h3.sub { margin: 40px 0 16px; font-size: 20px; font-weight: 750; font-variation-settings: "wdth" 112; }
+.facts { margin: 0; display: grid; gap: 22px; }
+.facts dt { font-weight: 700; font-size: 17px; margin-bottom: 4px; }
+.facts dd { margin: 0; color: #2B3843; font-size: 16px; }
+.facts.cols { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 48px; margin-top: 48px; padding-top: 32px; border-top: 1px solid var(--line); }
+
+/* Prediction lab */
+.lab { margin: 0; background: var(--sheet); border: 1px solid var(--line); border-radius: 10px; padding: 20px 22px; }
+.lab-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 10px; }
+.lab-stats > div { font-size: 13px; color: var(--muted); line-height: 1.3; }
+.lab-stats b { display: block; color: var(--ink); font-size: 28px; font-weight: 800; font-variation-settings: "wdth" var(--wide); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.lab svg { width: 100%; height: auto; display: block; }
+.lab .grid line { stroke: #E3E8EC; }
+.lab .axis text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+.lab .raw { fill: none; stroke: #B9C3CB; stroke-width: 1.2; }
+.lab .fast { fill: none; stroke: var(--copper); stroke-width: 2.4; }
+.lab .slow { fill: none; stroke: var(--ink); stroke-width: 2; stroke-dasharray: 2 4; stroke-linecap: round; }
+.lab .fc { fill: none; stroke: var(--warn); stroke-width: 2; stroke-dasharray: 7 5; }
+.lab .limit { stroke: var(--alarm); stroke-dasharray: 6 5; }
+.lab .limit-label { fill: var(--alarm); font-size: 11px; font-weight: 600; }
+.lab .cursor { stroke: var(--ink); stroke-width: 1; opacity: .35; }
+.lab .open { fill: var(--copper-soft); }
+.lab-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); margin: 8px 0 4px; }
+.lab-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.lab-legend i { width: 18px; height: 0; border-top: 2px solid; display: inline-block; }
+.k-raw { color: #B9C3CB; } .k-fast { color: var(--copper); } .k-slow { color: var(--ink); border-top-style: dotted !important; } .k-fc { color: var(--warn); border-top-style: dashed !important; }
+.lab-slider input { width: 100%; accent-color: var(--copper); margin: 10px 0 6px; }
+.lab-state { font-weight: 650; min-height: 1.6em; }
+.lab-state .pill { display: inline-block; font-size: 13px; padding: 2px 10px; border-radius: 999px; margin-right: 8px; color: #fff; background: var(--muted); }
+.lab-state .pill.warn { background: var(--warn); } .lab-state .pill.alarm { background: var(--alarm); } .lab-state .pill.ok { background: #3F7F57; }
+.lab figcaption { font-size: 14px; color: var(--muted); margin-top: 6px; }
+
+/* AI roles */
+.roles { border-top: 1px solid var(--line); }
+.role-row { display: grid; grid-template-columns: 150px minmax(0, 1.3fr) minmax(0, 1fr); gap: 8px 28px; padding: 14px 0; border-bottom: 1px solid var(--line); align-items: start; }
+.role-row.head { font-size: 14px; color: var(--muted); padding: 10px 0; }
+.role-row > strong { font-size: 17px; }
+.role-row .tools { display: flex; flex-wrap: wrap; gap: 6px; font-size: 14px; color: var(--muted); }
+.guards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 48px; }
+.guards li { padding-left: 18px; position: relative; color: #2B3843; }
+.guards li::before { content: ""; position: absolute; left: 0; top: .62em; width: 8px; height: 8px; background: var(--copper); border-radius: 2px; }
+.guards b { color: var(--ink); }
+
+/* Tokens */
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: var(--sheet); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 18px; }
+.seg button { font: inherit; font-size: 15px; font-weight: 600; border: 0; background: none; padding: 8px 14px; border-radius: 5px; cursor: pointer; color: var(--muted); }
+.seg button[aria-selected="true"] { background: var(--ink); color: #fff; }
+.tok p { margin: 0 0 14px; max-width: 40em; }
+.tok pre { margin: 0; background: var(--ink); color: #E8ECEF; border-radius: 8px; padding: 18px 20px; overflow-x: auto; font-size: 14px; line-height: 1.65; }
+.tok pre code { background: none; padding: 0; font-size: inherit; color: inherit; }
+.tok .cm { color: #8FA0AE; }
+
+/* Message path */
+.path { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 0; }
+.path li { display: flex; align-items: center; }
+.path li + li::before { content: ""; width: 22px; height: 2px; background: var(--line); margin: 0 4px; }
+.path button { font: inherit; font-size: 15px; font-weight: 650; padding: 10px 14px; border: 1px solid var(--line); background: var(--paper); border-radius: 6px; cursor: pointer; color: var(--ink); }
+.path button[aria-pressed="true"] { background: var(--copper); border-color: var(--copper); color: #fff; }
+.hop { margin: 18px 0 48px; padding: 18px 22px; border-left: 3px solid var(--copper); background: var(--paper); border-radius: 0 6px 6px 0; max-width: 60em; min-height: 6.5em; }
+.hop h4 { margin: 0 0 6px; font-size: 18px; }
+.hop p { margin: 0; color: #2B3843; }
+
+/* Observability */
+.waterfall { margin: 0; }
+.waterfall h3.sub { margin-top: 0; }
+.waterfall ol { list-style: none; margin: 0 0 12px; padding: 14px 16px; background: var(--sheet); border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 10px; }
+.waterfall li { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 2px 12px; font-size: 14px; }
+.waterfall .svc { color: var(--muted); grid-row: span 2; padding-top: 1px; }
+.waterfall .nm { padding-left: calc(var(--d) * 14px); font-weight: 600; overflow-wrap: anywhere; }
+.waterfall i { height: 8px; border-radius: 2px; background: var(--copper); margin-left: calc(var(--s) * 1%); width: calc(var(--w) * 1% - var(--s) * 1%); opacity: calc(1 - var(--d) * .18); }
+.waterfall figcaption { font-size: 14px; color: var(--muted); }
+.meters { margin-bottom: 28px; }
+.meters th { width: auto; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 13.5px; font-weight: 600; padding-right: 16px; white-space: nowrap; }
+.meters td { font-size: 15px; }
+
+/* Header nav */
+.sections { display: flex; gap: 2px; margin-right: 10px; }
+.sections a { font-size: 15px; font-weight: 600; text-decoration: none; padding: 8px 10px; color: var(--muted); border-radius: 5px; }
+.sections a:hover { color: var(--ink); background: var(--sheet); }
+@media (max-width: 1180px) { .sections { display: none; } }
+
 /* Built */
-.built { padding: clamp(48px, 7vw, 96px) 0; }
 .built-grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(28px, 4vw, 64px); }
 table { width: 100%; border-collapse: collapse; font-size: 16px; }
 th, td { text-align: left; vertical-align: top; padding: 12px 12px 12px 0; border-top: 1px solid var(--line); }
@@ -168,7 +261,14 @@ table { align-self: start; }
 .btn:disabled:hover { background: none; }
 @media (max-width: 980px) {
   .hero, .built-grid { grid-template-columns: 1fr; }
-  .tour-grid { grid-template-columns: 1fr; }
+  .tour-grid, .split { grid-template-columns: 1fr; }
+  .guards, .facts.cols { grid-template-columns: 1fr; }
+  .role-row { grid-template-columns: 1fr; gap: 4px; }
+  .role-row.head { display: none; }
+  .meters th { white-space: normal; overflow-wrap: anywhere; }
+  .meters th, .meters td { display: block; padding: 4px 0; }
+  .meters td { border-top: 0; padding-bottom: 12px; }
+  .lab-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .steps { position: static; display: flex; overflow-x: auto; gap: 6px; padding-bottom: 6px; scroll-snap-type: x mandatory; }
   .steps li { flex: 0 0 auto; scroll-snap-align: start; }
   .steps button { width: auto; grid-template-columns: 26px auto; padding: 10px 14px 10px 10px; border-left: 0; border-bottom: 3px solid transparent; }
@@ -193,6 +293,14 @@ table { align-self: start; }
 <header class="wrap top">
   <a class="mark" href="#top" aria-label="HealthyFac home"><img src="icon-48.png" alt="" width="28" height="28">HealthyFac</a>
   <nav>
+    <div class="sections">
+      <a href="#tour"><span data-l="en">Tour</span><span data-l="uk">Огляд</span></a>
+      <a href="#engine"><span data-l="en">Prediction</span><span data-l="uk">Прогнозування</span></a>
+      <a href="#ai"><span data-l="en">AI</span><span data-l="uk">ШІ</span></a>
+      <a href="#access"><span data-l="en">Access</span><span data-l="uk">Доступ</span></a>
+      <a href="#built"><span data-l="en">Infrastructure</span><span data-l="uk">Інфраструктура</span></a>
+      <a href="#observability"><span data-l="en">Monitoring</span><span data-l="uk">Моніторинг</span></a>
+    </div>
     <div class="lang" role="group" aria-label="Language">
       <button type="button" data-lang="en" aria-pressed="true">EN</button>
       <button type="button" data-lang="uk" aria-pressed="false">УК</button>
@@ -257,10 +365,190 @@ table { align-self: start; }
     </div>
   </section>
 
-  <section class="built" id="built" aria-labelledby="built-title">
+  <section class="sec" id="engine" aria-labelledby="engine-title">
     <div class="wrap">
-      <h2 id="built-title" data-i18n="built-title">How it is built</h2>
+      <h2 id="engine-title"><span data-l="en">The prediction engine</span><span data-l="uk">Як система передбачає збої</span></h2>
+      <p class="section-intro" data-l="en">A limit fires when the failure has already started. HealthyFac learns the normal behavior of each metric in each operating phase, and it watches for the slow change that comes first.</p>
+      <p class="section-intro" data-l="uk">Межа спрацьовує, коли збій уже почався. HealthyFac вивчає звичну поведінку кожної метрики в кожній фазі роботи і стежить за повільними змінами, які передують збою.</p>
+      <div class="split">
+        <figure class="lab" aria-labelledby="lab-cap">
+          <div class="lab-stats">
+            <div><span data-l="en">Reading</span><span data-l="uk">Значення</span><b id="lab-v">54.0</b></div>
+            <div><span data-l="en">Baseline</span><span data-l="uk">Базовий рівень</span><b id="lab-b">54.0</b></div>
+            <div><span data-l="en">Drift score</span><span data-l="uk">Оцінка дрейфу</span><b id="lab-z">0.0</b></div>
+            <div><span data-l="en">Time to 90 °C</span><span data-l="uk">До 90 °C</span><b id="lab-eta">–</b></div>
+          </div>
+          <svg id="lab-chart" viewBox="0 0 640 240" role="img" aria-label="Simulated bearing temperature with its fast mean, its slow baseline, and a forecast to the alarm limit."></svg>
+          <div class="lab-legend">
+            <span><i class="k-raw"></i><span data-l="en">Reading</span><span data-l="uk">Значення</span></span>
+            <span><i class="k-fast"></i><span data-l="en">Fast mean</span><span data-l="uk">Швидке середнє</span></span>
+            <span><i class="k-slow"></i><span data-l="en">Baseline (slow mean)</span><span data-l="uk">Базовий рівень (повільне середнє)</span></span>
+            <span><i class="k-fc"></i><span data-l="en">Forecast</span><span data-l="uk">Прогноз</span></span>
+          </div>
+          <label class="lab-slider">
+            <span class="sr" data-l="en">Time in the run</span><span class="sr" data-l="uk">Момент прогону</span>
+            <input type="range" id="lab-t" min="0" max="359" value="0">
+          </label>
+          <div class="lab-state" id="lab-state" aria-live="polite"></div>
+          <figcaption id="lab-cap"><span data-l="en">A simplified model of the evaluator. Drag the slider through 30 minutes of the pump.</span><span data-l="uk">Спрощена модель оцінювача. Перетягніть повзунок, щоб пройти 30 хвилин роботи насоса.</span></figcaption>
+        </figure>
+        <dl class="facts">
+          <div><dt data-l="en">A baseline per metric and phase</dt><dt data-l="uk">Базовий рівень для кожної метрики й фази</dt>
+            <dd data-l="en">A Welford warm-up, then a fast and a slow time-aware EWMA. The baseline freezes while an episode is open, so a fault never becomes the new normal.</dd>
+            <dd data-l="uk">Спочатку розігрів за алгоритмом Велфорда, далі швидке й повільне EWMA з урахуванням часу. Поки епізод відкритий, базовий рівень заморожено, тож несправність не стає новою нормою.</dd></div>
+          <div><dt data-l="en">Drift, not spikes</dt><dt data-l="uk">Дрейф, а не стрибки</dt>
+            <dd data-l="en">The gap between the fast and the slow mean is measured against the noise of the metric. A drift opens only after a streak, so one spike opens nothing.</dd>
+            <dd data-l="uk">Розрив між швидким і повільним середнім порівнюється з шумом самої метрики. Дрейф відкривається лише після серії підтверджень, тож одиничний стрибок нічого не відкриває.</dd></div>
+          <div><dt data-l="en">A forecast to the limit</dt><dt data-l="uk">Прогноз до межі</dt>
+            <dd data-l="en">Holt level and slope estimate how much time is left before the alarm limit, and the trend rule warns early.</dd>
+            <dd data-l="uk">Рівень і нахил за методом Холта показують, скільки часу лишилося до межі тривоги, а правило тренду попереджає заздалегідь.</dd></div>
+          <div><dt data-l="en">Phases change the normal</dt><dt data-l="uk">Фази змінюють норму</dt>
+            <dd data-l="en">A loaded and an idle compressor are different machines. Each phase keeps its own statistics and its own limits, and a phase switch first lets the readings settle.</dd>
+            <dd data-l="uk">Компресор під навантаженням і без нього поводяться по-різному. Кожна фаза має власну статистику й межі, а після зміни фази система чекає, доки показники стабілізуються.</dd></div>
+          <div><dt data-l="en">Six rules, one episode each</dt><dt data-l="uk">Шість правил, по одному епізоду</dt>
+            <dd data-l="en">Threshold, drift, trend, status, silent machine, and unknown mode. Each rule keeps at most one open episode per metric, and each change goes out through the outbox in the same save.</dd>
+            <dd data-l="uk">Межа, дрейф, тренд, статус, мовчазна машина й невідомий режим. Для кожної метрики правило тримає не більше одного відкритого епізоду, а кожна зміна йде через outbox у тому самому збереженні.</dd></div>
+          <div><dt data-l="en">Restart-safe evaluation</dt><dt data-l="uk">Оцінювання, стійке до перезапусків</dt>
+            <dd data-l="en">A worker claims one machine at a time with <code>FOR UPDATE SKIP LOCKED</code> and a lease, reads past its watermark, and catches up after a restart with the true sample times.</dd>
+            <dd data-l="uk">Воркер бере по одній машині через <code>FOR UPDATE SKIP LOCKED</code> з орендою, читає дані після своєї позначки і після перезапуску наздоганяє пропущене зі справжнім часом вимірювань.</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec white" id="ai" aria-labelledby="ai-title">
+    <div class="wrap">
+      <h2 id="ai-title"><span data-l="en">AI proposes, people decide</span><span data-l="uk">ШІ пропонує, людина вирішує</span></h2>
+      <p class="section-intro" data-l="en">Gemini reads manuals, triages signals, plans work, and answers questions. It never writes to the system directly: every action is a draft that a person applies.</p>
+      <p class="section-intro" data-l="uk">Gemini читає інструкції, оцінює сигнали, планує роботи й відповідає на запитання. Напряму в систему він нічого не записує: кожна дія стає чернеткою, яку застосовує людина.</p>
+      <div class="roles" role="table" aria-label="Agent roles">
+        <div class="role-row head" role="row">
+          <span role="columnheader" data-l="en">Role</span><span role="columnheader" data-l="uk">Роль</span>
+          <span role="columnheader" data-l="en">What it does</span><span role="columnheader" data-l="uk">Що робить</span>
+          <span role="columnheader" data-l="en">Tools</span><span role="columnheader" data-l="uk">Інструменти</span>
+        </div>
+        <div class="role-row" role="row">
+          <strong role="rowheader" data-l="en">Screener</strong><strong role="rowheader" data-l="uk">Фільтр</strong>
+          <span role="cell" data-l="en">Classifies every chunk of an uploaded document first. One unsafe chunk, such as an injected instruction in a PDF, stops the ingest before extraction.</span>
+          <span role="cell" data-l="uk">Першим перевіряє кожен фрагмент завантаженого документа. Один небезпечний фрагмент, наприклад вбудована в PDF інструкція для моделі, зупиняє обробку ще до видобування.</span>
+          <span role="cell" class="tools" data-l="en">None, structured output</span><span role="cell" class="tools" data-l="uk">Немає, структурована відповідь</span>
+        </div>
+        <div class="role-row" role="row">
+          <strong role="rowheader" data-l="en">Extractor</strong><strong role="rowheader" data-l="uk">Видобувач</strong>
+          <span role="cell" data-l="en">Turns the manual into drafts. An invalid call gets the validator errors back and corrects itself.</span>
+          <span role="cell" data-l="uk">Перетворює інструкцію на чернетки. Некоректний виклик отримує помилки валідатора і виправляє себе.</span>
+          <span role="cell" class="tools"><code>propose_machine</code> <code>propose_metric</code> <code>propose_status</code> <code>propose_operating_phase</code></span>
+        </div>
+        <div class="role-row" role="row">
+          <strong role="rowheader" data-l="en">Triage</strong><strong role="rowheader" data-l="uk">Сортувальник</strong>
+          <span role="cell" data-l="en">Gives a verdict on a new case: dismiss, watch, or escalate to the planner.</span>
+          <span role="cell" data-l="uk">Виносить вердикт щодо нового випадку: відхилити, спостерігати або передати планувальнику.</span>
+          <span role="cell" class="tools" data-l="en">None, structured output</span><span role="cell" class="tools" data-l="uk">Немає, структурована відповідь</span>
+        </div>
+        <div class="role-row" role="row">
+          <strong role="rowheader" data-l="en">Planner</strong><strong role="rowheader" data-l="uk">Планувальник</strong>
+          <span role="cell" data-l="en">Reads the history, the signals, the manual, and the open work orders. Proposes a work order, links an existing one, or closes the case.</span>
+          <span role="cell" data-l="uk">Переглядає історію, сигнали, інструкцію та відкриті робочі завдання. Пропонує нове завдання, прив’язує наявне або закриває випадок.</span>
+          <span role="cell" class="tools"><code>search_manual</code> <code>get_metric_history</code> <code>get_signal_episodes</code> <code>list_open_work_orders</code> <code>propose_work_order</code> <code>link_work_order</code> <code>close_case</code></span>
+        </div>
+        <div class="role-row" role="row">
+          <strong role="rowheader" data-l="en">Chat</strong><strong role="rowheader" data-l="uk">Чат</strong>
+          <span role="cell" data-l="en">A triage call runs first: an off-topic question gets a refusal, and a malicious one blocks the chat for good. Then the assistant answers with the permissions of the user.</span>
+          <span role="cell" data-l="uk">Спершу запит перевіряє сортувальник: на стороннє питання чат відмовляє, а зловмисне блокує чат назавжди. Далі асистент відповідає в межах прав користувача.</span>
+          <span role="cell" class="tools" data-l="en">Read tools as the user, draft tools</span><span role="cell" class="tools" data-l="uk">Інструменти читання від імені користувача, інструменти чернеток</span>
+        </div>
+      </div>
+      <h3 class="sub" data-l="en">The guardrails</h3><h3 class="sub" data-l="uk">Запобіжники</h3>
+      <ul class="guards">
+        <li><b data-l="en">Identity never comes from the model.</b><b data-l="uk">Модель не визначає, з чим працює.</b> <span data-l="en">Each tool closes over its case, so the company and the machine are fixed in code. A company in the tool arguments is ignored.</span><span data-l="uk">Кожен інструмент прив’язаний до свого випадку, тож компанію й машину задає код. Компанію в аргументах інструмента система ігнорує.</span></li>
+        <li><b data-l="en">No raw IDs.</b><b data-l="uk">Жодних справжніх ідентифікаторів.</b> <span data-l="en">The model sees encrypted tokens, never a GUID.</span><span data-l="uk">Модель бачить лише зашифровані токени, а не GUID.</span></li>
+        <li><b data-l="en">Every tool is a use case.</b><b data-l="uk">Кожен інструмент — це сценарій застосунку.</b> <span data-l="en">It runs as the actor <code>insights:advisor</code> through validation, the scope checks, and the tenant checks.</span><span data-l="uk">Він працює від імені <code>insights:advisor</code> і проходить валідацію, перевірку скоупів і перевірку компанії.</span></li>
+        <li><b data-l="en">Writes are buffered.</b><b data-l="uk">Записи буферизуються.</b> <span data-l="en">A write tool only answers the model. Its action commits with the run state in one transaction, and a failed run commits nothing.</span><span data-l="uk">Інструмент запису лише відповідає моделі. Його дія фіксується разом зі станом запуску в одній транзакції, а невдалий запуск не фіксує нічого.</span></li>
+        <li><b data-l="en">Fails closed.</b><b data-l="uk">У разі збою — заборона.</b> <span data-l="en">When triage fails, the main model never runs.</span><span data-l="uk">Якщо сортувальник не відповів, основна модель не запускається.</span></li>
+        <li><b data-l="en">Bounded.</b><b data-l="uk">Обмеження.</b> <span data-l="en">Iteration and error limits, 20 tool calls per chat turn, a 90-second turn limit, a stall guard, and temperature 0 for extraction.</span><span data-l="uk">Ліміти ітерацій і помилок, 20 викликів інструментів на одну репліку чату, 90 секунд на відповідь, захист від зависань і температура 0 для видобування.</span></li>
+        <li><b data-l="en">Audited.</b><b data-l="uk">Повний журнал.</b> <span data-l="en">A run stores the model, the prompt version and hash, and the tokens. A tool call stores its arguments, outcome, and duration.</span><span data-l="uk">Запуск зберігає модель, версію та хеш промпту й кількість токенів. Виклик інструмента зберігає аргументи, результат і тривалість.</span></li>
+        <li><b data-l="en">Private.</b><b data-l="uk">Приватність.</b> <span data-l="en">Tool results hold no employee names, and traces hold no prompts and no tool results.</span><span data-l="uk">Результати інструментів не містять імен працівників, а трейси не містять промптів і результатів інструментів.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="sec" id="access" aria-labelledby="access-title">
+    <div class="wrap">
+      <h2 id="access-title"><span data-l="en">Least privilege, down to each call</span><span data-l="uk">Мінімальні права для кожного виклику</span></h2>
+      <p class="section-intro" data-l="en">A service never calls another with a broad token. Each use case declares the downstream scopes it needs, and Keycloak issues a token with only those permissions. A token without a declared scope carries no permission at all.</p>
+      <p class="section-intro" data-l="uk">Сервіс ніколи не звертається до іншого із широким токеном. Кожен сценарій оголошує потрібні йому downstream-скоупи, і Keycloak видає токен лише з цими правами. Токен без оголошеного скоупу не має жодних прав.</p>
+      <div class="split">
+        <div class="tokens">
+          <div class="seg" role="tablist" aria-label="Caller">
+            <button type="button" role="tab" data-tok="chat" aria-selected="true"><span data-l="en">Chat turn</span><span data-l="uk">Репліка чату</span></button>
+            <button type="button" role="tab" data-tok="planner" aria-selected="false"><span data-l="en">Planner agent</span><span data-l="uk">Агент-планувальник</span></button>
+            <button type="button" role="tab" data-tok="ingest" aria-selected="false"><span data-l="en">Ingest worker</span><span data-l="uk">Обробка документа</span></button>
+          </div>
+          <div class="tok" data-tok-panel="chat">
+            <p data-l="en">A user asks the chat. Insights exchanges the user token (OAuth 2.0 Token Exchange) for a short token of one audience. The scope keeps read roles only, so the chat never does more than the user and never writes.</p>
+            <p data-l="uk">Користувач ставить запитання в чаті. Insights обмінює токен користувача (OAuth 2.0 Token Exchange) на короткий токен для одного адресата. Скоуп залишає лише ролі читання, тож чат ніколи не може більше, ніж користувач, і нічого не записує.</p>
+<pre><code>grant_type   token-exchange
+sub          <span data-l="en">the user</span><span data-l="uk">користувач</span>
+aud          healthyfac-core
+scope        insights-chat-core
+permissions  employees:read  machines:read
+             work-orders:read  work-orders:read-company
+             shifts:read  shifts:read-company
+             <span class="cm" data-l="en">only those the user holds</span><span class="cm" data-l="uk">лише ті, що має користувач</span></code></pre>
+          </div>
+          <div class="tok" data-tok-panel="planner" hidden>
+            <p data-l="en">The planner runs in the background, with no user. Insights takes a client credentials token narrowed to the one scope that <code>list_open_work_orders</code> declares. Core still checks the machine against the company.</p>
+            <p data-l="uk">Планувальник працює у фоні, без користувача. Insights отримує токен client credentials, звужений до єдиного скоупу, який оголошує <code>list_open_work_orders</code>. Core однаково перевіряє, що машина належить компанії.</p>
+<pre><code>grant_type   client_credentials
+client_id    healthyfac-insights
+aud          healthyfac-core
+scope        insights-work-orders
+permissions  work-orders:read  work-orders:read-company
+actor        insights:advisor</code></pre>
+          </div>
+          <div class="tok" data-tok-panel="ingest" hidden>
+            <p data-l="en">The ingest worker needs the bytes of one file. It asks Document for a read-only signed link that lives 5 minutes, with a token that can only read files.</p>
+            <p data-l="uk">Обробнику документа потрібен вміст одного файлу. Він просить у Document підписане посилання лише для читання, дійсне 5 хвилин, з токеном, який уміє тільки читати файли.</p>
+<pre><code>grant_type   client_credentials
+client_id    healthyfac-insights
+aud          healthyfac-document
+scope        insights-files
+permissions  files:read</code></pre>
+          </div>
+        </div>
+        <dl class="facts">
+          <div><dt data-l="en">One Keycloak client per service</dt><dt data-l="uk">Окремий клієнт Keycloak для кожного сервісу</dt>
+            <dd data-l="en">Each service has its own client and secret, with <code>fullScopeAllowed: false</code>. The service role holds all its flows, and each token gets only the scopes of the current flow.</dd>
+            <dd data-l="uk">Кожен сервіс має власного клієнта й секрет із <code>fullScopeAllowed: false</code>. Роль сервісу охоплює всі його сценарії, а кожен токен отримує лише скоупи поточного сценарію.</dd></div>
+          <div><dt data-l="en">Checked by tests</dt><dt data-l="uk">Перевіряється тестами</dt>
+            <dd data-l="en">An architecture test checks the scope and the role of every AI tool, and the realm lives in the repo as code.</dd>
+            <dd data-l="uk">Архітектурний тест перевіряє скоуп і роль кожного інструмента ШІ, а налаштування realm зберігаються в репозиторії як код.</dd></div>
+          <div><dt data-l="en">Revocation at the edge</dt><dt data-l="uk">Відкликання на шлюзі</dt>
+            <dd data-l="en">When a supervisor deactivates an employee, Keycloak disables the user, and the gateway rejects every token issued before that moment.</dd>
+            <dd data-l="uk">Коли керівник деактивує працівника, Keycloak блокує користувача, а шлюз відхиляє всі токени, видані до цього моменту.</dd></div>
+          <div><dt data-l="en">Encrypted IDs</dt><dt data-l="uk">Зашифровані ідентифікатори</dt>
+            <dd data-l="en">The API encrypts every ID in its JSON. The company of a request comes from the token only, never from the body.</dd>
+            <dd data-l="uk">API шифрує кожен ідентифікатор у JSON. Компанію запиту система бере лише з токена, а не з тіла запиту.</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec white" id="built" aria-labelledby="built-title">
+    <div class="wrap">
+      <h2 id="built-title"><span data-l="en">Backend infrastructure</span><span data-l="uk">Інфраструктура бекенду</span></h2>
       <p class="section-intro" data-i18n="built-intro">Six .NET services behind one gateway. Each service owns its database and follows a strict layered Clean Architecture: Domain, Application, Infrastructure, Web.</p>
+      <h3 class="sub" data-l="en">Follow one message. Click a stop.</h3><h3 class="sub" data-l="uk">Простежте одне повідомлення. Натисніть на етап.</h3>
+      <ol class="path" id="path">
+        <li><button type="button" data-hop="0" aria-pressed="true"><span data-l="en">Machine gateway</span><span data-l="uk">Шлюз машини</span></button></li>
+        <li><button type="button" data-hop="1" aria-pressed="false">Mosquitto</button></li>
+        <li><button type="button" data-hop="2" aria-pressed="false">Telemetry</button></li>
+        <li><button type="button" data-hop="3" aria-pressed="false">Outbox → RabbitMQ</button></li>
+        <li><button type="button" data-hop="4" aria-pressed="false">Insights inbox</button></li>
+        <li><button type="button" data-hop="5" aria-pressed="false">Core</button></li>
+        <li><button type="button" data-hop="6" aria-pressed="false"><span data-l="en">Realtime hub</span><span data-l="uk">Хаб реального часу</span></button></li>
+      </ol>
+      <div class="hop" id="hop" aria-live="polite"></div>
       <div class="built-grid">
         <table>
           <tbody>
@@ -281,13 +569,67 @@ table { align-self: start; }
           <ul><li data-i18n="p1">Transactional outbox and inbox</li><li data-i18n="p2">Token exchange per call</li><li data-i18n="p3">Architecture tests</li><li data-i18n="p4">OpenTelemetry</li></ul>
         </div>
       </div>
+      <dl class="facts cols">
+        <div><dt data-l="en">gRPC between services</dt><dt data-l="uk">gRPC між сервісами</dt>
+          <dd data-l="en">Services call each other only over gRPC, with a retry config. HTTP is for the web app and for external systems. An architecture test enforces it.</dd>
+          <dd data-l="uk">Сервіси звертаються один до одного лише через gRPC із налаштованими повторами. HTTP — тільки для вебзастосунку й зовнішніх систем. Це перевіряє архітектурний тест.</dd></div>
+        <div><dt data-l="en">No double writes</dt><dt data-l="uk">Без подвійних записів</dt>
+          <dd data-l="en">Every service retries transient database failures. Client-generated keys and row versions make a resent commit fail instead of writing twice.</dd>
+          <dd data-l="uk">Кожен сервіс повторює запити після тимчасових збоїв бази. Ключі, створені на клієнті, і версії рядків роблять так, що повторне збереження не пройде, замість того щоб записати дані двічі.</dd></div>
+        <div><dt data-l="en">Degrade, do not fall over</dt><dt data-l="uk">Деградувати, а не падати</dt>
+          <dd data-l="en">When Redis fails, a circuit breaker opens, and the gateway falls back to a local rate limiter. Readiness reports <code>Degraded</code>, and the API keeps serving.</dd>
+          <dd data-l="uk">Коли Redis недоступний, спрацьовує запобіжник, і шлюз переходить на локальне обмеження запитів. Перевірка готовності показує <code>Degraded</code>, а API продовжує працювати.</dd></div>
+        <div><dt data-l="en">A schema per machine</dt><dt data-l="uk">Схема для кожної машини</dt>
+          <dd data-l="en">Each change of the metric set builds a new JSON Schema revision, so the intake checks every message against the definitions of that moment.</dd>
+          <dd data-l="uk">Кожна зміна набору метрик створює нову ревізію JSON Schema, тож прийом перевіряє кожне повідомлення за визначеннями, чинними на той момент.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="sec" id="observability" aria-labelledby="obs-title">
+    <div class="wrap">
+      <h2 id="obs-title"><span data-l="en">Observability</span><span data-l="uk">Моніторинг і трасування</span></h2>
+      <p class="section-intro" data-l="en">Every service exports traces, metrics, and logs with OpenTelemetry over OTLP to the Grafana LGTM stack: Loki for logs, Tempo for traces, Prometheus for metrics, and Grafana on top.</p>
+      <p class="section-intro" data-l="uk">Кожен сервіс експортує трейси, метрики й логи через OpenTelemetry за протоколом OTLP у стек Grafana LGTM: Loki для логів, Tempo для трейсів, Prometheus для метрик і Grafana над ними.</p>
+      <div class="split">
+        <figure class="waterfall" aria-labelledby="wf-cap">
+          <h3 class="sub" data-l="en">One machine message, one trace</h3><h3 class="sub" data-l="uk">Одне повідомлення машини — один трейс</h3>
+          <ol>
+            <li style="--d:0;--s:0;--w:100"><span class="svc">simulator</span><span class="nm">send</span><i></i></li>
+            <li style="--d:1;--s:6;--w:90"><span class="svc">telemetry</span><span class="nm">process healthyfac/gateways/+/messages</span><i></i></li>
+            <li style="--d:2;--s:9;--w:84"><span class="svc">telemetry</span><span class="nm">ReceiveMachineMessage</span><i></i></li>
+            <li style="--d:3;--s:11;--w:22"><span class="svc">telemetry</span><span class="nm">UseCase.Validate</span><i></i></li>
+            <li style="--d:3;--s:24;--w:60"><span class="svc">telemetry</span><span class="nm">Npgsql</span><i></i></li>
+          </ol>
+          <figcaption id="wf-cap" data-l="en">The span names come from the code. A <code>traceparent</code> MQTT user property links the sender and the intake. The bar lengths are illustrative.</figcaption>
+          <figcaption data-l="uk">Назви спанів узято з коду. Властивість MQTT <code>traceparent</code> пов’язує відправника й прийом. Довжина смуг умовна.</figcaption>
+        </figure>
+        <div>
+          <table class="meters">
+            <tbody>
+              <tr><th>HealthyFac.Telemetry.Intake</th><td data-l="en">Messages by result, handle duration, the lag from sampling to receipt, connected consumers</td><td data-l="uk">Повідомлення за результатом, час обробки, затримка від вимірювання до отримання, підключені споживачі</td></tr>
+              <tr><th>HealthyFac.Messaging</th><td data-l="en">Published, handled, retried, and failed messages, the pending backlog and its oldest age</td><td data-l="uk">Опубліковані, оброблені, повторені й невдалі повідомлення, черга очікування та вік найстаршого запису</td></tr>
+              <tr><th>HealthyFac.Insights.Ingest</th><td data-l="en">Attempts, pages, chunks, drafts, and the backlog</td><td data-l="uk">Спроби, сторінки, фрагменти, чернетки й черга</td></tr>
+              <tr><th>HealthyFac.Realtime</th><td data-l="en">Pushes by target and result, push duration</td><td data-l="uk">Надсилання за адресатом і результатом, тривалість надсилання</td></tr>
+            </tbody>
+          </table>
+          <dl class="facts">
+            <div><dt data-l="en">Nothing personal in telemetry</dt><dt data-l="uk">Жодних особистих даних у телеметрії</dt>
+              <dd data-l="en">No ID, gateway, topic, user, token, or signed link appears in a tag, a span name, or a log entry.</dd>
+              <dd data-l="uk">Жоден ідентифікатор, шлюз, топік, користувач, токен чи підписане посилання не потрапляє в теги, назви спанів або логи.</dd></div>
+            <div><dt data-l="en">Clean layers</dt><dt data-l="uk">Чисті шари</dt>
+              <dd data-l="en">Inner layers use the plain .NET <code>ActivitySource</code> and <code>Meter</code>. Only the web host references OpenTelemetry, and an architecture test keeps it so.</dd>
+              <dd data-l="uk">Внутрішні шари використовують лише стандартні <code>ActivitySource</code> і <code>Meter</code> з .NET. OpenTelemetry підключає тільки вебхост, і за цим стежить архітектурний тест.</dd></div>
+          </dl>
+        </div>
+      </div>
     </div>
   </section>
 </main>
 
 <footer>
   <div class="wrap">
-    <span data-i18n="footer">HealthyFac is a personal project by Artur.</span>
+    <span data-i18n="footer">HealthyFac is a personal project by Artur Saiian.</span>
     <a href="https://github.com/AMSaiian/HealthyFac" data-i18n="source">Source on GitHub</a>
   </div>
 </footer>
@@ -334,128 +676,128 @@ const T = {
     "svc-auth": "User provisioning, organizations, and roles through Keycloak.",
     "stack-backend": "Backend", "stack-frontend": "Frontend", "stack-practice": "Practice",
     p1: "Transactional outbox and inbox", p2: "Token exchange per call", p3: "Architecture tests", p4: "OpenTelemetry",
-    footer: "HealthyFac is a personal project by Artur."
+    footer: "HealthyFac is a personal project by Artur Saiian."
   },
   uk: {
     source: "Код на GitHub",
-    headline: "<span>Читає інструкцію.</span><span>Стежить за машиною.</span><span>Планує ремонт.</span>",
-    lede: "HealthyFac поєднує промислове обладнання з людьми, які його обслуговують. Система вивчає кожну машину з її документації, стежить за телеметрією і перетворює ранній дрейф на запланований наряд ще до зупинки машини.",
-    "cta-tour": "Пройти шлях одного насоса",
-    "cta-built": "Як це побудовано",
-    "trace-metric": "Температура підшипника, бік приводу",
-    ev1: "Сигнал дрейфу відкрито на 58 °C, задовго до тривоги на 90 °C",
-    ev2: "Випадок відкрито: 4 метрики з дрейфом передано агенту-планувальнику",
-    ev3: "Запропоновано чернетку: «Inspect pump bearings, alignment, and lubrication»",
-    replay: "Повторити",
-    "tour-title": "Один насос: від інструкції до плану зміни",
-    "tour-intro": "Ці екрани взято з одного записаного прогону: відцентровий насос, його інструкція і змодельований підшипник, який поступово перегрівається. Оберіть крок або гортайте стрілками.",
-    zoom: "Натисніть, щоб відкрити в повному розмірі",
-    prev: "Назад", next: "Далі", fit: "Вмістити в екран", actual: "Реальний розмір", close: "Закрити",
+    headline: "<span>Вивчає документацію.</span><span>Стежить за обладнанням.</span><span>Планує ремонт.</span>",
+    lede: "HealthyFac поєднує промислове обладнання з командою, яка його обслуговує. Система вивчає кожну машину за її документацією, стежить за телеметрією і помічає відхилення на ранній стадії, тож робоче завдання з’являється в плані раніше, ніж машина зупиниться.",
+    "cta-tour": "Простежити шлях одного насоса",
+    "cta-built": "Як це влаштовано",
+    "trace-metric": "Температура підшипника з боку приводу",
+    ev1: "Сигнал про дрейф з’явився вже на 58 °C, задовго до тривоги на 90 °C",
+    ev2: "Відкрито випадок: чотири метрики з дрейфом передано агенту-планувальнику",
+    ev3: "Агент запропонував робоче завдання «Inspect pump bearings, alignment, and lubrication»",
+    replay: "Показати ще раз",
+    "tour-title": "Шлях одного насоса: від інструкції до графіка змін",
+    "tour-intro": "Усі екрани взято з одного записаного прогону: відцентровий насос, його інструкція і змодельований підшипник, що поступово перегрівається. Оберіть крок або перемикайте їх стрілками на клавіатурі.",
+    zoom: "Натисніть, щоб переглянути в повному розмірі",
+    prev: "Назад", next: "Далі", fit: "Вписати в екран", actual: "Справжній розмір", close: "Закрити",
     of: "з",
-    "ui-note": "На екранах український інтерфейс. Застосунок також має англійську мову, і кожен користувач обирає свою.",
-    "built-title": "Як це побудовано",
-    "built-intro": "Шість сервісів .NET за одним шлюзом. Кожен сервіс має власну базу даних і суворо розшаровану Clean Architecture: Domain, Application, Infrastructure, Web.",
-    "svc-gateway": "Єдина публічна точка входу. Маршрутизація, обмеження частоти, перевірка JWT і хаб реального часу.",
-    "svc-core": "Компанії, персонал, машини, наряди і зміни.",
-    "svc-telemetry": "Визначення метрик і статусів, фази роботи і прийом повідомлень машин через MQTT.",
-    "svc-insights": "Опрацювання документів, виявлення сигналів, агент-планувальник і чат.",
-    "svc-document": "Файли компанії і машин у blob-сховищі.",
-    "svc-auth": "Створення користувачів, організації і ролі через Keycloak.",
+    "ui-note": "Знімки зроблено з українським інтерфейсом. Застосунок підтримує й англійську: кожен користувач сам обирає мову.",
+    "built-title": "Як це влаштовано",
+    "built-intro": "Шість сервісів на .NET за спільним шлюзом. Кожен сервіс має власну базу даних і побудований за суворою шаруватою Clean Architecture: Domain, Application, Infrastructure, Web.",
+    "svc-gateway": "Єдина публічна точка входу: маршрутизація, обмеження кількості запитів, перевірка JWT і хаб для оновлень у реальному часі.",
+    "svc-core": "Компанії, працівники, обладнання, робочі завдання та графіки змін.",
+    "svc-telemetry": "Опис метрик і статусів, фази роботи та приймання повідомлень від обладнання через MQTT.",
+    "svc-insights": "Обробка документів, виявлення сигналів, агент-планувальник і чат.",
+    "svc-document": "Файли компанії та обладнання у blob-сховищі.",
+    "svc-auth": "Реєстрація користувачів, організації та ролі через Keycloak.",
     "stack-backend": "Бекенд", "stack-frontend": "Фронтенд", "stack-practice": "Практики",
-    p1: "Транзакційні outbox та inbox", p2: "Обмін токена для кожного виклику", p3: "Архітектурні тести", p4: "OpenTelemetry",
-    footer: "HealthyFac — особистий проєкт Артура."
+    p1: "Транзакційні outbox та inbox", p2: "Token exchange для кожного виклику між сервісами", p3: "Архітектурні тести", p4: "OpenTelemetry",
+    footer: "HealthyFac — особистий проєкт Артура Саіяна."
   }
 };
 
 const STEPS = [
   { t: { en: "Read the manual", uk: "Прочитати інструкцію" },
-    s: { en: "Ingest turns a PDF into drafts", uk: "Документ стає чернетками" },
+    s: { en: "Ingest turns a PDF into drafts", uk: "PDF перетворюється на чернетки" },
     shots: [
       { f: "ingest-summary", l: { en: "Ingest summary", uk: "Підсумок" },
-        h: { en: "The manual becomes 33 proposals", uk: "Інструкція стає 33 пропозиціями" },
-        p: { en: "Upload the manual of a new machine. Docling parses it, and Gemini extracts the machine, its metrics, statuses, and limits. Nothing changes until a person applies the drafts.", uk: "Завантажте інструкцію нової машини. Docling розбирає її, а Gemini видобуває машину, її метрики, статуси і межі. Нічого не змінюється, доки людина не застосує чернетки." } },
+        h: { en: "The manual becomes 33 proposals", uk: "З однієї інструкції — 33 пропозиції" },
+        p: { en: "Upload the manual of a new machine. Docling parses it, and Gemini extracts the machine, its metrics, statuses, and limits. Nothing changes until a person applies the drafts.", uk: "Завантажте інструкцію нової машини. Docling розбирає документ, а Gemini знаходить у ньому опис машини, метрики, статуси й межі. Доки людина не застосує чернетки, у системі нічого не змінюється." } },
       { f: "ingest-summary-kinds", l: { en: "By kind", uk: "За видом" },
         h: { en: "Review by kind", uk: "Перегляд за видом" },
-        p: { en: "Filter the proposals by kind and status, select some, and apply or reject them together.", uk: "Фільтруйте пропозиції за видом і статусом, виберіть кілька і застосуйте або відхиліть їх разом." } }
+        p: { en: "Filter the proposals by kind and status, select some, and apply or reject them together.", uk: "Відфільтруйте пропозиції за видом і статусом, позначте потрібні та застосуйте або відхиліть їх разом." } }
     ] },
   { t: { en: "Describe the machine", uk: "Описати машину" },
     s: { en: "Metrics, units, phases, limits", uk: "Метрики, одиниці, фази, межі" },
     shots: [
       { f: "metrics-editor", l: { en: "Metrics", uk: "Метрики" },
-        h: { en: "Every metric has a key and a unit", uk: "Кожна метрика має ключ і одиницю" },
-        p: { en: "The metric key is what the equipment gateway sends. The description keeps the limits from the manual: normal up to 80 °C, alarm above 90 °C, trip above 100 °C.", uk: "Ключ метрики — те, що надсилає шлюз обладнання. Опис зберігає межі з інструкції: норма до 80 °C, тривога понад 90 °C, вимкнення понад 100 °C." } },
+        h: { en: "Every metric has a key and a unit", uk: "У кожної метрики є ключ і одиниця виміру" },
+        p: { en: "The metric key is what the equipment gateway sends. The description keeps the limits from the manual: normal up to 80 °C, alarm above 90 °C, trip above 100 °C.", uk: "Ключ — це назва, з якою шлюз обладнання надсилає значення. В описі збережено межі з інструкції: норма до 80 °C, тривога понад 90 °C, аварійне вимкнення понад 100 °C." } },
       { f: "phase-editor", l: { en: "Phases", uk: "Фази" },
         h: { en: "Operating phases", uk: "Фази роботи" },
-        p: { en: "A compressor under load and a compressor on standby need different limits. Phases are ordered, and the first phase that matches applies.", uk: "Компресор під навантаженням і компресор у резерві потребують різних меж. Фази впорядковані, і діє перша, що збігається." } },
+        p: { en: "A compressor under load and a compressor on standby need different limits. Phases are ordered, and the first phase that matches applies.", uk: "Компресору під навантаженням і компресору в режимі очікування потрібні різні межі. Фази мають порядок: діє перша, умови якої виконуються." } },
       { f: "phase-editor-limits", l: { en: "Limits", uk: "Межі" },
-        h: { en: "Conditions and limits per phase", uk: "Умови і межі для фази" },
-        p: { en: "A phase matches when its conditions are true, here the compressor state. The editor warns when drift of a metric is hidden inside a phase.", uk: "Фаза збігається, коли її умови істинні, тут стан компресора. Редактор попереджає, коли дрейф метрики ховається всередині фази." } }
+        h: { en: "Conditions and limits per phase", uk: "Умови та межі фази" },
+        p: { en: "A phase matches when its conditions are true, here the compressor state. The editor warns when drift of a metric is hidden inside a phase.", uk: "Фаза діє, коли виконуються всі її умови, тут це стан компресора. Редактор попереджає, якщо фаза може приховати дрейф метрики." } }
     ] },
   { t: { en: "Watch it run", uk: "Стежити за роботою" },
     s: { en: "Telemetry over MQTT", uk: "Телеметрія через MQTT" },
     shots: [
       { f: "metric-chart", l: { en: "Chart", uk: "Графік" },
-        h: { en: "Live metrics with alarm lines", uk: "Метрики наживо з лініями тривоги" },
-        p: { en: "Each machine publishes through its gateway ID. The chart shows the average, the range, the alarm limits, and the time ranges with open signals.", uk: "Кожна машина публікує дані через свій ID шлюзу. Графік показує середнє, діапазон, межі тривоги і проміжки з відкритими сигналами." } },
+        h: { en: "Live metrics with alarm lines", uk: "Метрики в реальному часі та межі тривоги" },
+        p: { en: "Each machine publishes through its gateway ID. The chart shows the average, the range, the alarm limits, and the time ranges with open signals.", uk: "Кожна машина надсилає дані через свій ідентифікатор шлюзу. На графіку видно середнє значення, діапазон, межі тривоги та періоди з відкритими сигналами." } },
       { f: "equipment", l: { en: "Equipment", uk: "Обладнання" },
         h: { en: "The equipment registry", uk: "Реєстр обладнання" },
-        p: { en: "Every machine has its state, expected start, and gateway ID. The row menu leads to metrics, dashboards, phases, statuses, drafts, and files.", uk: "Кожна машина має стан, очікуваний запуск і ID шлюзу. Меню рядка веде до метрик, дашбордів, фаз, статусів, чернеток і файлів." } },
+        p: { en: "Every machine has its state, expected start, and gateway ID. The row menu leads to metrics, dashboards, phases, statuses, drafts, and files.", uk: "Для кожної машини видно стан, очікувану дату запуску та ідентифікатор шлюзу. З меню рядка можна перейти до метрик, дашбордів, фаз, статусів, чернеток і файлів." } },
       { f: "equipment-details", l: { en: "Details", uk: "Деталі" },
-        h: { en: "Machine details", uk: "Деталі машини" },
-        p: { en: "The description comes from the manual: an 18.5 kW end-suction pump for process cooling water.", uk: "Опис взято з інструкції: консольний насос 18,5 кВт для технологічної охолоджувальної води." } }
+        h: { en: "Machine details", uk: "Картка машини" },
+        p: { en: "The description comes from the manual: an 18.5 kW end-suction pump for process cooling water.", uk: "Опис узято з інструкції: консольний відцентровий насос із двигуном 18,5 кВт для охолоджувальної води." } }
     ] },
   { t: { en: "Catch the drift", uk: "Помітити дрейф" },
-    s: { en: "Signals before a breakdown", uk: "Сигнали до поломки" },
+    s: { en: "Signals before a breakdown", uk: "Сигнали ще до поломки" },
     shots: [
       { f: "case-signals", l: { en: "Drift", uk: "Дрейф" },
-        h: { en: "Drift is caught below the limit", uk: "Дрейф помічено нижче межі" },
-        p: { en: "Four metrics move away from their baseline at once. No limit is crossed yet, but each one opens a warning signal.", uk: "Чотири метрики одночасно відходять від базового рівня. Жодну межу ще не перетнуто, але кожна відкриває сигнал-попередження." } },
+        h: { en: "Drift is caught below the limit", uk: "Дрейф видно ще до порушення меж" },
+        p: { en: "Four metrics move away from their baseline at once. No limit is crossed yet, but each one opens a warning signal.", uk: "Чотири метрики одночасно відходять від звичних значень. Жодної межі ще не перетнуто, але кожна з них уже відкриває сигнал-попередження." } },
       { f: "threshold-chart", l: { en: "Without drift rule", uk: "Без правила дрейфу" },
-        h: { en: "Compare: a plain limit", uk: "Порівняння: лише межа" },
-        p: { en: "In the control run, only the limit check runs. The bearing heats for 15 minutes, and the first signal arrives at 90 °C.", uk: "У контрольному прогоні працює лише перевірка меж. Підшипник гріється 15 хвилин, і перший сигнал з’являється на 90 °C." } },
+        h: { en: "Compare: a plain limit", uk: "Для порівняння: лише межі" },
+        p: { en: "In the control run, only the limit check runs. The bearing heats for 15 minutes, and the first signal arrives at 90 °C.", uk: "У контрольному прогоні працює тільки перевірка меж. Підшипник нагрівається 15 хвилин, а перший сигнал з’являється лише на 90 °C." } },
       { f: "threshold-signals", l: { en: "Limit signals", uk: "Сигнали меж" },
-        h: { en: "Limit signals arrive late", uk: "Сигнали меж приходять пізно" },
-        p: { en: "The limit signals open only after vibration and bearing temperature cross their limits.", uk: "Сигнали меж відкриваються лише після того, як вібрація і температура підшипника перетнуть свої межі." } }
+        h: { en: "Limit signals arrive late", uk: "Сигнали меж запізнюються" },
+        p: { en: "The limit signals open only after vibration and bearing temperature cross their limits.", uk: "Сигнали відкриваються лише тоді, коли вібрація й температура підшипника вже перетнули межі." } }
     ] },
-  { t: { en: "Let the agent reason", uk: "Дати агенту подумати" },
-    s: { en: "A case with a written reason", uk: "Випадок із поясненням" },
+  { t: { en: "Let the agent reason", uk: "Дати агенту розібратися" },
+    s: { en: "A case with a written reason", uk: "Випадок із поясненням рішення" },
     shots: [
       { f: "case-summary", l: { en: "Summary", uk: "Підсумок" },
-        h: { en: "The planner explains its decision", uk: "Планувальник пояснює рішення" },
-        p: { en: "The agent reads the open signals, the open work orders, and the manual. It finds that the four drifts point to one bearing problem and proposes one inspection.", uk: "Агент читає відкриті сигнали, відкриті наряди та інструкцію. Він бачить, що чотири дрейфи вказують на одну проблему з підшипником, і пропонує один огляд." } },
+        h: { en: "The planner explains its decision", uk: "Планувальник пояснює своє рішення" },
+        p: { en: "The agent reads the open signals, the open work orders, and the manual. It finds that the four drifts point to one bearing problem and proposes one inspection.", uk: "Агент переглядає відкриті сигнали, наявні робочі завдання та інструкцію. Він доходить висновку, що всі чотири дрейфи вказують на одну проблему з підшипниками, і пропонує один огляд." } },
       { f: "case-ai-log", l: { en: "AI log", uk: "Журнал ШІ" },
         h: { en: "Every tool call is logged", uk: "Кожен виклик інструмента записано" },
-        p: { en: "The log shows each step of the agent, its result, its duration, the model, and the token count. The agent can only propose, never apply.", uk: "Журнал показує кожен крок агента, результат, тривалість, модель і кількість токенів. Агент може лише пропонувати, але не застосовувати." } }
+        p: { en: "The log shows each step of the agent, its result, its duration, the model, and the token count. The agent can only propose, never apply.", uk: "У журналі видно кожен крок агента, його результат і тривалість, а також модель і кількість токенів. Агент лише пропонує, а застосовує рішення людина." } }
     ] },
-  { t: { en: "Approve the work order", uk: "Затвердити наряд" },
+  { t: { en: "Approve the work order", uk: "Затвердити робоче завдання" },
     s: { en: "A person has the last word", uk: "Останнє слово за людиною" },
     shots: [
       { f: "work-order-drafts", l: { en: "Drafts", uk: "Чернетки" },
-        h: { en: "Proposed work orders", uk: "Запропоновані наряди" },
-        p: { en: "Every proposal has a priority, a category, an estimate, and a link back to its case.", uk: "Кожна пропозиція має пріоритет, категорію, оцінку і посилання на свій випадок." } },
+        h: { en: "Proposed work orders", uk: "Запропоновані робочі завдання" },
+        p: { en: "Every proposal has a priority, a category, an estimate, and a link back to its case.", uk: "Кожна пропозиція має пріоритет, категорію, оцінку часу й посилання на випадок, з якого вона виникла." } },
       { f: "work-order-draft", l: { en: "Edit", uk: "Редагування" },
-        h: { en: "Edit, then create", uk: "Відредагуйте і створіть" },
-        p: { en: "The description quotes the manual: sections 7.1 and 10, alignment tolerance 0.05 mm. The supervisor edits what they need and saves the work order.", uk: "Опис цитує інструкцію: розділи 7.1 і 10, допуск співвісності 0,05 мм. Керівник змінює потрібне і зберігає наряд." } }
+        h: { en: "Edit, then create", uk: "Відредагуйте й збережіть" },
+        p: { en: "The description quotes the manual: sections 7.1 and 10, alignment tolerance 0.05 mm. The supervisor edits what they need and saves the work order.", uk: "Опис посилається на інструкцію: розділи 7.1 і 10, допуск співвісності 0,05 мм. Керівник виправляє, що потрібно, і зберігає робоче завдання." } }
     ] },
   { t: { en: "Plan the shift", uk: "Спланувати зміну" },
-    s: { en: "A timeline per technician", uk: "Розклад для кожного техніка" },
+    s: { en: "A timeline per technician", uk: "Графік для кожного техніка" },
     shots: [
       { f: "schedule", l: { en: "Backlog", uk: "Беклог" },
-        h: { en: "The schedule and its backlog", uk: "Розклад і беклог" },
-        p: { en: "Each technician has a week template of shifts. Work orders without a slot wait in the backlog.", uk: "Кожен технік має тижневий шаблон змін. Наряди без часу чекають у беклозі." } },
+        h: { en: "The schedule and its backlog", uk: "Графік і беклог" },
+        p: { en: "Each technician has a week template of shifts. Work orders without a slot wait in the backlog.", uk: "У кожного техніка є тижневий шаблон змін. Завдання, яким ще не призначено час, чекають у беклозі." } },
       { f: "schedule-planned", l: { en: "Planned", uk: "Заплановано" },
         h: { en: "Drag, then apply", uk: "Перетягніть і застосуйте" },
-        p: { en: "Drag a work order onto a technician. Changes queue up until you apply them together.", uk: "Перетягніть наряд на техніка. Зміни стають у чергу, доки ви не застосуєте їх разом." } }
+        p: { en: "Drag a work order onto a technician. Changes queue up until you apply them together.", uk: "Перетягніть завдання на рядок техніка. Зміни накопичуються в черзі, доки ви не застосуєте їх усі разом." } }
     ] },
   { t: { en: "Ask the manual", uk: "Запитати інструкцію" },
-    s: { en: "Chat with the current state", uk: "Чат зі станом системи" },
+    s: { en: "Chat with the current state", uk: "Чат, що знає стан системи" },
     shots: [
       { f: "chat", l: { en: "Chat", uk: "Чат" },
-        h: { en: "A chat beside every page", uk: "Чат поруч із кожною сторінкою" },
-        p: { en: "Ask about your machines in plain language. The chat acts with your own permissions, never more.", uk: "Запитуйте про свої машини звичайною мовою. Чат діє з вашими правами, не більше." } },
+        h: { en: "A chat beside every page", uk: "Чат на кожній сторінці" },
+        p: { en: "Ask about your machines in plain language. The chat acts with your own permissions, never more.", uk: "Питайте про своє обладнання звичайною мовою. Чат діє лише в межах ваших прав доступу." } },
       { f: "chat-answer", l: { en: "Answer", uk: "Відповідь" },
         h: { en: "Answers from the documentation", uk: "Відповіді з документації" },
-        p: { en: "“What bearing temperature is allowed?” The answer comes from the ingested manual of that pump.", uk: "«Яка допустима температура підшипника?» Відповідь бере дані з опрацьованої інструкції цього насоса." } }
+        p: { en: "“What bearing temperature is allowed?” The answer comes from the ingested manual of that pump.", uk: "«Яка допустима температура підшипника?» Відповідь чат бере з обробленої інструкції саме цього насоса." } }
     ] }
 ];
 
@@ -576,7 +918,7 @@ document.addEventListener("keydown", e => {
 });
 
 document.querySelectorAll("[data-lang]").forEach(b => b.addEventListener("click", () => {
-  lang = b.dataset.lang; localStorage.setItem("hf-lang", lang); applyLang(); playTrace(true);
+  lang = b.dataset.lang; localStorage.setItem("hf-lang", lang); applyLang(); playTrace(true); renderLab(); renderHop();
 }));
 
 function readHash() {
@@ -650,8 +992,132 @@ function playTrace(instant) {
 }
 $("replay").addEventListener("click", () => playTrace(false));
 
+/* Prediction lab: a simplified evaluator */
+const LAB = (() => {
+  const N = 360, DT = 5, W0 = 40, AF = .12, AS = .01, ZOPEN = 3, STREAK = 8, HA = .15, HB = .05;
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const gauss = () => { let u = 0; for (let k = 0; k < 6; k++) u += rnd(); return (u - 3) / Math.sqrt(.5); };
+  const v = Array.from({ length: N }, (_, i) => (i < 170 ? 54 : 54 + Math.pow((i - 170) / (N - 1 - 170), 1.15) * 38.5) + gauss() * .35);
+  const fast = [], slow = [], z = [], lvl = [], tr = [], streak = [];
+  let mean = 0, m2 = 0, sigma = .3, f = 0, s = 0, L = v[0], T = 0, run = 0, openAt = -1, alarmAt = -1;
+  for (let i = 0; i < N; i++) {
+    if (i < W0) {
+      const d = v[i] - mean; mean += d / (i + 1); m2 += d * (v[i] - mean);
+      f = s = mean;
+      if (i === W0 - 1) sigma = Math.max(Math.sqrt(m2 / (W0 - 1)), .3);
+    } else {
+      f += AF * (v[i] - f);
+      if (openAt < 0) s += AS * (v[i] - s);
+    }
+    const zi = i < W0 ? 0 : (f - s) / sigma;
+    run = zi > ZOPEN ? run + 1 : 0;
+    if (openAt < 0 && run >= STREAK) openAt = i;
+    if (alarmAt < 0 && v[i] > ALARM) alarmAt = i;
+    const pL = L; L = HA * v[i] + (1 - HA) * (L + T); T = HB * (L - pL) + (1 - HB) * T;
+    fast.push(f); slow.push(s); z.push(zi); lvl.push(L); tr.push(T); streak.push(run);
+  }
+  return { N, DT, W0, ZOPEN, STREAK, v, fast, slow, z, lvl, tr, streak, openAt, alarmAt };
+})();
+
+const LT = {
+  en: {
+    learn: (i, n) => [`Learning`, `Warm-up: sample ${i} of ${n}. No rule runs yet.`],
+    normal: () => [`Normal`, `The fast mean stays close to the baseline.`],
+    watch: (k, n) => [`Watching`, `The drift score is above ${LAB.ZOPEN} for ${k} of ${n} samples in a row.`],
+    drift: (v) => [`Drift warning`, `Signal opened at ${v} °C. The baseline is frozen, so the fault does not become the new normal.`],
+    alarm: (m) => [`Threshold alarm`, `A plain limit fires only now, ${m} min after the drift signal.`],
+    min: "min", now: "now", ago: "−30 min", alarm90: "alarm 90 °C"
+  },
+  uk: {
+    learn: (i, n) => [`Навчання`, `Розігрів: вимірювання ${i} з ${n}. Правила ще не працюють.`],
+    normal: () => [`Норма`, `Швидке середнє тримається біля базового рівня.`],
+    watch: (k, n) => [`Спостереження`, `Оцінка дрейфу вища за ${LAB.ZOPEN} вже ${k} з ${n} вимірювань поспіль.`],
+    drift: (v) => [`Попередження: дрейф`, `Сигнал відкрито на ${v} °C. Базовий рівень заморожено, щоб несправність не стала новою нормою.`],
+    alarm: (m) => [`Тривога: межу перетнуто`, `Звичайна межа спрацьовує лише зараз, через ${m} хв після сигналу дрейфу.`],
+    min: "хв", now: "зараз", ago: "−30 хв", alarm90: "тривога 90 °C"
+  }
+};
+
+const labT = $("lab-t");
+function renderLab() {
+  const t = +labT.value, Lx = LT[lang];
+  const W = 640, H = 240, Lp = 34, Rp = 8, Tp = 8, Bp = 24;
+  const X = i => Lp + i / (LAB.N - 1) * (W - Lp - Rp);
+  const Y = val => Tp + (1 - (Math.min(Math.max(val, 50), 100) - 50) / 50) * (H - Tp - Bp);
+  const path = (arr, end) => arr.slice(0, end + 1).map((val, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(val).toFixed(1)}`).join("");
+  let g = `<g class="grid">`;
+  for (let val = 50; val <= 100; val += 10) g += `<line x1="${Lp}" x2="${W - Rp}" y1="${Y(val)}" y2="${Y(val)}"/>`;
+  g += `</g><g class="axis">`;
+  for (let val = 50; val <= 100; val += 10) g += `<text x="${Lp - 8}" y="${Y(val) + 4}" text-anchor="end">${val}</text>`;
+  g += `<text x="${Lp}" y="${H - 6}">${Lx.ago}</text><text x="${W - Rp}" y="${H - 6}" text-anchor="end">${Lx.now}</text></g>`;
+  if (LAB.openAt >= 0 && t >= LAB.openAt) g += `<rect class="open" x="${X(LAB.openAt)}" y="${Tp}" width="${X(t) - X(LAB.openAt)}" height="${H - Tp - Bp}"/>`;
+  g += `<line class="limit" x1="${Lp}" x2="${W - Rp}" y1="${Y(90)}" y2="${Y(90)}"/><text class="limit-label" x="${Lp + 6}" y="${Y(90) - 6}">${Lx.alarm90}</text>`;
+  g += `<path class="raw" d="${path(LAB.v, t)}"/><path class="slow" d="${path(LAB.slow, t)}"/><path class="fast" d="${path(LAB.fast, t)}"/>`;
+  const L = LAB.lvl[t], T = LAB.tr[t];
+  let eta = "–";
+  if (t >= LAB.W0 && T > .01 && L < 90) {
+    const steps = (90 - L) / T;
+    eta = `${Math.max(1, Math.round(steps * LAB.DT / 60))} ${Lx.min}`;
+    const end = Math.min(t + steps, LAB.N - 1 + 200);
+    g += `<line class="fc" x1="${X(t)}" y1="${Y(L)}" x2="${X(end)}" y2="${Y(L + T * (end - t))}"/>`;
+  }
+  g += `<line class="cursor" x1="${X(t)}" x2="${X(t)}" y1="${Tp}" y2="${H - Bp}"/>`;
+  $("lab-chart").innerHTML = g;
+  $("lab-v").textContent = LAB.v[t].toFixed(1);
+  $("lab-b").textContent = LAB.slow[t].toFixed(1);
+  $("lab-z").textContent = t < LAB.W0 ? "–" : LAB.z[t].toFixed(1);
+  $("lab-eta").textContent = eta;
+  let st, cls;
+  if (t < LAB.W0) { st = Lx.learn(t + 1, LAB.W0); cls = ""; }
+  else if (LAB.alarmAt >= 0 && t >= LAB.alarmAt) { st = Lx.alarm(Math.round((LAB.alarmAt - LAB.openAt) * LAB.DT / 60)); cls = "alarm"; }
+  else if (LAB.openAt >= 0 && t >= LAB.openAt) { st = Lx.drift(LAB.v[LAB.openAt].toFixed(1)); cls = "warn"; }
+  else if (LAB.streak[t] > 0) { st = Lx.watch(LAB.streak[t], LAB.STREAK); cls = ""; }
+  else { st = Lx.normal(); cls = "ok"; }
+  const el = $("lab-state");
+  el.innerHTML = `<span class="pill ${cls}"></span><span></span>`;
+  el.children[0].textContent = st[0]; el.children[1].textContent = st[1];
+}
+labT.value = Math.min(LAB.openAt + 25, LAB.N - 1);
+labT.addEventListener("input", renderLab);
+
+/* Token switcher */
+document.querySelectorAll("[data-tok]").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("[data-tok]").forEach(x => x.setAttribute("aria-selected", String(x === b)));
+  document.querySelectorAll("[data-tok-panel]").forEach(p => { p.hidden = p.dataset.tokPanel !== b.dataset.tok; });
+}));
+
+/* Message path */
+const HOPS = [
+  { en: "Each machine publishes one JSON message per second to its own topic, with QoS 1 and a traceparent. The topic is the only source of the gateway ID.",
+    uk: "Кожна машина щосекунди публікує одне JSON-повідомлення у власний топік з QoS 1 і traceparent. Ідентифікатор шлюзу система бере лише з назви топіка." },
+  { en: "A separate MQTT 5 broker, so a flooding device cannot slow the business messages, and no device gets internal broker credentials. Persistent sessions keep the messages while a consumer restarts.",
+    uk: "Окремий брокер MQTT 5: пристрій, що засипає повідомленнями, не сповільнить бізнес-повідомлення, і жоден пристрій не отримує внутрішніх облікових даних брокера. Постійні сесії зберігають повідомлення, поки споживач перезапускається." },
+  { en: "The consumers of all instances share one subscription. A message is acknowledged only after the commit. After a transient failure the broker delivers it again, and a unique index drops the repeat. On stop, a consumer finishes the messages it started.",
+    uk: "Споживачі всіх екземплярів читають одну спільну підписку. Повідомлення підтверджується лише після коміту. Після тимчасового збою брокер доставляє його знову, а унікальний індекс відкидає повтор. Під час зупинки споживач завершує розпочату обробку." },
+  { en: "When the evaluator opens a signal, the message goes into an outbox table in the same transaction as the data. A processor locks one row with FOR UPDATE SKIP LOCKED, publishes it to RabbitMQ through Rebus, and marks it. Delivery is at least once.",
+    uk: "Коли оцінювач відкриває сигнал, повідомлення потрапляє в таблицю outbox у тій самій транзакції, що й дані. Обробник блокує один рядок через FOR UPDATE SKIP LOCKED, публікує його в RabbitMQ через Rebus і позначає надісланим. Доставка — щонайменше один раз." },
+  { en: "The inbox stores each delivery once by message ID, then runs the use case through validation and logging. The retry delay doubles from 2 seconds to 5 minutes. After 10 failed attempts the row stops with one error log, and it stays in the database to run again.",
+    uk: "Inbox зберігає кожну доставку один раз за ID повідомлення, а потім запускає сценарій із валідацією та логуванням. Інтервал між повторами подвоюється від 2 секунд до 5 хвилин. Після 10 невдалих спроб рядок зупиняється з одним записом про помилку й лишається в базі, щоб його можна було запустити знову." },
+  { en: "The proposal of the planner arrives as a message. Core checks the machine against the company and stores the draft. When a supervisor applies it, one save creates the work order and its outbox message.",
+    uk: "Пропозиція планувальника надходить повідомленням. Core перевіряє, що машина належить компанії, і зберігає чернетку. Коли керівник її застосовує, одне збереження створює робоче завдання і його повідомлення в outbox." },
+  { en: "The gateway hosts one SignalR hub over WebSockets with a Redis backplane. Use cases push only after the commit, through a background queue with retries and a circuit breaker. Each user joins only the groups that their permissions allow.",
+    uk: "Шлюз містить один хаб SignalR через WebSockets із бекплейном Redis. Сценарії надсилають оновлення лише після коміту, через фонову чергу з повторами й запобіжником. Кожен користувач потрапляє лише в ті групи, які дозволяють його права." }
+];
+let hop = 0;
+function renderHop() {
+  document.querySelectorAll("[data-hop]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.hop === hop)));
+  const btn = document.querySelector(`[data-hop="${hop}"]`);
+  const title = [...btn.querySelectorAll(`[data-l="${lang}"]`)].map(s => s.textContent).join("") || btn.textContent;
+  $("hop").innerHTML = `<h4></h4><p></p>`;
+  $("hop").children[0].textContent = title;
+  $("hop").children[1].textContent = HOPS[hop][lang];
+}
+document.querySelectorAll("[data-hop]").forEach(b => b.addEventListener("click", () => { hop = +b.dataset.hop; renderHop(); }));
+
 readHash();
-applyLang();drawChart();
+applyLang();
+renderLab();
+renderHop();drawChart();
 addEventListener("hashchange", () => { readHash(); render(false); });
 const io = new IntersectionObserver(es => { if (es[0].isIntersecting) { playTrace(false); io.disconnect(); } }, { threshold: .4 });
 io.observe($("trace"));
