@@ -225,6 +225,22 @@ h3.sub { margin: 40px 0 16px; font-size: 20px; font-weight: 750; font-variation-
 .meters th { width: auto; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 13.5px; font-weight: 600; padding-right: 16px; white-space: nowrap; }
 .meters td { font-size: 15px; }
 
+/* Features */
+.feat-index { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.feat-index a { font-size: 14px; font-weight: 600; text-decoration: none; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--sheet); }
+.feat-index a:hover { border-color: var(--copper); color: var(--copper); }
+.feat { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: clamp(24px, 3.5vw, 56px); padding: clamp(36px, 5vw, 64px) 0; border-top: 1px solid var(--line); align-items: start; scroll-margin-top: 16px; }
+.feat:first-child { border-top: 0; }
+.feat > * { min-width: 0; }
+.feat h3 { margin: 0 0 12px; font-size: clamp(24px, 2.4vw, 32px); line-height: 1.1; font-weight: 800; font-variation-settings: "wdth" var(--wide); }
+.feat .value { margin: 0 0 22px; font-size: 18px; color: #22303B; }
+.feat h4 { margin: 0 0 10px; font-size: 14px; font-weight: 700; color: var(--copper); }
+.feat ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.feat li { position: relative; padding-left: 18px; font-size: 15.5px; color: #2B3843; }
+.feat li::before { content: ""; position: absolute; left: 0; top: .6em; width: 7px; height: 7px; border-radius: 2px; background: var(--copper); }
+.feat .screen { background: var(--sheet); }
+.feat .variants { margin-top: 12px; }
+
 /* Header nav */
 .sections { display: flex; gap: 2px; margin-right: 10px; }
 .sections a { font-size: 15px; font-weight: 600; text-decoration: none; padding: 8px 10px; color: var(--muted); border-radius: 5px; }
@@ -261,7 +277,7 @@ table { align-self: start; }
 .btn:disabled:hover { background: none; }
 @media (max-width: 980px) {
   .hero, .built-grid { grid-template-columns: 1fr; }
-  .tour-grid, .split { grid-template-columns: 1fr; }
+  .tour-grid, .split, .feat { grid-template-columns: 1fr; }
   .guards, .facts.cols { grid-template-columns: 1fr; }
   .role-row { grid-template-columns: 1fr; gap: 4px; }
   .role-row.head { display: none; }
@@ -295,6 +311,7 @@ table { align-self: start; }
   <nav>
     <div class="sections">
       <a href="#tour"><span data-l="en">Tour</span><span data-l="uk">Огляд</span></a>
+      <a href="#features"><span data-l="en">Features</span><span data-l="uk">Можливості</span></a>
       <a href="#engine"><span data-l="en">Prediction</span><span data-l="uk">Прогнозування</span></a>
       <a href="#ai"><span data-l="en">AI</span><span data-l="uk">ШІ</span></a>
       <a href="#access"><span data-l="en">Access</span><span data-l="uk">Доступ</span></a>
@@ -330,9 +347,9 @@ table { align-self: start; }
       </div>
       <svg id="chart" viewBox="0 0 640 260" role="img" aria-label="Bearing temperature starts to rise from 54 °C. HealthyFac opens a drift signal at 58 °C, long before the 90 °C alarm limit."></svg>
       <ol class="events" id="events">
-        <li><i></i><span data-i18n="ev1">Drift signal opened at 58 °C, long before the 90 °C alarm</span></li>
-        <li><i></i><span data-i18n="ev2">Case opened: 4 drifting metrics go to the planner agent</span></li>
-        <li><i></i><span data-i18n="ev3">Draft proposed: “Inspect pump bearings, alignment, and lubrication”</span></li>
+        <li><i></i><span data-i18n="ev1">Drift signals open while the temperature is still far below the alarm</span></li>
+        <li><i></i><span data-i18n="ev2">A case opens, and the planner agent reviews it</span></li>
+        <li><i></i><span data-i18n="ev3">Draft proposed: “Inspect pump bearings and investigate trip cause before restart”</span></li>
       </ol>
       <button class="replay" type="button" id="replay" data-i18n="replay">Replay</button>
     </figure>
@@ -341,7 +358,7 @@ table { align-self: start; }
   <section class="tour" id="tour" aria-labelledby="tour-title">
     <div class="wrap">
       <h2 id="tour-title" data-i18n="tour-title">One pump, from manual to shift plan</h2>
-      <p class="section-intro" data-i18n="tour-intro">These screens come from one recorded run: a centrifugal pump, its manual, and a simulated bearing that slowly overheats. Pick a step, or use the arrow keys.</p>
+      <p class="section-intro" data-i18n="tour-intro">These screens come from the demo stack: a company with three machines, their manuals, and a simulated pump bearing that fails. Pick a step, or use the arrow keys.</p>
       <div class="tour-grid">
         <ol class="steps" id="steps" aria-label="Steps"></ol>
         <div class="viewer">
@@ -359,13 +376,23 @@ table { align-self: start; }
             <span id="count"></span>
             <button class="btn" type="button" id="next" data-i18n="next">Next</button>
           </div>
-          <p class="note" data-i18n="ui-note">The screens show the Ukrainian interface. The app also ships in English, and each user picks a language.</p>
+          <p class="note" data-i18n="ui-note">The screens show the English interface. The app also ships in Ukrainian, and each user picks a language.</p>
         </div>
       </div>
     </div>
   </section>
 
-  <section class="sec" id="engine" aria-labelledby="engine-title">
+  <section class="sec" id="features" aria-labelledby="features-title">
+    <div class="wrap">
+      <h2 id="features-title"><span data-l="en">Every feature</span><span data-l="uk">Усі можливості</span></h2>
+      <p class="section-intro" data-l="en">What each part of HealthyFac gives the people who use it, and what runs behind it. Click a screen to see it at full size.</p>
+      <p class="section-intro" data-l="uk">Що дає кожна частина HealthyFac людям, які нею користуються, і що працює всередині. Натисніть на екран, щоб відкрити його в повному розмірі.</p>
+      <nav class="feat-index" id="feat-index" aria-label="Features"></nav>
+      <div id="feat-list"></div>
+    </div>
+  </section>
+
+  <section class="sec white" id="engine" aria-labelledby="engine-title">
     <div class="wrap">
       <h2 id="engine-title"><span data-l="en">The prediction engine</span><span data-l="uk">Як система передбачає збої</span></h2>
       <p class="section-intro" data-l="en">A limit fires when the failure has already started. HealthyFac learns the normal behavior of each metric in each operating phase, and it watches for the slow change that comes first.</p>
@@ -416,7 +443,7 @@ table { align-self: start; }
     </div>
   </section>
 
-  <section class="sec white" id="ai" aria-labelledby="ai-title">
+  <section class="sec" id="ai" aria-labelledby="ai-title">
     <div class="wrap">
       <h2 id="ai-title"><span data-l="en">AI proposes, people decide</span><span data-l="uk">ШІ пропонує, людина вирішує</span></h2>
       <p class="section-intro" data-l="en">Gemini reads manuals, triages signals, plans work, and answers questions. It never writes to the system directly: every action is a draft that a person applies.</p>
@@ -472,7 +499,7 @@ table { align-self: start; }
     </div>
   </section>
 
-  <section class="sec" id="access" aria-labelledby="access-title">
+  <section class="sec white" id="access" aria-labelledby="access-title">
     <div class="wrap">
       <h2 id="access-title"><span data-l="en">Least privilege, down to each call</span><span data-l="uk">Мінімальні права для кожного виклику</span></h2>
       <p class="section-intro" data-l="en">A service never calls another with a broad token. Each use case declares the downstream scopes it needs, and Keycloak issues a token with only those permissions. A token without a declared scope carries no permission at all.</p>
@@ -534,7 +561,7 @@ permissions  files:read</code></pre>
     </div>
   </section>
 
-  <section class="sec white" id="built" aria-labelledby="built-title">
+  <section class="sec" id="built" aria-labelledby="built-title">
     <div class="wrap">
       <h2 id="built-title"><span data-l="en">Backend infrastructure</span><span data-l="uk">Інфраструктура бекенду</span></h2>
       <p class="section-intro" data-i18n="built-intro">Six .NET services behind one gateway. Each service owns its database and follows a strict layered Clean Architecture: Domain, Application, Infrastructure, Web.</p>
@@ -586,7 +613,7 @@ permissions  files:read</code></pre>
     </div>
   </section>
 
-  <section class="sec" id="observability" aria-labelledby="obs-title">
+  <section class="sec white" id="observability" aria-labelledby="obs-title">
     <div class="wrap">
       <h2 id="obs-title"><span data-l="en">Observability</span><span data-l="uk">Моніторинг і трасування</span></h2>
       <p class="section-intro" data-l="en">Every service exports traces, metrics, and logs with OpenTelemetry over OTLP to the Grafana LGTM stack: Loki for logs, Tempo for traces, Prometheus for metrics, and Grafana on top.</p>
@@ -656,16 +683,16 @@ const T = {
     "cta-tour": "Follow one pump through the system",
     "cta-built": "See how it is built",
     "trace-metric": "Bearing temperature, drive end",
-    ev1: "Drift signal opened at 58 °C, long before the 90 °C alarm",
-    ev2: "Case opened: 4 drifting metrics go to the planner agent",
-    ev3: "Draft proposed: “Inspect pump bearings, alignment, and lubrication”",
+    ev1: "Drift signals open while the temperature is still far below the alarm",
+    ev2: "A case opens, and the planner agent reviews it",
+    ev3: "Draft proposed: “Inspect pump bearings and investigate trip cause before restart”",
     replay: "Replay",
     "tour-title": "One pump, from manual to shift plan",
-    "tour-intro": "These screens come from one recorded run: a centrifugal pump, its manual, and a simulated bearing that slowly overheats. Pick a step, or use the arrow keys.",
+    "tour-intro": "These screens come from the demo stack: a company with three machines, their manuals, and a simulated pump bearing that fails. Pick a step, or use the arrow keys.",
     zoom: "Click to view at full size",
     prev: "Previous", next: "Next", fit: "Fit to screen", actual: "Actual size", close: "Close",
     of: "of",
-    "ui-note": "The screens show the Ukrainian interface. The app also ships in English, and each user picks a language.",
+    "ui-note": "The screens show the English interface. The app also ships in Ukrainian, and each user picks a language.",
     "built-title": "How it is built",
     "built-intro": "Six .NET services behind one gateway. Each service owns its database and follows a strict layered Clean Architecture: Domain, Application, Infrastructure, Web.",
     "svc-gateway": "The only public entry. Routing, rate limiting, the JWT check, and the realtime hub.",
@@ -685,16 +712,16 @@ const T = {
     "cta-tour": "Простежити шлях одного насоса",
     "cta-built": "Як це влаштовано",
     "trace-metric": "Температура підшипника з боку приводу",
-    ev1: "Сигнал про дрейф з’явився вже на 58 °C, задовго до тривоги на 90 °C",
-    ev2: "Відкрито випадок: чотири метрики з дрейфом передано агенту-планувальнику",
-    ev3: "Агент запропонував робоче завдання «Inspect pump bearings, alignment, and lubrication»",
+    ev1: "Сигнали дрейфу з’являються, коли температура ще далеко від тривоги",
+    ev2: "Відкривається випадок, і його переглядає агент-планувальник",
+    ev3: "Агент пропонує завдання «Inspect pump bearings and investigate trip cause before restart»",
     replay: "Показати ще раз",
     "tour-title": "Шлях одного насоса: від інструкції до графіка змін",
-    "tour-intro": "Усі екрани взято з одного записаного прогону: відцентровий насос, його інструкція і змодельований підшипник, що поступово перегрівається. Оберіть крок або перемикайте їх стрілками на клавіатурі.",
+    "tour-intro": "Усі екрани взято з демо-стенду: компанія з трьома машинами, їхні інструкції та змодельований підшипник насоса, який виходить з ладу. Оберіть крок або перемикайте їх стрілками на клавіатурі.",
     zoom: "Натисніть, щоб переглянути в повному розмірі",
     prev: "Назад", next: "Далі", fit: "Вписати в екран", actual: "Справжній розмір", close: "Закрити",
     of: "з",
-    "ui-note": "Знімки зроблено з українським інтерфейсом. Застосунок підтримує й англійську: кожен користувач сам обирає мову.",
+    "ui-note": "Знімки зроблено з англійським інтерфейсом. Застосунок підтримує й українську: кожен користувач сам обирає мову.",
     "built-title": "Як це влаштовано",
     "built-intro": "Шість сервісів на .NET за спільним шлюзом. Кожен сервіс має власну базу даних і побудований за суворою шаруватою Clean Architecture: Domain, Application, Infrastructure, Web.",
     "svc-gateway": "Єдина публічна точка входу: маршрутизація, обмеження кількості запитів, перевірка JWT і хаб для оновлень у реальному часі.",
@@ -711,94 +738,169 @@ const T = {
 
 const STEPS = [
   { t: { en: "Read the manual", uk: "Прочитати інструкцію" },
-    s: { en: "Ingest turns a PDF into drafts", uk: "PDF перетворюється на чернетки" },
+    s: { en: "Ingest turns a document into drafts", uk: "Документ стає чернетками" },
     shots: [
       { f: "ingest-summary", l: { en: "Ingest summary", uk: "Підсумок" },
-        h: { en: "The manual becomes 33 proposals", uk: "З однієї інструкції — 33 пропозиції" },
-        p: { en: "Upload the manual of a new machine. Docling parses it, and Gemini extracts the machine, its metrics, statuses, and limits. Nothing changes until a person applies the drafts.", uk: "Завантажте інструкцію нової машини. Docling розбирає документ, а Gemini знаходить у ньому опис машини, метрики, статуси й межі. Доки людина не застосує чернетки, у системі нічого не змінюється." } },
-      { f: "ingest-summary-kinds", l: { en: "By kind", uk: "За видом" },
-        h: { en: "Review by kind", uk: "Перегляд за видом" },
-        p: { en: "Filter the proposals by kind and status, select some, and apply or reject them together.", uk: "Відфільтруйте пропозиції за видом і статусом, позначте потрібні та застосуйте або відхиліть їх разом." } }
+        h: { en: "One data sheet, 46 proposals", uk: "Один паспорт — 46 пропозицій" },
+        p: { en: "Upload the data sheet of a new machine. Docling parses it, and Gemini proposes the machine, its metrics, statuses, and phases. Nothing changes until a person applies the drafts.", uk: "Завантажте технічний паспорт нової машини. Docling розбирає документ, а Gemini пропонує машину, її метрики, статуси й фази. Доки людина не застосує чернетки, у системі нічого не змінюється." } },
+      { f: "files", l: { en: "Files", uk: "Файли" },
+        h: { en: "Every file shows its ingest state", uk: "Кожен файл показує стан обробки" },
+        p: { en: "PDF, DOCX, and XLSX files of the company and of each machine. The ingest column shows whether a file was read and opens its history.", uk: "PDF, DOCX і XLSX файли компанії та кожної машини. Колонка обробки показує, чи файл прочитано, і відкриває його історію." } }
     ] },
   { t: { en: "Describe the machine", uk: "Описати машину" },
     s: { en: "Metrics, units, phases, limits", uk: "Метрики, одиниці, фази, межі" },
     shots: [
       { f: "metrics-editor", l: { en: "Metrics", uk: "Метрики" },
         h: { en: "Every metric has a key and a unit", uk: "У кожної метрики є ключ і одиниця виміру" },
-        p: { en: "The metric key is what the equipment gateway sends. The description keeps the limits from the manual: normal up to 80 °C, alarm above 90 °C, trip above 100 °C.", uk: "Ключ — це назва, з якою шлюз обладнання надсилає значення. В описі збережено межі з інструкції: норма до 80 °C, тривога понад 90 °C, аварійне вимкнення понад 100 °C." } },
-      { f: "phase-editor", l: { en: "Phases", uk: "Фази" },
+        p: { en: "The key is the name the equipment gateway sends. The description keeps the limits from the manual: normal up to 80 °C, alarm above 90 °C, trip above 100 °C.", uk: "Ключ — це назва, з якою шлюз обладнання надсилає значення. В описі збережено межі з інструкції: норма до 80 °C, тривога понад 90 °C, аварійне вимкнення понад 100 °C." } },
+      { f: "phases", l: { en: "Phases", uk: "Фази" },
         h: { en: "Operating phases", uk: "Фази роботи" },
-        p: { en: "A compressor under load and a compressor on standby need different limits. Phases are ordered, and the first phase that matches applies.", uk: "Компресору під навантаженням і компресору в режимі очікування потрібні різні межі. Фази мають порядок: діє перша, умови якої виконуються." } },
-      { f: "phase-editor-limits", l: { en: "Limits", uk: "Межі" },
-        h: { en: "Conditions and limits per phase", uk: "Умови та межі фази" },
-        p: { en: "A phase matches when its conditions are true, here the compressor state. The editor warns when drift of a metric is hidden inside a phase.", uk: "Фаза діє, коли виконуються всі її умови, тут це стан компресора. Редактор попереджає, якщо фаза може приховати дрейф метрики." } }
+        p: { en: "The pump has two phases. Running is tracked and learns its own normal; stopped is not tracked, so a pump at rest raises no false drift.", uk: "Насос має дві фази. Фаза роботи відстежується й вивчає власну норму; фаза зупинки не відстежується, тож насос у спокої не дає хибного дрейфу." } },
+      { f: "phase-editor", l: { en: "Phase editor", uk: "Редактор фази" },
+        h: { en: "Conditions decide the phase", uk: "Умови визначають фазу" },
+        p: { en: "Stopped matches when the pump state is stopped or standby. The editor warns when a condition reads a metric whose drift would hide inside the phase.", uk: "Фаза зупинки діє, коли стан насоса — зупинено або очікування. Редактор попереджає, якщо умова читає метрику, дрейф якої сховається всередині фази." } }
     ] },
   { t: { en: "Watch it run", uk: "Стежити за роботою" },
     s: { en: "Telemetry over MQTT", uk: "Телеметрія через MQTT" },
     shots: [
       { f: "metric-chart", l: { en: "Chart", uk: "Графік" },
-        h: { en: "Live metrics with alarm lines", uk: "Метрики в реальному часі та межі тривоги" },
-        p: { en: "Each machine publishes through its gateway ID. The chart shows the average, the range, the alarm limits, and the time ranges with open signals.", uk: "Кожна машина надсилає дані через свій ідентифікатор шлюзу. На графіку видно середнє значення, діапазон, межі тривоги та періоди з відкритими сигналами." } },
-      { f: "equipment", l: { en: "Equipment", uk: "Обладнання" },
+        h: { en: "24 hours of one bearing", uk: "24 години одного підшипника" },
+        p: { en: "The bearing wears and heats up, the pump stops for maintenance, and after the repair it runs at its normal 54 °C again. The band marks the time with open signals.", uk: "Підшипник зношується й нагрівається, насос зупиняють на обслуговування, а після ремонту він знову працює при звичних 54 °C. Смуга позначає час із відкритими сигналами." } },
+      { f: "equipment-menu", l: { en: "Equipment", uk: "Обладнання" },
         h: { en: "The equipment registry", uk: "Реєстр обладнання" },
-        p: { en: "Every machine has its state, expected start, and gateway ID. The row menu leads to metrics, dashboards, phases, statuses, drafts, and files.", uk: "Для кожної машини видно стан, очікувану дату запуску та ідентифікатор шлюзу. З меню рядка можна перейти до метрик, дашбордів, фаз, статусів, чернеток і файлів." } },
+        p: { en: "Every machine has its state, expected go-live, and gateway ID. The row menu leads to metrics, dashboards, phases, statuses, drafts, and files.", uk: "Для кожної машини видно стан, очікуваний запуск та ідентифікатор шлюзу. З меню рядка можна перейти до метрик, дашбордів, фаз, статусів, чернеток і файлів." } },
       { f: "equipment-details", l: { en: "Details", uk: "Деталі" },
         h: { en: "Machine details", uk: "Картка машини" },
-        p: { en: "The description comes from the manual: an 18.5 kW end-suction pump for process cooling water.", uk: "Опис узято з інструкції: консольний відцентровий насос із двигуном 18,5 кВт для охолоджувальної води." } }
+        p: { en: "The description comes from the manual: an 18.5 kW end-suction pump for process cooling water. The gateway ID has a copy button for the field engineer.", uk: "Опис узято з інструкції: консольний насос із двигуном 18,5 кВт для охолоджувальної води. Ідентифікатор шлюзу має кнопку копіювання для інженера на місці." } }
     ] },
   { t: { en: "Catch the drift", uk: "Помітити дрейф" },
     s: { en: "Signals before a breakdown", uk: "Сигнали ще до поломки" },
     shots: [
-      { f: "case-signals", l: { en: "Drift", uk: "Дрейф" },
-        h: { en: "Drift is caught below the limit", uk: "Дрейф видно ще до порушення меж" },
-        p: { en: "Four metrics move away from their baseline at once. No limit is crossed yet, but each one opens a warning signal.", uk: "Чотири метрики одночасно відходять від звичних значень. Жодної межі ще не перетнуто, але кожна з них уже відкриває сигнал-попередження." } },
-      { f: "threshold-chart", l: { en: "Without drift rule", uk: "Без правила дрейфу" },
-        h: { en: "Compare: a plain limit", uk: "Для порівняння: лише межі" },
-        p: { en: "In the control run, only the limit check runs. The bearing heats for 15 minutes, and the first signal arrives at 90 °C.", uk: "У контрольному прогоні працює тільки перевірка меж. Підшипник нагрівається 15 хвилин, а перший сигнал з’являється лише на 90 °C." } },
-      { f: "threshold-signals", l: { en: "Limit signals", uk: "Сигнали меж" },
-        h: { en: "Limit signals arrive late", uk: "Сигнали меж запізнюються" },
-        p: { en: "The limit signals open only after vibration and bearing temperature cross their limits.", uk: "Сигнали відкриваються лише тоді, коли вібрація й температура підшипника вже перетнули межі." } }
+      { f: "live-case-signals", l: { en: "Signals", uk: "Сигнали" },
+        h: { en: "Drift opens first", uk: "Дрейф з’являється першим" },
+        p: { en: "In a live failure, drift on the non-drive-end bearing and on the motor current opened first. Trend warnings, the trip statuses P-05 and P-07, and zero flow followed.", uk: "Під час живої аварії першими відкрилися сигнали дрейфу на підшипнику з протилежного боку й на струмі двигуна. Далі з’явилися попередження про тренд, статуси аварійного вимкнення P-05 і P-07 та нульова витрата." } },
+      { f: "live-chart", l: { en: "Live chart", uk: "Живий графік" },
+        h: { en: "The failure, live", uk: "Аварія наживо" },
+        p: { en: "The simulator wears out the bearing in 3 minutes. The temperature climbs to the trip limit, the pump stops, and the bearing cools down.", uk: "Симулятор зношує підшипник за 3 хвилини. Температура зростає до межі вимкнення, насос зупиняється, і підшипник охолоджується." } }
     ] },
   { t: { en: "Let the agent reason", uk: "Дати агенту розібратися" },
     s: { en: "A case with a written reason", uk: "Випадок із поясненням рішення" },
     shots: [
-      { f: "case-summary", l: { en: "Summary", uk: "Підсумок" },
+      { f: "live-case-summary", l: { en: "Summary", uk: "Підсумок" },
         h: { en: "The planner explains its decision", uk: "Планувальник пояснює своє рішення" },
-        p: { en: "The agent reads the open signals, the open work orders, and the manual. It finds that the four drifts point to one bearing problem and proposes one inspection.", uk: "Агент переглядає відкриті сигнали, наявні робочі завдання та інструкцію. Він доходить висновку, що всі чотири дрейфи вказують на одну проблему з підшипниками, і пропонує один огляд." } },
-      { f: "case-ai-log", l: { en: "AI log", uk: "Журнал ШІ" },
+        p: { en: "The agent saw that the pump tripped on bearing heat and vibration. It proposed one critical inspection before restart, and noted which signals an existing work order already covers.", uk: "Агент побачив, що насос вимкнувся через перегрів підшипника й вібрацію. Він запропонував один критичний огляд перед перезапуском і зазначив, які сигнали вже покриває наявне робоче завдання." } },
+      { f: "live-case-ai-log", l: { en: "AI log", uk: "Журнал ШІ" },
         h: { en: "Every tool call is logged", uk: "Кожен виклик інструмента записано" },
-        p: { en: "The log shows each step of the agent, its result, its duration, the model, and the token count. The agent can only propose, never apply.", uk: "У журналі видно кожен крок агента, його результат і тривалість, а також модель і кількість токенів. Агент лише пропонує, а застосовує рішення людина." } }
+        p: { en: "The log shows the model, the token count, and each tool call with its result and duration. The agent can only propose, never apply.", uk: "Журнал показує модель, кількість токенів і кожен виклик інструмента з результатом і тривалістю. Агент лише пропонує, а застосовує рішення людина." } }
     ] },
   { t: { en: "Approve the work order", uk: "Затвердити робоче завдання" },
     s: { en: "A person has the last word", uk: "Останнє слово за людиною" },
     shots: [
-      { f: "work-order-drafts", l: { en: "Drafts", uk: "Чернетки" },
-        h: { en: "Proposed work orders", uk: "Запропоновані робочі завдання" },
-        p: { en: "Every proposal has a priority, a category, an estimate, and a link back to its case.", uk: "Кожна пропозиція має пріоритет, категорію, оцінку часу й посилання на випадок, з якого вона виникла." } },
-      { f: "work-order-draft", l: { en: "Edit", uk: "Редагування" },
+      { f: "work-order-draft", l: { en: "Draft", uk: "Чернетка" },
         h: { en: "Edit, then create", uk: "Відредагуйте й збережіть" },
-        p: { en: "The description quotes the manual: sections 7.1 and 10, alignment tolerance 0.05 mm. The supervisor edits what they need and saves the work order.", uk: "Опис посилається на інструкцію: розділи 7.1 і 10, допуск співвісності 0,05 мм. Керівник виправляє, що потрібно, і зберігає робоче завдання." } }
+        p: { en: "The description cites chapters 8 and 10 of the manual and the values the agent read: 99.8 °C and 7.13 mm/s. The supervisor edits what they need and creates the work order.", uk: "Опис посилається на розділи 8 і 10 інструкції та значення, які прочитав агент: 99,8 °C і 7,13 мм/с. Керівник виправляє потрібне й створює робоче завдання." } },
+      { f: "work-order-drafts", l: { en: "All drafts", uk: "Усі чернетки" },
+        h: { en: "Proposed work orders", uk: "Запропоновані робочі завдання" },
+        p: { en: "Every proposal has a priority, a category, an estimate, and a link back to its case.", uk: "Кожна пропозиція має пріоритет, категорію, оцінку часу й посилання на випадок, з якого вона виникла." } }
     ] },
   { t: { en: "Plan the shift", uk: "Спланувати зміну" },
     s: { en: "A timeline per technician", uk: "Графік для кожного техніка" },
     shots: [
-      { f: "schedule", l: { en: "Backlog", uk: "Беклог" },
+      { f: "schedule", l: { en: "Schedule", uk: "Графік" },
         h: { en: "The schedule and its backlog", uk: "Графік і беклог" },
-        p: { en: "Each technician has a week template of shifts. Work orders without a slot wait in the backlog.", uk: "У кожного техніка є тижневий шаблон змін. Завдання, яким ще не призначено час, чекають у беклозі." } },
-      { f: "schedule-planned", l: { en: "Planned", uk: "Заплановано" },
-        h: { en: "Drag, then apply", uk: "Перетягніть і застосуйте" },
-        p: { en: "Drag a work order onto a technician. Changes queue up until you apply them together.", uk: "Перетягніть завдання на рядок техніка. Зміни накопичуються в черзі, доки ви не застосуєте їх усі разом." } }
+        p: { en: "Each technician has a week template of shifts. Drag a work order from the backlog into a free slot, and apply the queued changes together.", uk: "У кожного техніка є тижневий шаблон змін. Перетягніть завдання з беклогу у вільний слот і застосуйте накопичені зміни разом." } },
+      { f: "board", l: { en: "Board", uk: "Дошка" },
+        h: { en: "The status board", uk: "Дошка статусів" },
+        p: { en: "Backlog, staged, in progress, blocked, and completed. A late work order gets a red mark.", uk: "Беклог, заплановані, у роботі, заблоковані й завершені. Завдання, що запізнюється, отримує червону позначку." } }
     ] },
   { t: { en: "Ask the manual", uk: "Запитати інструкцію" },
     s: { en: "Chat with the current state", uk: "Чат, що знає стан системи" },
     shots: [
-      { f: "chat", l: { en: "Chat", uk: "Чат" },
-        h: { en: "A chat beside every page", uk: "Чат на кожній сторінці" },
-        p: { en: "Ask about your machines in plain language. The chat acts with your own permissions, never more.", uk: "Питайте про своє обладнання звичайною мовою. Чат діє лише в межах ваших прав доступу." } },
       { f: "chat-answer", l: { en: "Answer", uk: "Відповідь" },
         h: { en: "Answers from the documentation", uk: "Відповіді з документації" },
-        p: { en: "“What bearing temperature is allowed?” The answer comes from the ingested manual of that pump.", uk: "«Яка допустима температура підшипника?» Відповідь чат бере з обробленої інструкції саме цього насоса." } }
+        p: { en: "“What bearing temperature is allowed?” The answer quotes the limits and status codes from the ingested manual of that pump.", uk: "«Яка допустима температура підшипника?» Відповідь наводить межі й коди статусів з обробленої інструкції саме цього насоса." } },
+      { f: "chat-panel", l: { en: "Side panel", uk: "Бічна панель" },
+        h: { en: "A chat beside every page", uk: "Чат поруч із кожною сторінкою" },
+        p: { en: "Open the chat next to a chart or a grid. It acts with your own permissions, never more.", uk: "Відкрийте чат поруч із графіком чи таблицею. Він діє лише в межах ваших прав." } }
     ] }
+];
+
+const FEATURES = [
+  { id: "home", t: { en: "A start page for every role", uk: "Стартова сторінка для кожної ролі" },
+    v: { en: "Each person opens the app to their own day: today's shift, late work orders, open cases and alarms, and the drafts that wait for review.", uk: "Кожен відкриває застосунок і одразу бачить свій день: зміну на сьогодні, завдання, що запізнюються, відкриті випадки й тривоги та чернетки, які чекають на перевірку." },
+    i: { en: ["The gateway composes one summary from up to 10 parallel calls to Core, Insights, and Telemetry.", "It reads the permissions of the token and leaves out every part the user may not see.", "A failed source marks only its own part unavailable, and the page still loads."],
+         uk: ["Шлюз збирає одне зведення з не більше ніж 10 паралельних викликів до Core, Insights і Telemetry.", "Він читає права з токена й прибирає кожну частину, яку користувач не має бачити.", "Збій одного джерела позначає недоступною лише його частину, а сторінка однаково відкривається."] },
+    shots: [{ f: "home", l: { en: "Home", uk: "Головна" } }] },
+  { id: "team", t: { en: "Team, invites, and roles", uk: "Команда, запрошення й ролі" },
+    v: { en: "A supervisor invites people by email and picks a role: supervisor or worker. The invitee sets a password and joins the company. A deactivated person loses access at once.", uk: "Керівник запрошує людей електронною поштою й обирає роль: керівник або працівник. Запрошений задає пароль і приєднується до компанії. Деактивована людина одразу втрачає доступ." },
+    i: { en: ["Core signs an invite token and emails the link. An idempotency key stops a repeated send.", "Auth handles the accept message and creates the Keycloak user in the organization of the company, with the role.", "On deactivation, Auth disables the user, ends the sessions, and writes a revocation entry that the gateway checks on every request.", "Roles only group permissions. Every API checks permissions, never role names."],
+         uk: ["Core підписує токен запрошення й надсилає посилання листом. Ключ ідемпотентності не дає надіслати лист двічі.", "Auth обробляє повідомлення про прийняття й створює користувача Keycloak в організації компанії з потрібною роллю.", "Під час деактивації Auth блокує користувача, завершує сесії й записує відкликання, яке шлюз перевіряє на кожному запиті.", "Ролі лише групують права. Кожен API перевіряє права, а не назви ролей."] },
+    shots: [{ f: "employees", l: { en: "Employees", uk: "Працівники" } }, { f: "invite-dialog", l: { en: "Invite", uk: "Запрошення" } }, { f: "invites", l: { en: "Pending invites", uk: "Активні запрошення" } }] },
+  { id: "shifts", t: { en: "Shifts and working time", uk: "Зміни та робочий час" },
+    v: { en: "Each employee has a weekly shift template, and single days can differ: a day off or other hours. Work can only be planned inside these hours.", uk: "Кожен працівник має тижневий шаблон змін, а окремі дні можуть відрізнятися: вихідний або інші години. Роботу можна запланувати лише в межах цих годин." },
+    i: { en: ["Templates have versions by start date, so a change never rewrites the past.", "All times are local to the time zone of the company, with tested rules for the daylight saving gaps.", "A change that would leave a scheduled work order outside every work block is refused, with the list of the affected orders."],
+         uk: ["Шаблони мають версії за датою початку, тож зміна ніколи не переписує минуле.", "Усі часи локальні для часового поясу компанії, з перевіреними правилами для переходу на літній і зимовий час.", "Зміну, після якої заплановане завдання опиниться поза робочими годинами, система відхиляє й показує список таких завдань."] },
+    shots: [{ f: "shifts", l: { en: "Shift templates", uk: "Шаблони змін" } }, { f: "employee-schedule", l: { en: "Day of one person", uk: "День однієї людини" } }] },
+  { id: "equipment", t: { en: "Equipment registry", uk: "Реєстр обладнання" },
+    v: { en: "One list of every machine with its serial number, state, expected go-live, and gateway ID. The row menu leads to its metrics, dashboards, phases, statuses, drafts, and files.", uk: "Єдиний список усіх машин із серійним номером, станом, очікуваним запуском та ідентифікатором шлюзу. Меню рядка веде до метрик, дашбордів, фаз, статусів, чернеток і файлів машини." },
+    i: { en: ["Every grid shares one contract: typed filters, one sort column, and a stable order by ID, so pages never skip or repeat a row.", "A state change adds a row to the state history, which also feeds the time-in-state report.", "A delete is soft and cascades to the children. Other services clean up from the outbox message.", "The serial number is unique per company: the handler checks it, and an index guards it."],
+         uk: ["Усі таблиці мають один контракт: типізовані фільтри, одне поле сортування й стабільний порядок за ID, тож сторінки не пропускають і не повторюють рядки.", "Зміна стану додає рядок в історію станів, з якої будується й звіт про час у станах.", "Видалення м’яке й каскадне. Інші сервіси прибирають свої дані за повідомленням з outbox.", "Серійний номер унікальний у межах компанії: його перевіряє обробник і захищає індекс."] },
+    shots: [{ f: "equipment", l: { en: "Machines", uk: "Машини" } }, { f: "equipment-menu", l: { en: "Row menu", uk: "Меню рядка" } }, { f: "equipment-details", l: { en: "Details", uk: "Деталі" } }, { f: "state-dialog", l: { en: "Change state", uk: "Зміна стану" } }] },
+  { id: "ingest", t: { en: "Files and document ingest", uk: "Файли та обробка документів" },
+    v: { en: "Upload a manual or a data sheet. HealthyFac reads it and proposes the machine, its metrics, statuses, and operating phases. You review the drafts and apply them in one click.", uk: "Завантажте інструкцію чи технічний паспорт. HealthyFac прочитає документ і запропонує машину, її метрики, статуси й фази роботи. Ви переглядаєте чернетки й застосовуєте їх одним кліком." },
+    i: { en: ["Document detects the real file type from its bytes, never from the extension, and stores the file in blob storage.", "Docling converts and chunks the file with OCR. A screener checks each chunk for unsafe content, and Gemini embeddings go into pgvector.", "The extractor proposes drafts through function calls, and Core and Telemetry receive them in one message.", "The review grids page through the drafts of both services, which the gateway composes."],
+         uk: ["Document визначає справжній тип файлу за його байтами, а не за розширенням, і зберігає файл у blob-сховищі.", "Docling конвертує документ і ділить його на фрагменти з OCR. Фільтр перевіряє кожен фрагмент на небезпечний вміст, а ембединги Gemini зберігаються в pgvector.", "Видобувач пропонує чернетки через виклики функцій, і Core та Telemetry отримують їх одним повідомленням.", "Таблиці перегляду гортають чернетки обох сервісів, які об’єднує шлюз."] },
+    shots: [{ f: "ingest-summary", l: { en: "Ingest summary", uk: "Підсумок обробки" } }, { f: "files", l: { en: "Company files", uk: "Файли компанії" } }, { f: "machine-files", l: { en: "Machine files", uk: "Файли машини" } }] },
+  { id: "signals", t: { en: "Metrics, statuses, and phases", uk: "Метрики, статуси та фази" },
+    v: { en: "Describe what each machine reports: numeric metrics with units and limits, status codes with a severity, and operating phases that decide which limits apply.", uk: "Опишіть, що повідомляє кожна машина: числові метрики з одиницями й межами, коди статусів із рівнем серйозності та фази роботи, від яких залежать чинні межі." },
+    i: { en: ["Metric changes are staged and applied together against an expected revision, so a parallel edit gets a conflict.", "Each revision builds a JSON Schema, and the intake checks every message against it.", "Units come from a catalog built on UnitsNet.", "A phase holds conditions on statuses and metrics. The first matching phase by priority wins."],
+         uk: ["Зміни метрик накопичуються й застосовуються разом із перевіркою очікуваної ревізії, тож паралельне редагування отримує конфлікт.", "Кожна ревізія створює JSON Schema, і прийом перевіряє за нею кожне повідомлення.", "Одиниці виміру беруться з каталогу на основі UnitsNet.", "Фаза містить умови на статуси й метрики. Діє перша за пріоритетом фаза, умови якої виконуються."] },
+    shots: [{ f: "metrics-editor", l: { en: "Metrics", uk: "Метрики" } }, { f: "statuses", l: { en: "Statuses", uk: "Статуси" } }, { f: "phases", l: { en: "Phases", uk: "Фази" } }, { f: "phase-editor", l: { en: "Phase editor", uk: "Редактор фази" } }] },
+  { id: "dashboards", t: { en: "Live dashboards", uk: "Дашборди в реальному часі" },
+    v: { en: "See any metric over the last hour, day, or your own range, with alarm lines and signal periods. Two more tabs show how long the machine spent in each phase and each state.", uk: "Переглядайте будь-яку метрику за останню годину, добу чи власний період із лініями тривоги та періодами сигналів. Ще дві вкладки показують, скільки часу машина провела в кожній фазі й кожному стані." },
+    i: { en: ["Machines publish over MQTT 5 to Mosquitto, and Telemetry stores each reading with its sampling time.", "The chart reads bucketed average, minimum, and maximum, so a day of one-second readings stays light.", "Phase intervals are written when the evaluator sees a phase switch. Time without data is shown on its own.", "Chart.js draws the chart directly, with a theme for light and dark mode."],
+         uk: ["Машини публікують дані через MQTT 5 у Mosquitto, а Telemetry зберігає кожне значення з часом вимірювання.", "Графік читає агреговані середнє, мінімум і максимум, тож доба щосекундних даних лишається легкою.", "Інтервали фаз записуються, коли оцінювач бачить зміну фази. Час без даних показано окремо.", "Графік малює Chart.js напряму, з темами для світлого й темного режимів."] },
+    shots: [{ f: "metric-chart", l: { en: "Chart", uk: "Графік" } }, { f: "phase-times", l: { en: "Time in phases", uk: "Час у фазах" } }, { f: "state-times", l: { en: "Time in states", uk: "Час у станах" } }] },
+  { id: "cases", t: { en: "Signals and maintenance cases", uk: "Сигнали та випадки обслуговування" },
+    v: { en: "The signals of one machine group into one case. The case lists every signal with its rule, the value against the limit, the duration, and whether a work order covers it.", uk: "Сигнали однієї машини об’єднуються в один випадок. Випадок показує кожен сигнал із правилом, значенням відносно межі, тривалістю та тим, чи покриває його робоче завдання." },
+    i: { en: ["A partial unique index keeps one open case per machine.", "Each signal change arrives as a message with a sequence number, and an older message is dropped.", "Coverage tracks each signal: new, watched, dismissed, drafted, or linked to a work order.", "A new case pushes a live notification to everyone who may read cases."],
+         uk: ["Частковий унікальний індекс тримає не більше одного відкритого випадку на машину.", "Кожна зміна сигналу надходить повідомленням із порядковим номером, і старіше повідомлення відкидається.", "Покриття відстежує кожен сигнал: новий, під наглядом, відхилений, з чернеткою чи пов’язаний із завданням.", "Новий випадок надсилає живе сповіщення всім, хто має право читати випадки."] },
+    shots: [{ f: "cases", l: { en: "Cases", uk: "Випадки" } }, { f: "live-case-signals", l: { en: "Signals of a case", uk: "Сигнали випадку" } }, { f: "live-chart", l: { en: "Live failure", uk: "Аварія наживо" } }] },
+  { id: "planner", t: { en: "The AI planner", uk: "ШІ-планувальник" },
+    v: { en: "When a case opens, a triage model decides whether it needs work. The planner then reads the signals, the history, the manual, and the open work orders, and proposes one work order with a written reason.", uk: "Коли відкривається випадок, модель-сортувальник вирішує, чи потрібна робота. Далі планувальник переглядає сигнали, історію, інструкцію й відкриті робочі завдання та пропонує одне завдання з поясненням." },
+    i: { en: ["A worker claims queued runs with a lease. New signals push the run back, so the agent sees the whole picture.", "Each tool is a use case with its own downstream scope. The model never picks the company or the machine.", "Write tools only buffer an action, which commits with the run in one transaction.", "The AI log stores the model, the tokens, the prompt version, and every tool call."],
+         uk: ["Воркер бере запуски з черги з орендою. Нові сигнали відкладають запуск, щоб агент побачив повну картину.", "Кожен інструмент — сценарій застосунку зі своїм downstream-скоупом. Модель ніколи не обирає компанію чи машину.", "Інструменти запису лише буферизують дію, яка фіксується разом із запуском в одній транзакції.", "Журнал ШІ зберігає модель, токени, версію промпту й кожен виклик інструмента."] },
+    shots: [{ f: "live-case-summary", l: { en: "Decision", uk: "Рішення" } }, { f: "live-case-ai-log", l: { en: "AI log", uk: "Журнал ШІ" } }] },
+  { id: "work-orders", t: { en: "Work orders", uk: "Робочі завдання" },
+    v: { en: "Plan and track work in a grid or on a status board, from backlog to completed. Every change stays in the history. A worker sees and changes only their own work orders.", uk: "Плануйте й відстежуйте роботу в таблиці або на дошці статусів, від беклогу до завершення. Кожна зміна лишається в історії. Працівник бачить і змінює лише власні завдання." },
+    i: { en: ["The history is append-only: every change adds a revision row.", "The token decides the access scope: the whole company, or only the own work orders.", "Each write sends the row version, so a stale edit gets a conflict instead of overwriting.", "The board loads all its columns in one batch request."],
+         uk: ["Історія лише доповнюється: кожна зміна додає рядок ревізії.", "Токен визначає область доступу: уся компанія або лише власні завдання.", "Кожен запис надсилає версію рядка, тож застаріле редагування отримує конфлікт замість перезапису.", "Дошка завантажує всі колонки одним пакетним запитом."] },
+    shots: [{ f: "work-orders", l: { en: "Grid", uk: "Таблиця" } }, { f: "board", l: { en: "Board", uk: "Дошка" } }, { f: "work-order-details", l: { en: "Details", uk: "Деталі" } }, { f: "worker-work-orders", l: { en: "Worker view", uk: "Вигляд працівника" } }] },
+  { id: "drafts", t: { en: "Work order drafts", uk: "Чернетки робочих завдань" },
+    v: { en: "Proposals of the planner and the chat arrive as drafts with a priority, a category, an estimate, and a description that cites the manual. A supervisor edits the draft and creates the work order, or dismisses it.", uk: "Пропозиції планувальника й чату надходять як чернетки з пріоритетом, категорією, оцінкою часу й описом із посиланнями на інструкцію. Керівник редагує чернетку й створює завдання або відхиляє її." },
+    i: { en: ["Insights sends the draft through its outbox. Core stores it after it checks the machine against the company.", "Apply creates the work order, marks the draft, and queues a message in one save.", "Insights then marks the covered signals as linked."],
+         uk: ["Insights надсилає чернетку через outbox. Core зберігає її, перевіривши, що машина належить компанії.", "Застосування створює завдання, позначає чернетку й ставить повідомлення в чергу одним збереженням.", "Після цього Insights позначає покриті сигнали як пов’язані."] },
+    shots: [{ f: "work-order-draft", l: { en: "Create from draft", uk: "Створення з чернетки" } }, { f: "work-order-drafts", l: { en: "Drafts", uk: "Чернетки" } }] },
+  { id: "scheduling", t: { en: "Scheduling", uk: "Планування" },
+    v: { en: "A timeline of the day of every technician. Drag work from the backlog into a free slot, queue several changes, and apply them together.", uk: "Часова шкала дня кожного техніка. Перетягніть завдання з беклогу у вільний слот, накопичте кілька змін і застосуйте їх разом." },
+    i: { en: ["Four rules check each slot: an active assignee, the 5-minute grid, one work block, and no overlap.", "Scheduling runs at the Serializable isolation level, so two parallel edits never book one person twice.", "When a job ends late, the next movable jobs of that person slide forward or go back to the backlog."],
+         uk: ["Кожен слот перевіряють чотири правила: активний виконавець, сітка 5 хвилин, один робочий блок і жодних накладок.", "Планування працює на рівні ізоляції Serializable, тож два паралельні редагування не призначать людину двічі.", "Коли робота завершується пізніше, наступні завдання цієї людини зсуваються вперед або повертаються в беклог."] },
+    shots: [{ f: "schedule", l: { en: "Team schedule", uk: "Графік команди" } }, { f: "employee-schedule", l: { en: "One person", uk: "Одна людина" } }] },
+  { id: "chat", t: { en: "Assistant chat", uk: "Чат-асистент" },
+    v: { en: "Ask about your machines in plain language, on its own page or in a panel beside any page. Answers use the ingested manuals and the live state, and the chat can prepare drafts for you.", uk: "Питайте про своє обладнання звичайною мовою на окремій сторінці або в панелі поруч із будь-якою сторінкою. Відповіді спираються на оброблені інструкції й поточний стан системи, а чат може підготувати для вас чернетки." },
+    i: { en: ["A triage call runs first and fails closed. A malicious message blocks the chat for good.", "Read tools call Core and Telemetry with the exchanged token of the user, so the chat has exactly the read rights of the user.", "The reply streams to the browser over SignalR, and drafts commit only when the turn completes.", "After 30 messages, a rolling summary keeps the context short."],
+         uk: ["Спершу працює сортувальник, і в разі збою відповідь не генерується. Зловмисне повідомлення блокує чат назавжди.", "Інструменти читання звертаються до Core і Telemetry з обміняним токеном користувача, тож чат має рівно ті права читання, що й користувач.", "Відповідь іде в браузер потоком через SignalR, а чернетки фіксуються лише після завершення репліки.", "Після 30 повідомлень ковзне підсумовування тримає контекст коротким."] },
+    shots: [{ f: "chat-answer", l: { en: "Answer", uk: "Відповідь" } }, { f: "chat-panel", l: { en: "Side panel", uk: "Бічна панель" } }] },
+  { id: "notifications", t: { en: "Live notifications", uk: "Живі сповіщення" },
+    v: { en: "The bell tells a supervisor when a case opens, a draft arrives, or a work order is blocked. Lists update without a reload.", uk: "Дзвіночок повідомляє керівника, коли відкривається випадок, надходить чернетка чи блокується робоче завдання. Списки оновлюються без перезавантаження." },
+    i: { en: ["One SignalR hub on the gateway, WebSockets only, with a Redis backplane.", "Each user joins only the groups that their permissions allow.", "Services push after the commit, never inside a transaction that can repeat.", "The person who made a change gets no notification about it."],
+         uk: ["Один хаб SignalR на шлюзі, лише WebSockets, із бекплейном Redis.", "Кожен користувач потрапляє лише в групи, дозволені його правами.", "Сервіси надсилають оновлення після коміту, а не всередині транзакції, яка може повторитися.", "Автор зміни не отримує сповіщення про власну дію."] },
+    shots: [{ f: "notifications", l: { en: "Notifications", uk: "Сповіщення" } }] },
+  { id: "theme", t: { en: "Two languages, light and dark", uk: "Дві мови, світла й темна тема" },
+    v: { en: "Every screen and the sign-in pages come in English and Ukrainian, and each user picks a language and a theme.", uk: "Кожен екран і сторінки входу доступні англійською та українською, а кожен користувач обирає мову й тему." },
+    i: { en: ["The language is a Keycloak user attribute, so the sign-in pages follow it too.", "One theme preset drives both PrimeNG and Tailwind.", "All dates use Temporal in the time zone of the company."],
+         uk: ["Мова — це атрибут користувача в Keycloak, тож сторінки входу теж її враховують.", "Один набір теми керує і PrimeNG, і Tailwind.", "Усі дати працюють через Temporal у часовому поясі компанії."] },
+    shots: [{ f: "dark-board", l: { en: "Dark board", uk: "Темна дошка" } }, { f: "dark-chart", l: { en: "Dark chart", uk: "Темний графік" } }] }
 ];
 
 const urlLang = new URLSearchParams(location.search).get("lang");
@@ -817,6 +919,58 @@ function applyLang() {
   $("lb-fit").textContent = lbBody.classList.contains("fit") ? T[lang].actual : T[lang].fit;
   renderSteps();
   render(false);
+  renderFeatures();
+}
+
+const featShot = {};
+function renderFeatures() {
+  const idx = $("feat-index"), list = $("feat-list");
+  idx.innerHTML = ""; list.innerHTML = "";
+  FEATURES.forEach(ft => {
+    const a = document.createElement("a");
+    a.href = `#f-${ft.id}`; a.textContent = ft.t[lang];
+    idx.appendChild(a);
+
+    const art = document.createElement("article");
+    art.className = "feat"; art.id = `f-${ft.id}`;
+    const text = document.createElement("div");
+    text.innerHTML = `<h3></h3><p class="value"></p><h4></h4><ul></ul>`;
+    text.querySelector("h3").textContent = ft.t[lang];
+    text.querySelector(".value").textContent = ft.v[lang];
+    text.querySelector("h4").textContent = lang === "uk" ? "Як це працює" : "Under the hood";
+    ft.i[lang].forEach(s => { const li = document.createElement("li"); li.textContent = s; text.querySelector("ul").appendChild(li); });
+
+    const view = document.createElement("div");
+    const sel = featShot[ft.id] ?? 0;
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "screen";
+    btn.innerHTML = `<img loading="lazy" decoding="async" width="1600" height="900" alt=""><span class="zoom-hint"></span>`;
+    const img = btn.querySelector("img");
+    img.src = `shots/${ft.shots[sel].f}.png`;
+    img.alt = `${ft.t[lang]}: ${ft.shots[sel].l[lang]}`;
+    btn.querySelector(".zoom-hint").textContent = T[lang].zoom;
+    btn.addEventListener("click", () => openLightbox(ft.shots.map(s => ({ f: s.f, title: () => `${ft.t[lang]}: ${s.l[lang]}` })), featShot[ft.id] ?? 0));
+    view.appendChild(btn);
+    if (ft.shots.length > 1) {
+      const tabs = document.createElement("div");
+      tabs.className = "variants"; tabs.setAttribute("role", "tablist");
+      ft.shots.forEach((s, i) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.setAttribute("role", "tab");
+        b.setAttribute("aria-selected", String(i === sel));
+        b.textContent = s.l[lang];
+        b.addEventListener("click", () => {
+          featShot[ft.id] = i;
+          img.src = `shots/${s.f}.png`; img.alt = `${ft.t[lang]}: ${s.l[lang]}`;
+          tabs.querySelectorAll("button").forEach((x, k) => x.setAttribute("aria-selected", String(k === i)));
+        });
+        tabs.appendChild(b);
+      });
+      view.appendChild(tabs);
+    }
+    art.append(text, view);
+    list.appendChild(art);
+  });
 }
 
 function renderSteps() {
@@ -867,10 +1021,7 @@ function render(updateHash) {
   $("prev").disabled = step === 0 && shot === 0;
   const last = step === STEPS.length - 1 && shot === st.shots.length - 1;
   $("next").disabled = last;
-  $("lb-prev").disabled = $("prev").disabled;
-  $("lb-next").disabled = last;
   if (updateHash) history.replaceState(null, "", `#step-${step + 1}${shot ? "-" + (shot + 1) : ""}`);
-  if (lb.open) showLightbox();
   preloadNeighbors();
 }
 
@@ -886,21 +1037,30 @@ function move(d) {
   else { if (shot > 0) go(step, shot - 1, true); else if (step > 0) go(step - 1, STEPS[step - 1].shots.length - 1, true); }
 }
 
+/* Lightbox: shows one list of screens (the tour, or the screens of one feature) */
+let lbItems = [], lbIndex = 0;
 function showLightbox() {
-  const sh = current();
-  lbImg.src = `shots/${sh.f}.png`;
-  lbImg.alt = sh.h[lang];
-  $("lb-title").textContent = `${step + 1}. ${STEPS[step].t[lang]}: ${sh.h[lang]}`;
+  const it = lbItems[lbIndex];
+  lbImg.src = `shots/${it.f}.png`;
+  lbImg.alt = it.title();
+  $("lb-title").textContent = it.title();
+  $("lb-prev").disabled = lbIndex === 0;
+  $("lb-next").disabled = lbIndex === lbItems.length - 1;
 }
-
-screen.addEventListener("click", () => {
+function openLightbox(items, index) {
+  lbItems = items; lbIndex = index;
   lbBody.classList.toggle("fit", window.innerWidth < 1640);
   $("lb-fit").textContent = lbBody.classList.contains("fit") ? T[lang].actual : T[lang].fit;
   showLightbox(); lb.showModal();
+}
+const tourItems = () => STEPS.flatMap((st, si) => st.shots.map(sh => ({ f: sh.f, title: () => `${si + 1}. ${st.t[lang]}: ${sh.h[lang]}` })));
+screen.addEventListener("click", () => {
+  const flat = STEPS.slice(0, step).reduce((n, st) => n + st.shots.length, 0) + shot;
+  openLightbox(tourItems(), flat);
 });
 $("lb-close").addEventListener("click", () => lb.close());
-$("lb-prev").addEventListener("click", () => move(-1));
-$("lb-next").addEventListener("click", () => move(1));
+$("lb-prev").addEventListener("click", () => { if (lbIndex > 0) { lbIndex--; showLightbox(); } });
+$("lb-next").addEventListener("click", () => { if (lbIndex < lbItems.length - 1) { lbIndex++; showLightbox(); } });
 $("lb-fit").addEventListener("click", () => {
   lbBody.classList.toggle("fit");
   $("lb-fit").textContent = lbBody.classList.contains("fit") ? T[lang].actual : T[lang].fit;
@@ -911,7 +1071,12 @@ $("next").addEventListener("click", () => move(1));
 
 document.addEventListener("keydown", e => {
   if (e.target.closest("input, textarea")) return;
-  const tourVisible = lb.open || $("tour").getBoundingClientRect().top < innerHeight * .6 && $("tour").getBoundingClientRect().bottom > innerHeight * .3;
+  if (lb.open) {
+    if (e.key === "ArrowRight") { e.preventDefault(); $("lb-next").click(); }
+    if (e.key === "ArrowLeft") { e.preventDefault(); $("lb-prev").click(); }
+    return;
+  }
+  const tourVisible = $("tour").getBoundingClientRect().top < innerHeight * .6 && $("tour").getBoundingClientRect().bottom > innerHeight * .3;
   if (!tourVisible) return;
   if (e.key === "ArrowRight") { e.preventDefault(); move(1); }
   if (e.key === "ArrowLeft") { e.preventDefault(); move(-1); }
@@ -1117,7 +1282,8 @@ document.querySelectorAll("[data-hop]").forEach(b => b.addEventListener("click",
 readHash();
 applyLang();
 renderLab();
-renderHop();drawChart();
+renderHop();
+if (/^#(f-[\w-]+|features)$/.test(location.hash)) document.querySelector(location.hash)?.scrollIntoView();drawChart();
 addEventListener("hashchange", () => { readHash(); render(false); });
 const io = new IntersectionObserver(es => { if (es[0].isIntersecting) { playTrace(false); io.disconnect(); } }, { threshold: .4 });
 io.observe($("trace"));
