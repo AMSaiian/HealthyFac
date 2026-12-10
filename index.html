@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HealthyFac: predictive maintenance for industrial equipment</title>
+<meta name="description" content="HealthyFac reads equipment manuals, watches machine telemetry, and turns drift into planned work orders. A personal project by Artur.">
+<meta property="og:title" content="HealthyFac">
+<meta property="og:description" content="Reads the manual. Watches the machine. Plans the fix.">
+<meta property="og:image" content="shots/metric-chart.png">
+<link rel="icon" href="icon-48.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #E8ECEF;
+  --sheet: #FFFFFF;
+  --ink: #15202A;
+  --muted: #56636F;
+  --line: #C3CCD4;
+  --copper: #A3521C;
+  --copper-soft: #F3E2D5;
+  --warn: #D9801A;
+  --alarm: #C4392D;
+  --focus: #1F6FB2;
+  --wide: 125;
+  --pad: clamp(20px, 4vw, 56px);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Archivo", system-ui, sans-serif;
+  font-size: 17px;
+  line-height: 1.55;
+  font-variation-settings: "wdth" 100;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 2px; }
+img { display: block; max-width: 100%; height: auto; }
+.wrap { max-width: 1320px; margin: 0 auto; padding: 0 var(--pad); }
+
+/* Header */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 22px; padding-bottom: 22px; }
+.mark { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; letter-spacing: .01em; font-variation-settings: "wdth" var(--wide); text-decoration: none; }
+.mark img { width: 28px; height: 28px; }
+.top nav { display: flex; align-items: center; gap: 6px; }
+.lang { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; background: var(--sheet); }
+.lang button { border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; padding: 5px 12px; border-radius: 999px; cursor: pointer; color: var(--muted); }
+.lang button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.gh { font-size: 15px; font-weight: 600; text-decoration: none; padding: 8px 12px; }
+.gh:hover { text-decoration: underline; }
+
+/* Hero */
+.hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(28px, 4vw, 64px); align-items: start; padding-top: clamp(24px, 5vw, 72px); padding-bottom: clamp(48px, 7vw, 104px); }
+h1 {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: clamp(32px, 5.6vw, 84px);
+  overflow-wrap: break-word;
+  line-height: .98;
+  font-weight: 850;
+  letter-spacing: -.015em;
+  font-variation-settings: "wdth" var(--wide);
+}
+h1 span { display: block; }
+.lede { max-width: 34em; margin: 8px 0 32px; font-size: 19px; color: #2B3843; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; font: inherit; font-weight: 650; font-size: 16px; padding: 13px 20px; border-radius: 6px; border: 1px solid var(--ink); text-decoration: none; cursor: pointer; background: none; color: var(--ink); }
+.btn.primary { background: var(--copper); border-color: var(--copper); color: #fff; }
+.btn.primary:hover { background: #8A4415; }
+.btn:not(.primary):hover { background: var(--sheet); }
+
+/* Live trace */
+.trace { background: var(--sheet); border: 1px solid var(--line); border-radius: 10px; padding: 20px 22px 18px; }
+.trace-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 8px; }
+.trace-title { font-size: 14px; color: var(--muted); line-height: 1.35; }
+.trace-title strong { display: block; color: var(--ink); font-size: 16px; font-weight: 700; }
+.readout { text-align: right; font-variant-numeric: tabular-nums; }
+.readout b { display: block; font-size: 44px; line-height: 1; font-weight: 800; font-variation-settings: "wdth" var(--wide); transition: color .3s; }
+.readout small { font-size: 13px; color: var(--muted); }
+.trace.alarm .readout b { color: var(--warn); }
+.trace svg { width: 100%; height: auto; display: block; overflow: visible; }
+.trace .grid line { stroke: #E3E8EC; }
+.trace .axis text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+.trace .limit { stroke: var(--alarm); stroke-dasharray: 6 5; }
+.trace .limit-label { fill: var(--alarm); font-size: 11px; font-weight: 600; }
+.trace .line { fill: none; stroke: var(--copper); stroke-width: 2.2; stroke-linejoin: round; }
+.trace .band { fill: var(--copper-soft); opacity: 0; transition: opacity .5s; }
+.trace.alarm .band { opacity: 1; }
+.trace .dot { fill: var(--warn); stroke: #fff; stroke-width: 2; opacity: 0; }
+.trace.alarm .dot { opacity: 1; }
+.events { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; min-height: 92px; }
+.events li { display: flex; gap: 10px; align-items: baseline; font-size: 15px; opacity: 0; transform: translateY(4px); transition: opacity .35s, transform .35s; }
+.events li.on { opacity: 1; transform: none; }
+.events li i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--warn); transform: translateY(-1px); }
+.events li:nth-child(2) i { background: var(--copper); }
+.events li:nth-child(3) i { background: var(--ink); }
+.replay { margin-top: 10px; border: 0; background: none; font: inherit; font-size: 14px; color: var(--muted); text-decoration: underline; cursor: pointer; padding: 4px 0; }
+
+/* Tour */
+.tour { background: var(--sheet); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: clamp(48px, 7vw, 96px) 0; }
+h2 { margin: 0 0 12px; font-size: clamp(30px, 3.4vw, 46px); line-height: 1.05; font-weight: 800; letter-spacing: -.01em; font-variation-settings: "wdth" var(--wide); }
+.section-intro { max-width: 40em; margin: 0 0 clamp(28px, 4vw, 48px); color: #2B3843; }
+.tour-grid { display: grid; grid-template-columns: minmax(250px, 4fr) minmax(0, 9fr); gap: clamp(24px, 3vw, 48px); align-items: start; }
+.steps { list-style: none; margin: 0; padding: 0; counter-reset: step; position: sticky; top: 20px; }
+.steps li { counter-increment: step; }
+.steps button {
+  width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; cursor: pointer;
+  display: grid; grid-template-columns: 34px 1fr; gap: 4px 10px; padding: 12px 12px 12px 0; border-radius: 6px;
+  border-left: 3px solid transparent; padding-left: 12px;
+}
+.steps button::before { content: counter(step); grid-row: span 2; font-weight: 800; font-size: 22px; line-height: 1.1; color: #A4B0BA; font-variation-settings: "wdth" var(--wide); font-variant-numeric: tabular-nums; }
+.steps .t { font-weight: 700; font-size: 17px; line-height: 1.25; }
+.steps .s { font-size: 14px; color: var(--muted); line-height: 1.35; }
+.steps button:hover { background: var(--paper); }
+.steps button[aria-current="step"] { border-left-color: var(--copper); background: var(--copper-soft); }
+.steps button[aria-current="step"]::before { color: var(--copper); }
+
+.viewer { min-width: 0; }
+.screen { position: relative; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--paper); aspect-ratio: 16 / 9; cursor: zoom-in; padding: 0; width: 100%; display: block; }
+.screen img { width: 100%; height: 100%; object-fit: contain; transition: opacity .18s; }
+.screen.loading img { opacity: .35; }
+.zoom-hint { position: absolute; right: 12px; bottom: 12px; background: rgba(21, 32, 42, .82); color: #fff; font-size: 13px; padding: 6px 10px; border-radius: 4px; pointer-events: none; }
+.variants { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
+.variants button { font: inherit; font-size: 14px; font-weight: 600; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--sheet); cursor: pointer; color: var(--ink); }
+.variants button[aria-selected="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.caption { margin-top: 18px; max-width: 46em; }
+.caption h3 { margin: 0 0 6px; font-size: 22px; line-height: 1.2; font-weight: 750; font-variation-settings: "wdth" 112; }
+.caption p { margin: 0; color: #2B3843; }
+.pager { display: flex; justify-content: space-between; align-items: center; margin-top: 22px; gap: 12px; }
+.pager span { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pager .btn { padding: 9px 16px; font-size: 15px; }
+.note { font-size: 14px; color: var(--muted); margin-top: 26px; }
+
+/* Built */
+.built { padding: clamp(48px, 7vw, 96px) 0; }
+.built-grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(28px, 4vw, 64px); }
+table { width: 100%; border-collapse: collapse; font-size: 16px; }
+th, td { text-align: left; vertical-align: top; padding: 12px 12px 12px 0; border-top: 1px solid var(--line); }
+th { width: 9.5em; font-weight: 700; }
+td { color: #2B3843; }
+.stack h3 { margin: 0 0 12px; font-size: 18px; font-weight: 700; }
+.stack ul { margin: 0 0 28px; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px; }
+.stack li { background: var(--sheet); border: 1px solid var(--line); border-radius: 4px; padding: 5px 10px; font-size: 15px; }
+
+footer { border-top: 1px solid var(--line); padding: 28px 0 40px; font-size: 15px; color: var(--muted); }
+footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+
+/* Lightbox */
+dialog.lightbox { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: rgba(12, 18, 24, .94); color: #fff; }
+dialog.lightbox::backdrop { background: transparent; }
+.lb-bar { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 18px; background: rgba(12, 18, 24, .96); z-index: 1; }
+.lb-bar p { margin: 0; font-size: 15px; }
+.lb-bar .controls { display: flex; gap: 8px; }
+.lb-bar button { font: inherit; font-size: 14px; font-weight: 600; color: #fff; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .25); border-radius: 4px; padding: 7px 12px; cursor: pointer; }
+.lb-body { height: calc(100vh - 58px); overflow: auto; display: grid; place-items: center; padding: 16px; }
+.lb-body img { max-width: none; width: 1600px; height: auto; }
+.lb-body.fit img { width: auto; max-width: 100%; max-height: calc(100vh - 92px); }
+
+.hero > *, .tour-grid > *, .built-grid > * { min-width: 0; }
+table { align-self: start; }
+.btn:disabled, .lb-bar button:disabled { opacity: .35; cursor: default; }
+.btn:disabled:hover { background: none; }
+@media (max-width: 980px) {
+  .hero, .built-grid { grid-template-columns: 1fr; }
+  .tour-grid { grid-template-columns: 1fr; }
+  .steps { position: static; display: flex; overflow-x: auto; gap: 6px; padding-bottom: 6px; scroll-snap-type: x mandatory; }
+  .steps li { flex: 0 0 auto; scroll-snap-align: start; }
+  .steps button { width: auto; grid-template-columns: 26px auto; padding: 10px 14px 10px 10px; border-left: 0; border-bottom: 3px solid transparent; }
+  .steps button[aria-current="step"] { border-bottom-color: var(--copper); }
+  .steps .s { display: none; }
+  .steps button::before { grid-row: auto; font-size: 18px; }
+}
+@media (max-width: 560px) {
+  body { font-size: 16px; }
+  .readout b { font-size: 34px; }
+  .zoom-hint, .top .gh { display: none; }
+  .actions .btn { width: 100%; justify-content: center; }
+  th { width: 6.5em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+<header class="wrap top">
+  <a class="mark" href="#top" aria-label="HealthyFac home"><img src="icon-48.png" alt="" width="28" height="28">HealthyFac</a>
+  <nav>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-lang="uk" aria-pressed="false">УК</button>
+    </div>
+    <a class="gh" href="https://github.com/AMSaiian/HealthyFac" data-i18n="source">Source on GitHub</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="wrap hero">
+    <h1 data-i18n-html="headline"><span>Reads the manual.</span><span>Watches the machine.</span><span>Plans the fix.</span></h1>
+    <div>
+      <p class="lede" data-i18n="lede">HealthyFac connects industrial equipment with the people who maintain it. It learns each machine from its own documentation, watches its telemetry, and turns early drift into a planned work order before the machine stops.</p>
+      <div class="actions">
+        <a class="btn primary" href="#tour" data-i18n="cta-tour">Follow one pump through the system</a>
+        <a class="btn" href="#built" data-i18n="cta-built">See how it is built</a>
+      </div>
+    </div>
+
+    <figure class="trace" id="trace" aria-labelledby="trace-title" style="margin:0">
+      <div class="trace-head">
+        <div class="trace-title" id="trace-title">
+          <strong>Halvik EP 80-200</strong>
+          <span data-i18n="trace-metric">Bearing temperature, drive end</span>
+        </div>
+        <div class="readout" aria-live="off"><b id="readout">54.0</b><small>°C</small></div>
+      </div>
+      <svg id="chart" viewBox="0 0 640 260" role="img" aria-label="Bearing temperature starts to rise from 54 °C. HealthyFac opens a drift signal at 58 °C, long before the 90 °C alarm limit."></svg>
+      <ol class="events" id="events">
+        <li><i></i><span data-i18n="ev1">Drift signal opened at 58 °C, long before the 90 °C alarm</span></li>
+        <li><i></i><span data-i18n="ev2">Case opened: 4 drifting metrics go to the planner agent</span></li>
+        <li><i></i><span data-i18n="ev3">Draft proposed: “Inspect pump bearings, alignment, and lubrication”</span></li>
+      </ol>
+      <button class="replay" type="button" id="replay" data-i18n="replay">Replay</button>
+    </figure>
+  </section>
+
+  <section class="tour" id="tour" aria-labelledby="tour-title">
+    <div class="wrap">
+      <h2 id="tour-title" data-i18n="tour-title">One pump, from manual to shift plan</h2>
+      <p class="section-intro" data-i18n="tour-intro">These screens come from one recorded run: a centrifugal pump, its manual, and a simulated bearing that slowly overheats. Pick a step, or use the arrow keys.</p>
+      <div class="tour-grid">
+        <ol class="steps" id="steps" aria-label="Steps"></ol>
+        <div class="viewer">
+          <button class="screen" id="screen" type="button" aria-describedby="cap-title">
+            <img id="shot" src="shots/ingest-summary.png" width="1600" height="900" alt="">
+            <span class="zoom-hint" data-i18n="zoom">Click to view at full size</span>
+          </button>
+          <div class="variants" id="variants" role="tablist" aria-label="Screens of this step"></div>
+          <div class="caption">
+            <h3 id="cap-title"></h3>
+            <p id="cap-text"></p>
+          </div>
+          <div class="pager">
+            <button class="btn" type="button" id="prev" data-i18n="prev">Previous</button>
+            <span id="count"></span>
+            <button class="btn" type="button" id="next" data-i18n="next">Next</button>
+          </div>
+          <p class="note" data-i18n="ui-note">The screens show the Ukrainian interface. The app also ships in English, and each user picks a language.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="built" id="built" aria-labelledby="built-title">
+    <div class="wrap">
+      <h2 id="built-title" data-i18n="built-title">How it is built</h2>
+      <p class="section-intro" data-i18n="built-intro">Six .NET services behind one gateway. Each service owns its database and follows a strict layered Clean Architecture: Domain, Application, Infrastructure, Web.</p>
+      <div class="built-grid">
+        <table>
+          <tbody>
+            <tr><th>Gateway</th><td data-i18n="svc-gateway">The only public entry. Routing, rate limiting, the JWT check, and the realtime hub.</td></tr>
+            <tr><th>Core</th><td data-i18n="svc-core">Companies, staff, machines, work orders, and shifts.</td></tr>
+            <tr><th>Telemetry</th><td data-i18n="svc-telemetry">Metric and status definitions, operating phases, and the MQTT intake of machine messages.</td></tr>
+            <tr><th>Insights</th><td data-i18n="svc-insights">Document ingest, signal detection, the planner agent, and the chat.</td></tr>
+            <tr><th>Document</th><td data-i18n="svc-document">Company and machine files in blob storage.</td></tr>
+            <tr><th>Auth</th><td data-i18n="svc-auth">User provisioning, organizations, and roles through Keycloak.</td></tr>
+          </tbody>
+        </table>
+        <div class="stack">
+          <h3 data-i18n="stack-backend">Backend</h3>
+          <ul><li>.NET 10</li><li>PostgreSQL</li><li>pgvector</li><li>RabbitMQ + Rebus</li><li>Mosquitto (MQTT 5)</li><li>gRPC</li><li>YARP</li><li>Redis</li><li>Keycloak</li><li>Docling</li><li>Gemini</li></ul>
+          <h3 data-i18n="stack-frontend">Frontend</h3>
+          <ul><li>Angular 22</li><li>PrimeNG</li><li>Tailwind</li><li>SignalStore</li><li>ngx-translate</li></ul>
+          <h3 data-i18n="stack-practice">Practice</h3>
+          <ul><li data-i18n="p1">Transactional outbox and inbox</li><li data-i18n="p2">Token exchange per call</li><li data-i18n="p3">Architecture tests</li><li data-i18n="p4">OpenTelemetry</li></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span data-i18n="footer">HealthyFac is a personal project by Artur.</span>
+    <a href="https://github.com/AMSaiian/HealthyFac" data-i18n="source">Source on GitHub</a>
+  </div>
+</footer>
+
+<dialog class="lightbox" id="lightbox" aria-labelledby="lb-title">
+  <div class="lb-bar">
+    <p id="lb-title"></p>
+    <div class="controls">
+      <button type="button" id="lb-prev" data-i18n="prev">Previous</button>
+      <button type="button" id="lb-next" data-i18n="next">Next</button>
+      <button type="button" id="lb-fit" data-i18n="fit">Fit to screen</button>
+      <button type="button" id="lb-close" data-i18n="close">Close</button>
+    </div>
+  </div>
+  <div class="lb-body" id="lb-body"><img id="lb-img" alt="" width="1600" height="900"></div>
+</dialog>
+
+<script>
+const T = {
+  en: {
+    source: "Source on GitHub",
+    headline: "<span>Reads the manual.</span><span>Watches the machine.</span><span>Plans the fix.</span>",
+    lede: "HealthyFac connects industrial equipment with the people who maintain it. It learns each machine from its own documentation, watches its telemetry, and turns early drift into a planned work order before the machine stops.",
+    "cta-tour": "Follow one pump through the system",
+    "cta-built": "See how it is built",
+    "trace-metric": "Bearing temperature, drive end",
+    ev1: "Drift signal opened at 58 °C, long before the 90 °C alarm",
+    ev2: "Case opened: 4 drifting metrics go to the planner agent",
+    ev3: "Draft proposed: “Inspect pump bearings, alignment, and lubrication”",
+    replay: "Replay",
+    "tour-title": "One pump, from manual to shift plan",
+    "tour-intro": "These screens come from one recorded run: a centrifugal pump, its manual, and a simulated bearing that slowly overheats. Pick a step, or use the arrow keys.",
+    zoom: "Click to view at full size",
+    prev: "Previous", next: "Next", fit: "Fit to screen", actual: "Actual size", close: "Close",
+    of: "of",
+    "ui-note": "The screens show the Ukrainian interface. The app also ships in English, and each user picks a language.",
+    "built-title": "How it is built",
+    "built-intro": "Six .NET services behind one gateway. Each service owns its database and follows a strict layered Clean Architecture: Domain, Application, Infrastructure, Web.",
+    "svc-gateway": "The only public entry. Routing, rate limiting, the JWT check, and the realtime hub.",
+    "svc-core": "Companies, staff, machines, work orders, and shifts.",
+    "svc-telemetry": "Metric and status definitions, operating phases, and the MQTT intake of machine messages.",
+    "svc-insights": "Document ingest, signal detection, the planner agent, and the chat.",
+    "svc-document": "Company and machine files in blob storage.",
+    "svc-auth": "User provisioning, organizations, and roles through Keycloak.",
+    "stack-backend": "Backend", "stack-frontend": "Frontend", "stack-practice": "Practice",
+    p1: "Transactional outbox and inbox", p2: "Token exchange per call", p3: "Architecture tests", p4: "OpenTelemetry",
+    footer: "HealthyFac is a personal project by Artur."
+  },
+  uk: {
+    source: "Код на GitHub",
+    headline: "<span>Читає інструкцію.</span><span>Стежить за машиною.</span><span>Планує ремонт.</span>",
+    lede: "HealthyFac поєднує промислове обладнання з людьми, які його обслуговують. Система вивчає кожну машину з її документації, стежить за телеметрією і перетворює ранній дрейф на запланований наряд ще до зупинки машини.",
+    "cta-tour": "Пройти шлях одного насоса",
+    "cta-built": "Як це побудовано",
+    "trace-metric": "Температура підшипника, бік приводу",
+    ev1: "Сигнал дрейфу відкрито на 58 °C, задовго до тривоги на 90 °C",
+    ev2: "Випадок відкрито: 4 метрики з дрейфом передано агенту-планувальнику",
+    ev3: "Запропоновано чернетку: «Inspect pump bearings, alignment, and lubrication»",
+    replay: "Повторити",
+    "tour-title": "Один насос: від інструкції до плану зміни",
+    "tour-intro": "Ці екрани взято з одного записаного прогону: відцентровий насос, його інструкція і змодельований підшипник, який поступово перегрівається. Оберіть крок або гортайте стрілками.",
+    zoom: "Натисніть, щоб відкрити в повному розмірі",
+    prev: "Назад", next: "Далі", fit: "Вмістити в екран", actual: "Реальний розмір", close: "Закрити",
+    of: "з",
+    "ui-note": "На екранах український інтерфейс. Застосунок також має англійську мову, і кожен користувач обирає свою.",
+    "built-title": "Як це побудовано",
+    "built-intro": "Шість сервісів .NET за одним шлюзом. Кожен сервіс має власну базу даних і суворо розшаровану Clean Architecture: Domain, Application, Infrastructure, Web.",
+    "svc-gateway": "Єдина публічна точка входу. Маршрутизація, обмеження частоти, перевірка JWT і хаб реального часу.",
+    "svc-core": "Компанії, персонал, машини, наряди і зміни.",
+    "svc-telemetry": "Визначення метрик і статусів, фази роботи і прийом повідомлень машин через MQTT.",
+    "svc-insights": "Опрацювання документів, виявлення сигналів, агент-планувальник і чат.",
+    "svc-document": "Файли компанії і машин у blob-сховищі.",
+    "svc-auth": "Створення користувачів, організації і ролі через Keycloak.",
+    "stack-backend": "Бекенд", "stack-frontend": "Фронтенд", "stack-practice": "Практики",
+    p1: "Транзакційні outbox та inbox", p2: "Обмін токена для кожного виклику", p3: "Архітектурні тести", p4: "OpenTelemetry",
+    footer: "HealthyFac — особистий проєкт Артура."
+  }
+};
+
+const STEPS = [
+  { t: { en: "Read the manual", uk: "Прочитати інструкцію" },
+    s: { en: "Ingest turns a PDF into drafts", uk: "Документ стає чернетками" },
+    shots: [
+      { f: "ingest-summary", l: { en: "Ingest summary", uk: "Підсумок" },
+        h: { en: "The manual becomes 33 proposals", uk: "Інструкція стає 33 пропозиціями" },
+        p: { en: "Upload the manual of a new machine. Docling parses it, and Gemini extracts the machine, its metrics, statuses, and limits. Nothing changes until a person applies the drafts.", uk: "Завантажте інструкцію нової машини. Docling розбирає її, а Gemini видобуває машину, її метрики, статуси і межі. Нічого не змінюється, доки людина не застосує чернетки." } },
+      { f: "ingest-summary-kinds", l: { en: "By kind", uk: "За видом" },
+        h: { en: "Review by kind", uk: "Перегляд за видом" },
+        p: { en: "Filter the proposals by kind and status, select some, and apply or reject them together.", uk: "Фільтруйте пропозиції за видом і статусом, виберіть кілька і застосуйте або відхиліть їх разом." } }
+    ] },
+  { t: { en: "Describe the machine", uk: "Описати машину" },
+    s: { en: "Metrics, units, phases, limits", uk: "Метрики, одиниці, фази, межі" },
+    shots: [
+      { f: "metrics-editor", l: { en: "Metrics", uk: "Метрики" },
+        h: { en: "Every metric has a key and a unit", uk: "Кожна метрика має ключ і одиницю" },
+        p: { en: "The metric key is what the equipment gateway sends. The description keeps the limits from the manual: normal up to 80 °C, alarm above 90 °C, trip above 100 °C.", uk: "Ключ метрики — те, що надсилає шлюз обладнання. Опис зберігає межі з інструкції: норма до 80 °C, тривога понад 90 °C, вимкнення понад 100 °C." } },
+      { f: "phase-editor", l: { en: "Phases", uk: "Фази" },
+        h: { en: "Operating phases", uk: "Фази роботи" },
+        p: { en: "A compressor under load and a compressor on standby need different limits. Phases are ordered, and the first phase that matches applies.", uk: "Компресор під навантаженням і компресор у резерві потребують різних меж. Фази впорядковані, і діє перша, що збігається." } },
+      { f: "phase-editor-limits", l: { en: "Limits", uk: "Межі" },
+        h: { en: "Conditions and limits per phase", uk: "Умови і межі для фази" },
+        p: { en: "A phase matches when its conditions are true, here the compressor state. The editor warns when drift of a metric is hidden inside a phase.", uk: "Фаза збігається, коли її умови істинні, тут стан компресора. Редактор попереджає, коли дрейф метрики ховається всередині фази." } }
+    ] },
+  { t: { en: "Watch it run", uk: "Стежити за роботою" },
+    s: { en: "Telemetry over MQTT", uk: "Телеметрія через MQTT" },
+    shots: [
+      { f: "metric-chart", l: { en: "Chart", uk: "Графік" },
+        h: { en: "Live metrics with alarm lines", uk: "Метрики наживо з лініями тривоги" },
+        p: { en: "Each machine publishes through its gateway ID. The chart shows the average, the range, the alarm limits, and the time ranges with open signals.", uk: "Кожна машина публікує дані через свій ID шлюзу. Графік показує середнє, діапазон, межі тривоги і проміжки з відкритими сигналами." } },
+      { f: "equipment", l: { en: "Equipment", uk: "Обладнання" },
+        h: { en: "The equipment registry", uk: "Реєстр обладнання" },
+        p: { en: "Every machine has its state, expected start, and gateway ID. The row menu leads to metrics, dashboards, phases, statuses, drafts, and files.", uk: "Кожна машина має стан, очікуваний запуск і ID шлюзу. Меню рядка веде до метрик, дашбордів, фаз, статусів, чернеток і файлів." } },
+      { f: "equipment-details", l: { en: "Details", uk: "Деталі" },
+        h: { en: "Machine details", uk: "Деталі машини" },
+        p: { en: "The description comes from the manual: an 18.5 kW end-suction pump for process cooling water.", uk: "Опис взято з інструкції: консольний насос 18,5 кВт для технологічної охолоджувальної води." } }
+    ] },
+  { t: { en: "Catch the drift", uk: "Помітити дрейф" },
+    s: { en: "Signals before a breakdown", uk: "Сигнали до поломки" },
+    shots: [
+      { f: "case-signals", l: { en: "Drift", uk: "Дрейф" },
+        h: { en: "Drift is caught below the limit", uk: "Дрейф помічено нижче межі" },
+        p: { en: "Four metrics move away from their baseline at once. No limit is crossed yet, but each one opens a warning signal.", uk: "Чотири метрики одночасно відходять від базового рівня. Жодну межу ще не перетнуто, але кожна відкриває сигнал-попередження." } },
+      { f: "threshold-chart", l: { en: "Without drift rule", uk: "Без правила дрейфу" },
+        h: { en: "Compare: a plain limit", uk: "Порівняння: лише межа" },
+        p: { en: "In the control run, only the limit check runs. The bearing heats for 15 minutes, and the first signal arrives at 90 °C.", uk: "У контрольному прогоні працює лише перевірка меж. Підшипник гріється 15 хвилин, і перший сигнал з’являється на 90 °C." } },
+      { f: "threshold-signals", l: { en: "Limit signals", uk: "Сигнали меж" },
+        h: { en: "Limit signals arrive late", uk: "Сигнали меж приходять пізно" },
+        p: { en: "The limit signals open only after vibration and bearing temperature cross their limits.", uk: "Сигнали меж відкриваються лише після того, як вібрація і температура підшипника перетнуть свої межі." } }
+    ] },
+  { t: { en: "Let the agent reason", uk: "Дати агенту подумати" },
+    s: { en: "A case with a written reason", uk: "Випадок із поясненням" },
+    shots: [
+      { f: "case-summary", l: { en: "Summary", uk: "Підсумок" },
+        h: { en: "The planner explains its decision", uk: "Планувальник пояснює рішення" },
+        p: { en: "The agent reads the open signals, the open work orders, and the manual. It finds that the four drifts point to one bearing problem and proposes one inspection.", uk: "Агент читає відкриті сигнали, відкриті наряди та інструкцію. Він бачить, що чотири дрейфи вказують на одну проблему з підшипником, і пропонує один огляд." } },
+      { f: "case-ai-log", l: { en: "AI log", uk: "Журнал ШІ" },
+        h: { en: "Every tool call is logged", uk: "Кожен виклик інструмента записано" },
+        p: { en: "The log shows each step of the agent, its result, its duration, the model, and the token count. The agent can only propose, never apply.", uk: "Журнал показує кожен крок агента, результат, тривалість, модель і кількість токенів. Агент може лише пропонувати, але не застосовувати." } }
+    ] },
+  { t: { en: "Approve the work order", uk: "Затвердити наряд" },
+    s: { en: "A person has the last word", uk: "Останнє слово за людиною" },
+    shots: [
+      { f: "work-order-drafts", l: { en: "Drafts", uk: "Чернетки" },
+        h: { en: "Proposed work orders", uk: "Запропоновані наряди" },
+        p: { en: "Every proposal has a priority, a category, an estimate, and a link back to its case.", uk: "Кожна пропозиція має пріоритет, категорію, оцінку і посилання на свій випадок." } },
+      { f: "work-order-draft", l: { en: "Edit", uk: "Редагування" },
+        h: { en: "Edit, then create", uk: "Відредагуйте і створіть" },
+        p: { en: "The description quotes the manual: sections 7.1 and 10, alignment tolerance 0.05 mm. The supervisor edits what they need and saves the work order.", uk: "Опис цитує інструкцію: розділи 7.1 і 10, допуск співвісності 0,05 мм. Керівник змінює потрібне і зберігає наряд." } }
+    ] },
+  { t: { en: "Plan the shift", uk: "Спланувати зміну" },
+    s: { en: "A timeline per technician", uk: "Розклад для кожного техніка" },
+    shots: [
+      { f: "schedule", l: { en: "Backlog", uk: "Беклог" },
+        h: { en: "The schedule and its backlog", uk: "Розклад і беклог" },
+        p: { en: "Each technician has a week template of shifts. Work orders without a slot wait in the backlog.", uk: "Кожен технік має тижневий шаблон змін. Наряди без часу чекають у беклозі." } },
+      { f: "schedule-planned", l: { en: "Planned", uk: "Заплановано" },
+        h: { en: "Drag, then apply", uk: "Перетягніть і застосуйте" },
+        p: { en: "Drag a work order onto a technician. Changes queue up until you apply them together.", uk: "Перетягніть наряд на техніка. Зміни стають у чергу, доки ви не застосуєте їх разом." } }
+    ] },
+  { t: { en: "Ask the manual", uk: "Запитати інструкцію" },
+    s: { en: "Chat with the current state", uk: "Чат зі станом системи" },
+    shots: [
+      { f: "chat", l: { en: "Chat", uk: "Чат" },
+        h: { en: "A chat beside every page", uk: "Чат поруч із кожною сторінкою" },
+        p: { en: "Ask about your machines in plain language. The chat acts with your own permissions, never more.", uk: "Запитуйте про свої машини звичайною мовою. Чат діє з вашими правами, не більше." } },
+      { f: "chat-answer", l: { en: "Answer", uk: "Відповідь" },
+        h: { en: "Answers from the documentation", uk: "Відповіді з документації" },
+        p: { en: "“What bearing temperature is allowed?” The answer comes from the ingested manual of that pump.", uk: "«Яка допустима температура підшипника?» Відповідь бере дані з опрацьованої інструкції цього насоса." } }
+    ] }
+];
+
+const urlLang = new URLSearchParams(location.search).get("lang");
+let lang = (T[urlLang] && urlLang) || localStorage.getItem("hf-lang") || ((navigator.language || "").toLowerCase().startsWith("uk") ? "uk" : "en");
+let step = 0, shot = 0;
+
+const $ = id => document.getElementById(id);
+const stepsEl = $("steps"), variantsEl = $("variants"), img = $("shot"), screen = $("screen");
+const lb = $("lightbox"), lbImg = $("lb-img"), lbBody = $("lb-body");
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i18n]").forEach(el => { const v = T[lang][el.dataset.i18n]; if (v) el.textContent = v; });
+  document.querySelectorAll("[data-i18n-html]").forEach(el => { el.innerHTML = T[lang][el.dataset.i18nHtml]; });
+  document.querySelectorAll("[data-lang]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
+  $("lb-fit").textContent = lbBody.classList.contains("fit") ? T[lang].actual : T[lang].fit;
+  renderSteps();
+  render(false);
+}
+
+function renderSteps() {
+  stepsEl.innerHTML = "";
+  STEPS.forEach((st, i) => {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.innerHTML = `<span class="t"></span><span class="s"></span>`;
+    b.querySelector(".t").textContent = st.t[lang];
+    b.querySelector(".s").textContent = st.s[lang];
+    if (i === step) b.setAttribute("aria-current", "step");
+    b.addEventListener("click", () => go(i, 0, true));
+    li.appendChild(b);
+    stepsEl.appendChild(li);
+  });
+}
+
+function current() { return STEPS[step].shots[shot]; }
+
+function render(updateHash) {
+  const st = STEPS[step], sh = current();
+  stepsEl.querySelectorAll("button").forEach((b, i) => i === step ? b.setAttribute("aria-current", "step") : b.removeAttribute("aria-current"));
+  const active = stepsEl.children[step];
+  if (active && window.matchMedia("(max-width: 980px)").matches) active.scrollIntoView({ block: "nearest", inline: "nearest" });
+
+  variantsEl.innerHTML = "";
+  st.shots.forEach((v, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", String(i === shot));
+    b.textContent = v.l[lang];
+    b.addEventListener("click", () => go(step, i, true));
+    variantsEl.appendChild(b);
+  });
+
+  const src = `shots/${sh.f}.png`;
+  if (!img.src.endsWith(src)) {
+    screen.classList.add("loading");
+    const next = new Image();
+    next.onload = () => { img.src = src; screen.classList.remove("loading"); };
+    next.src = src;
+  }
+  img.alt = sh.h[lang];
+  $("cap-title").textContent = sh.h[lang];
+  $("cap-text").textContent = sh.p[lang];
+  $("count").textContent = `${step + 1} ${T[lang].of} ${STEPS.length}`;
+  $("prev").disabled = step === 0 && shot === 0;
+  const last = step === STEPS.length - 1 && shot === st.shots.length - 1;
+  $("next").disabled = last;
+  $("lb-prev").disabled = $("prev").disabled;
+  $("lb-next").disabled = last;
+  if (updateHash) history.replaceState(null, "", `#step-${step + 1}${shot ? "-" + (shot + 1) : ""}`);
+  if (lb.open) showLightbox();
+  preloadNeighbors();
+}
+
+function preloadNeighbors() {
+  const n = STEPS[step + 1];
+  [...STEPS[step].shots, ...(n ? n.shots : [])].forEach(s => { const i = new Image(); i.src = `shots/${s.f}.png`; });
+}
+
+function go(s, v, hash) { step = s; shot = v; render(hash); }
+function move(d) {
+  const n = STEPS[step].shots.length;
+  if (d > 0) { if (shot < n - 1) go(step, shot + 1, true); else if (step < STEPS.length - 1) go(step + 1, 0, true); }
+  else { if (shot > 0) go(step, shot - 1, true); else if (step > 0) go(step - 1, STEPS[step - 1].shots.length - 1, true); }
+}
+
+function showLightbox() {
+  const sh = current();
+  lbImg.src = `shots/${sh.f}.png`;
+  lbImg.alt = sh.h[lang];
+  $("lb-title").textContent = `${step + 1}. ${STEPS[step].t[lang]}: ${sh.h[lang]}`;
+}
+
+screen.addEventListener("click", () => {
+  lbBody.classList.toggle("fit", window.innerWidth < 1640);
+  $("lb-fit").textContent = lbBody.classList.contains("fit") ? T[lang].actual : T[lang].fit;
+  showLightbox(); lb.showModal();
+});
+$("lb-close").addEventListener("click", () => lb.close());
+$("lb-prev").addEventListener("click", () => move(-1));
+$("lb-next").addEventListener("click", () => move(1));
+$("lb-fit").addEventListener("click", () => {
+  lbBody.classList.toggle("fit");
+  $("lb-fit").textContent = lbBody.classList.contains("fit") ? T[lang].actual : T[lang].fit;
+});
+lbBody.addEventListener("click", e => { if (e.target === lbBody) lb.close(); });
+$("prev").addEventListener("click", () => move(-1));
+$("next").addEventListener("click", () => move(1));
+
+document.addEventListener("keydown", e => {
+  if (e.target.closest("input, textarea")) return;
+  const tourVisible = lb.open || $("tour").getBoundingClientRect().top < innerHeight * .6 && $("tour").getBoundingClientRect().bottom > innerHeight * .3;
+  if (!tourVisible) return;
+  if (e.key === "ArrowRight") { e.preventDefault(); move(1); }
+  if (e.key === "ArrowLeft") { e.preventDefault(); move(-1); }
+});
+
+document.querySelectorAll("[data-lang]").forEach(b => b.addEventListener("click", () => {
+  lang = b.dataset.lang; localStorage.setItem("hf-lang", lang); applyLang(); playTrace(true);
+}));
+
+function readHash() {
+  const m = location.hash.match(/^#step-(\d+)(?:-(\d+))?$/);
+  if (!m) return;
+  const s = Math.min(Math.max(+m[1] - 1, 0), STEPS.length - 1);
+  const v = Math.min(Math.max((+m[2] || 1) - 1, 0), STEPS[s].shots.length - 1);
+  step = s; shot = v;
+}
+
+/* Hero trace: one orchestrated moment */
+const W = 640, H = 260, L = 34, R = 8, TOP = 10, B = 26, MIN = 50, MAX = 100;
+const N = 240, START = 120, ALARM = 90;
+const x = i => L + (i / (N - 1)) * (W - L - R);
+const y = v => TOP + (1 - (v - MIN) / (MAX - MIN)) * (H - TOP - B);
+const data = (() => {
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  return Array.from({ length: N }, (_, i) => {
+    const base = i < START ? 54 : 54 + Math.pow((i - START) / (N - 1 - START), 1.15) * 38.5;
+    return base + (rnd() - .5) * .9;
+  });
+})();
+const DRIFT = 58;
+const crossAt = data.findIndex((v, i) => i > START + 8 && v > DRIFT);
+
+function drawChart() {
+  const svg = $("chart");
+  let g = `<g class="grid">`;
+  for (let v = 50; v <= 100; v += 10) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/>`;
+  g += `</g><g class="axis">`;
+  for (let v = 50; v <= 100; v += 10) g += `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  g += `<text x="${L}" y="${H - 6}">−30 min</text><text x="${W - R}" y="${H - 6}" text-anchor="end">now</text></g>`;
+  g += `<rect class="band" x="${x(crossAt)}" y="${TOP}" width="${W - R - x(crossAt)}" height="${H - TOP - B}"/>`;
+  g += `<line class="limit" x1="${L}" x2="${W - R}" y1="${y(ALARM)}" y2="${y(ALARM)}"/>`;
+  g += `<text class="limit-label" x="${L + 6}" y="${y(ALARM) - 6}">alarm 90 °C</text>`;
+  g += `<line class="limit" x1="${L}" x2="${W - R}" y1="${y(100)}" y2="${y(100)}" style="opacity:.5"/>`;
+  g += `<text class="limit-label" x="${L + 6}" y="${y(100) + 14}" style="opacity:.7">trip 100 °C</text>`;
+  const d = data.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
+  g += `<path class="line" id="line" d="${d}"/>`;
+  g += `<circle class="dot" cx="${x(crossAt)}" cy="${y(data[crossAt])}" r="5"/>`;
+  svg.innerHTML = g;
+}
+
+let raf = 0, timers = [];
+function playTrace(instant) {
+  cancelAnimationFrame(raf); timers.forEach(clearTimeout); timers = [];
+  const trace = $("trace"), line = $("line"), out = $("readout"), evs = [...$("events").children];
+  const len = line.getTotalLength();
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const finish = () => {
+    line.style.strokeDasharray = "none"; line.style.strokeDashoffset = 0;
+    out.textContent = data[N - 1].toFixed(1); trace.classList.add("alarm"); evs.forEach(e => e.classList.add("on"));
+  };
+  if (reduce || instant) { finish(); return; }
+  trace.classList.remove("alarm"); evs.forEach(e => e.classList.remove("on"));
+  line.style.strokeDasharray = len; line.style.strokeDashoffset = len;
+  const dur = 5200; let t0 = 0, alarmed = false;
+  const frame = t => {
+    if (!t0) t0 = t;
+    const p = Math.min((t - t0) / dur, 1);
+    line.style.strokeDashoffset = len * (1 - p);
+    const i = Math.min(Math.round(p * (N - 1)), N - 1);
+    out.textContent = data[i].toFixed(1);
+    if (!alarmed && i >= crossAt) {
+      alarmed = true; trace.classList.add("alarm");
+      evs.forEach((e, k) => timers.push(setTimeout(() => e.classList.add("on"), k * 650)));
+    }
+    if (p < 1) raf = requestAnimationFrame(frame);
+  };
+  raf = requestAnimationFrame(frame);
+}
+$("replay").addEventListener("click", () => playTrace(false));
+
+readHash();
+applyLang();drawChart();
+addEventListener("hashchange", () => { readHash(); render(false); });
+const io = new IntersectionObserver(es => { if (es[0].isIntersecting) { playTrace(false); io.disconnect(); } }, { threshold: .4 });
+io.observe($("trace"));
+</script>
+</body>
+</html>
