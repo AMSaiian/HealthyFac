@@ -144,7 +144,10 @@ Read a full file only for a reference that points outside these parts.
 - Checkpoint review: on a `checkpoint <x>` message, review `git diff <base tree>
   <checkpoint tree>` for the design, the rules, and the plan. Run no tests. Add the
   findings to `## Open` with `Status: NEW (checkpoint <x>)`, each [CODE], [SPEC], or [MANUAL]. Do not
-  change the verdict, and do not run `check-review-routing.ps1`.
+  change the verdict, and do not run `check-review-routing.ps1`. When review.md is missing, names an
+  older cycle, or holds a `Scope:` line, start it with `Cycle: C`, `Round: 0`, and `Reviewed tree:
+  <checkpoint tree>`, without a `Scope:` line: `Round: 0` tells `next-review.ps1` that round 1 of the
+  cycle has not run. Otherwise keep the header lines.
 - Final review: when the cycle had checkpoints, also review `git diff <last checkpoint
   tree>` for the steps after the last checkpoint. The checks of the whole cycle stay.
 - A test that fails in `baseline.md` is known. Report it only when a step should fix it.

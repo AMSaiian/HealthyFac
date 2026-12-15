@@ -226,7 +226,7 @@ contact: they never message each other, and I talk only to you.
   **Routing** sends to it. The delta reviewer (`.claude/agents/reviewer-delta.md`, Sonnet) takes the
   other later rounds of a cycle, with the task `review cycle C, delta`. It reviews only the change since
   the last reviewed tree, and writes its doubts as observations; `reviewer full-close` sends the cycle
-  back to the full reviewer.
+  back to the full reviewer. `.claude/next-review.ps1` chooses the reviewer of each round (**Routing**).
 - **A new reviewer per task:** start each reviewer task with the Agent tool (`subagent_type`
   `reviewer` or `reviewer-delta`). Never resume a reviewer with `SendMessage`, and never write it into agents.md.
   A review run takes minutes, and the pauses between tasks outlive its 5-minute prompt cache:
@@ -267,7 +267,7 @@ contact: they never message each other, and I talk only to you.
 
 | First line | Action |
 |---|---|
-| executor `READY FOR REVIEW` (also `... browser waiting`) | Round 1 of the cycle (no review.md, or its `Cycle:` line differs from plan.md): reviewer `review cycle C` (the `Cycle:` line of plan.md). A later round: delta reviewer `review cycle C, delta`. A second line with commits: tell me the SHAs. |
+| executor `READY FOR REVIEW` (also `... browser waiting`) | Run `pwsh .claude/next-review.ps1 <feature folder>` (add `-Revised` when **Revisions** changed or added steps of the open cycle since the last round) and follow its line: `full ...`: reviewer `review cycle C` (the `Cycle:` line of plan.md); `delta ...`: delta reviewer `review cycle C, delta`; `skip unchanged-tree`: no review, tell me in one line and route the last report again; `wait open-findings`: no review, settle the findings first (**Revisions**, **Manual Steps**). Never choose the reviewer yourself. A second line with commits: tell me the SHAs. |
 | executor message `CHECKPOINT <x>: tree <t>, base <b>` | Reviewer: `checkpoint <x>: base tree <b>, checkpoint tree <t>`. |
 | reviewer `CHECKPOINT <x>` | [CODE] findings: executor `checkpoint findings - read review.md`. [SPEC] findings: **Revisions**. [MANUAL] findings: **Manual Steps**. No [CODE] finding while the executor waits on the checkpoint: executor `continue`. |
 | executor message `MANUAL: Step <N>` | **Manual Steps**, at once. |
