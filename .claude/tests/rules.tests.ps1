@@ -145,6 +145,22 @@ Describe 'rules.tests.ps1' {
     }
   }
 
+  Context 'the research helper' {
+    BeforeAll {
+      $script:ScoutText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/agents/code-scout.md')
+      $script:Settings = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/settings.json') | ConvertFrom-Json
+    }
+    It 'code-scout.md runs on Sonnet with read-only tools only' {
+      $script:ScoutText | Should-MatchString '(?m)^model: sonnet\s*$'
+      $tools = [regex]::Match($script:ScoutText, '(?m)^tools:\s*(.+)$').Groups[1].Value
+      $tools | Should-MatchString '\bRead\b'
+      $tools -match '\b(Edit|Write|NotebookEdit|Agent)\b' | Should-BeFalse
+    }
+    It 'settings.json denies the built-in Explore agent' {
+      @($script:Settings.permissions.deny) -contains 'Agent(Explore)' | Should-BeTrue
+    }
+  }
+
   Context 'the delta reviewer prompt' {
     BeforeAll {
       function Get-FrontmatterHooks([string] $Text) {

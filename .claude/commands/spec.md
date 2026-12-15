@@ -33,6 +33,18 @@ Without a start point the reply is "Spec writer for <feature-name> ready on <bra
 
 ## Research
 - Read the relevant code, existing patterns, conventions and constraints first.
+- Look yourself only for exact text that you cite or change in spec.md or plan.md, and for one
+  quick search. A question that needs several files (how X works, where Y is used, what a
+  version supports) goes to a new `code-scout` (`.claude/agents/code-scout.md`, Sonnet) with
+  the question and what you know. Run independent questions in parallel. Every line that you
+  read yourself stays in the context of this session for every later call; a scout returns
+  only its answer.
+- Write each scout answer that the plan needs into `research.md` of the feature folder at
+  once, so the facts survive a `/compact`. Resume a scout only for a follow-up on the same
+  question within 5 minutes (its cache); else start a new one.
+- For each `Risk: high` step, check its facts with a scout before the **Plan Review**: the
+  package versions and their compatibility, the startup and dependency injection behavior,
+  the deploy order.
 - Use the web for official docs of the exact versions in the repo, and for known issues
   of any new dependency.
 - If we discussed this task earlier in this session, treat the decisions we made as settled.
@@ -239,9 +251,9 @@ contact: they never message each other, and I talk only to you.
   - To stop a running agent (my request, or a run that goes wrong), use `TaskStop` with its
     ID. The executor stays resumable after its run exits: its next task goes by `SendMessage`
     as usual. A stopped reviewer task starts again as a new reviewer.
-  - Research helpers are not roles: never write them into agents.md. Explore and Plan can
-    finish without an ID, so use them only for one-shot searches. For research that you
-    continue later, use `general-purpose` and resume it by its ID.
+  - Research helpers are not roles: never write them into agents.md. The research helper is
+    `code-scout` (**Research**). The built-in Explore is denied in `.claude/settings.json`: it
+    runs on the model of this session and reads no CLAUDE.md.
 - **Tasks:** each message starts with `Feature <feature-name>, folder <absolute feature folder
   path>, worktree <worktree path>:`, then exactly one task:
   - Executor: `start a run` · `review cycle C, round R requests code fixes - start a run` ·
