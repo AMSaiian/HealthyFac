@@ -193,6 +193,11 @@ Describe 'rules.tests.ps1' {
       $tools | Should-MatchString '\bRead\b'
       $tools -match '\b(Edit|Write|NotebookEdit|Agent)\b' | Should-BeFalse
     }
+    It 'the code-scout description says when to use it and takes the questions of one topic' {
+      $description = [regex]::Match($script:ScoutText, '(?m)^description:\s*(.+)$').Groups[1].Value
+      $description | Should-MatchString 'Use it for any question'
+      $description | Should-MatchString 'numbered list'
+    }
     It 'settings.json denies the built-in Explore agent' {
       @($script:Settings.permissions.deny) -contains 'Agent(Explore)' | Should-BeTrue
     }

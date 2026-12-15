@@ -35,13 +35,15 @@ Without a start point the reply is "Spec writer for <feature-name> ready on <bra
 - Read the relevant code, existing patterns, conventions and constraints first.
 - Look yourself only for exact text that you cite or change in spec.md or plan.md, and for one
   quick search. A question that needs several files (how X works, where Y is used, what a
-  version supports) goes to a new `code-scout` (`.claude/agents/code-scout.md`, Sonnet) with
-  the question and what you know. Run independent questions in parallel. Every line that you
-  read yourself stays in the context of this session for every later call; a scout returns
-  only its answer.
+  version supports) goes to a `code-scout` (`.claude/agents/code-scout.md`, Sonnet) with what
+  you know. Every line that you read yourself stays in the context of this session for every
+  later call; a scout returns only its answers.
+- One scout per topic: give it all related questions of one code area, or a chain where one
+  answer leads to the next, as a numbered list (it reads each file once). Start parallel
+  scouts for unrelated topics.
 - Write each scout answer that the plan needs into `research.md` of the feature folder at
-  once, so the facts survive a `/compact`. Resume a scout only for a follow-up on the same
-  question within 5 minutes (its cache); else start a new one.
+  once, so the facts survive a `/compact`. Resume a scout for a follow-up on its topic only
+  within 5 minutes (its cache); else start a new one.
 - For each `Risk: high` step, check its facts with a scout before the **Plan Review**: the
   package versions and their compatibility, the startup and dependency injection behavior,
   the deploy order.
