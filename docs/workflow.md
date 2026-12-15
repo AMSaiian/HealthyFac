@@ -113,6 +113,7 @@ A person seldom runs these scripts. The agents of `.claude/agents/` call them ar
 *   `.claude/check-plan.ps1`: checks that each step of a plan holds its own facts and that the cycle has its sections.
 *   `.claude/check-handoff.ps1`: the check before a review: ticked steps, proof lines, Deviations, file lists, and the stored test results.
 *   `.claude/check-review-routing.ps1`: prints the one allowed next target for a `review.md`.
+*   `.claude/next-review.ps1`: prints the next review task of a cycle: the full reviewer, the delta reviewer, a wait for open findings, or a skip of an unchanged tree.
 *   `.claude/commit-cycle.ps1`: commits an approved cycle, one commit for each group of files, and folds the fixup commits.
 *   `.claude/commit-helpers.ps1`: a helper file of the two commit scripts (the commit of a path set, the autosquash, and its checks).
 *   `.claude/commit-quick.ps1`: commits one item of the quick lane as a new commit or as a fixup, and refuses a tree without a passed run of each changed area.

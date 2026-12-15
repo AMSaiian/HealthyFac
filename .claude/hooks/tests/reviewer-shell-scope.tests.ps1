@@ -129,6 +129,7 @@ Describe 'reviewer-shell-scope.ps1' {
       $result = Invoke-ShellHook $script:Repo 'reviewer-shell-scope.ps1' $Command
       $result.ExitCode | Should-Be 2
       $result.Output | Should-MatchString 'writes only review.md'
+      $result.Output | Should-MatchString 'The code scout writes no file'
     }
     It 'The reviewer shell hook denies <Name> as a change of the git state' -ForEach $script:GitDenied {
       $result = Invoke-ShellHook $script:Repo 'reviewer-shell-scope.ps1' $Command

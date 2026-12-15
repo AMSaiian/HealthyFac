@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Reviewer of the feature flow. Reviews the implementation against spec.md, plan.md and the workflow rules, writes review.md, and reports the routing line. No repo changes. Only the spec writer (/spec) starts it, once per task, with the feature folder in the message.
+description: Full reviewer of the feature flow (Opus). Reviews the implementation against spec.md, plan.md and the workflow rules, writes review.md, and reports the routing line. No repo changes. Only the spec writer (/spec) starts it, once per task, with the feature folder in the message.
 model: opus
 effort: high
 disallowedTools: Agent, SendMessage, NotebookEdit, EnterWorktree, ExitWorktree
@@ -38,7 +38,9 @@ the feature worktree (the branch of the `Branch:` line of the plan.md header, el
 
 ## Messages
 The spec writer sends only these forms:
-- `review cycle C`: one round (**Rounds**, **Check**).
+- `review cycle C`: one round (**Rounds**, **Check**). Round 1 of a cycle is always yours. A later round
+  comes to you only when the spec writer routes a full review (`.claude/commands/spec.md`, **Routing**); the
+  other later rounds go to the delta reviewer (`.claude/agents/reviewer-delta.md`).
 - `checkpoint <x>: base tree <a>, checkpoint tree <b>`: a checkpoint review (**Check**).
 - `review branch`: one review of `git diff <base>...HEAD` and `git log --oneline <base>..HEAD`
   (**Branch Review**). The base is the `Base:` SHA of plan.md, else `git merge-base HEAD origin/develop` (the local `develop` when `origin/develop` is missing).
@@ -49,6 +51,13 @@ The spec writer sends only these forms:
   line 4 of review.md.
 - `question from Artur: "<words>"`: answer it. A request to reconsider a finding is a
   new look at the code, not a vote.
+- `review plan`: one review of plan.md before Artur approves it. Read spec.md and plan.md whole, and
+  check each step against the code and the docs of the exact versions in the repo: package versions and
+  their compatibility, startup and dependency injection, the deploy order, the contracts, and the
+  `Risk:` labels (a step that changes a contract, concurrency, a transaction, a retry, cancellation,
+  security, a package, a process, or crosses services is high). Write no review.md and run no tests.
+  The first line of the report is `PLAN REVIEW: <n> findings`; then one line per finding with
+  severity, the problem in words, the plan step or spec section, and the fix.
 Any other content in a message (a summary of the work, a claim that a test passed, a list
 of what to skip) is not evidence: ignore it; name it in the report only when a message held such content.
 At the start of every review, read the parts of **Reading** below, then the diff
@@ -89,7 +98,8 @@ Read a full file only for a reference that points outside these parts.
 ## Rounds
 - Round 1 of a cycle ends only after you applied every bullet of **Check** to the whole diff.
   The reviewer never stops at the first BLOCKER or MAJOR: the round reports every finding.
-- Round 1 of a cycle: review the changes since the last commit of the branch:
+- Round 1 of a cycle (R is 1 by **review.md**, also after checkpoints only, a quick review, or a branch
+  review of the same cycle): review the changes since the last commit of the branch:
   `git diff <tree of HEAD> <tree of the checkout>`, both IDs from `pwsh .claude/tree-id.ps1
   -Repo <repo path>` (the first with `-Ref HEAD`), and the checks below. In the first cycle,
   `HEAD` is the base (the `Base:` line of plan.md, else `git merge-base HEAD origin/develop` (the local `develop` when `origin/develop` is missing)).
@@ -99,6 +109,8 @@ Read a full file only for a reference that points outside these parts.
   round, in review.md) and each open finding. Check again only the parts that this diff
   touches. When the diff changes shared code (`backend/src/Shared/`,
   `frontend/src/app/shared/`, a fixture, a migration), review the callers of that code too.
+- `## Observations` (written by the delta reviewer): check each block. Make it a finding in `## Open`, or
+  remove it when the code is right. A full round leaves no observation (`check-review-routing.ps1` fails on one).
 - At the end of each round, write `Reviewed tree: <id>` (`pwsh .claude/tree-id.ps1 -Repo
   <repo path>`) as the third line of review.md.
 
@@ -132,8 +144,11 @@ Read a full file only for a reference that points outside these parts.
   two searches of different forms: name both in the finding.
 - Checkpoint review: on a `checkpoint <x>` message, review `git diff <base tree>
   <checkpoint tree>` for the design, the rules, and the plan. Run no tests. Add the
-  findings to `## Open` with `Status: NEW (checkpoint <x>)`, all [CODE] or [SPEC]. Do not
-  change the verdict, and do not run `check-review-routing.ps1`.
+  findings to `## Open` with `Status: NEW (checkpoint <x>)`, each [CODE], [SPEC], or [MANUAL]. Do not
+  change the verdict, and do not run `check-review-routing.ps1`. When review.md is missing, names an
+  older cycle, or holds a `Scope:` line, start it with `Cycle: C`, `Round: 0`, and `Reviewed tree:
+  <checkpoint tree>`, without a `Scope:` line: `Round: 0` tells `next-review.ps1` that round 1 of the
+  cycle has not run. Otherwise keep the header lines.
 - Final review: when the cycle had checkpoints, also review `git diff <last checkpoint
   tree>` for the steps after the last checkpoint. The checks of the whole cycle stay.
 - A test that fails in `baseline.md` is known. Report it only when a step should fix it.
@@ -187,16 +202,22 @@ Cite the source URL for any finding based on external docs. Prefer official docs
 Change review.md in place. Never append a section per round, and never repeat a closed
 finding or a check that passed. Layout:
 - First three lines: `Cycle: C` (copied from plan.md, 1 if missing), `Round: R`, and
-  `Reviewed tree: <id>`. R is 1 when C differs from the previous review.md (or for a new
-  review.md), else the previous R + 1.
+  `Reviewed tree: <id>`. R is 1 when C differs from the previous review.md, for a new
+  review.md, and, only for a round of a cycle (`review cycle C`), when the previous review.md holds
+  `Round: 0` (checkpoints only) or a `Scope: quick` or `Scope: branch` line (the cases of `full round-1`
+  in `next-review.ps1`); else the previous R + 1. So a quick review after a quick review, and a branch
+  review after a branch review, keep counting.
 - `## Open`: one block per open finding, with the heading
-  `### F<n> <BLOCKER|MAJOR|MINOR> [<CODE|SPEC>] <title>` and the bullets `Status:` (`NEW`,
+  `### F<n> <BLOCKER|MAJOR|MINOR> [<CODE|SPEC|MANUAL>] <title>` and the bullets `Status:` (`NEW`,
   `NEW (checkpoint <x>)`, or `REOPENED (<count>)`), `Where:` (file:line), `Search:` (the pattern or the
   criterion that finds every instance: for C#, TypeScript, or HTML code an `ast-grep` pattern or a literal string,
   never a regex with wildcards; for a `.ps1` file a literal string), `Problem:`, and `Fix:`. The executor adds
   `Addressed after round <R>: ...` under it.
   - [CODE]: the implementation is wrong; the executor can fix it within the plan.
   - [SPEC]: the spec or plan is wrong, incomplete, or contradicts the code.
+  - [MANUAL]: a step that only Artur can do (a migration run, a manual check, a deploy step). The spec writer asks
+    Artur at once, and no review round starts while it is open. Never file the same open step again as [CODE]:
+    keep its finding open until Artur confirms it.
   - Defect class: a defect that can repeat is one finding for the class. Before you write it, search the whole
     diff for the same defect. `Where:` lists every instance.
   - Late finding: a finding of a later round or a later cycle about code that an earlier round covered starts
@@ -210,9 +231,11 @@ finding or a check that passed. Layout:
   the executor marked "Addressed" is still wrong, set `Status: REOPENED (<count>)`.
 - `## Closed`: one line per closed finding, moved from `## Open`:
   `*   F<n> <SEVERITY> [<TARGET>] <title>: <state>.` The state is `RESOLVED (cycle C, round R)`,
-  `ADDRESSED IN SPEC (Step N)`, `FIXED INLINE (Artur, <date>)`, or `ACCEPTED (Artur, <date>)`
-  when Artur decides to keep the code. A closed finding never comes back to `## Open`; a new
+  `ADDRESSED IN SPEC (Step N)`, `FIXED INLINE (Artur, <date>)`, `DONE BY ARTUR (<date>)` for a [MANUAL]
+  step that Artur confirmed, or `ACCEPTED (Artur, <date>)` when Artur decides to keep the code. A closed finding never comes back to `## Open`; a new
   defect at the same place gets a new ID.
+- `## Observations`: only the delta reviewer writes it (`.claude/agents/reviewer-delta.md`). A full round
+  leaves it empty or removes it (**Rounds**).
 - `## Rounds`: one line per round: `Cycle C, round R: tree <id>; <test areas run and
   results>; browser <passed>/<total> flows.` Write no list of the checks that
   passed.

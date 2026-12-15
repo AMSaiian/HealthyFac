@@ -1,5 +1,6 @@
 #Requires -Version 7
-# PreToolUse hook of the reviewer subagent (.claude/agents/reviewer.md, frontmatter): the reviewer writes only
+# PreToolUse hook of the reviewer subagents (frontmatter of .claude/agents/reviewer.md and reviewer-delta.md; the
+# code scout has no edit tool): a reviewer writes only
 # review.md in the feature folder, never a repo file, and scratch files in artifacts/claude-review/ of the checkout
 # that holds this hook (git-ignored; $script:ReviewerScratchFolder of checkout-helpers.ps1). The hook allows an Edit, a
 # Write, or a NotebookEdit only on a file named review.md outside every checkout of this repository (the main one and

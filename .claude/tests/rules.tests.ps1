@@ -145,6 +145,82 @@ Describe 'rules.tests.ps1' {
     }
   }
 
+  Context 'the round number of the reviewer and the next review script' {
+    BeforeAll {
+      $script:RoundRule = [regex]::Match((Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/agents/reviewer.md')),
+        '(?s)R is 1 when.*?else the previous R \+ 1').Value
+      $script:NextReviewText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/next-review.ps1')
+    }
+    It 'each review.md mark that makes next-review.ps1 print full round-1 also makes the reviewer start at round 1' -ForEach @(
+      @{ Mark = 'Round: 0'; Pattern = 'Round:\\s\*0' }, @{ Mark = 'Scope: quick'; Pattern = 'quick\|branch' },
+      @{ Mark = 'Scope: branch'; Pattern = 'quick\|branch' }) {
+      $script:NextReviewText | Should-MatchString $Pattern
+      $script:RoundRule.Contains($Mark) | Should-BeTrue
+    }
+    It 'the reset of the round number applies only to a round of a cycle' {
+      $script:RoundRule.Contains('only for a round of a cycle') | Should-BeTrue
+    }
+  }
+
+  Context 'the routing of the executor reports' {
+    BeforeAll {
+      $executorText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/agents/executor.md')
+      $script:SpecCommandText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/commands/spec.md')
+      $reportList = [regex]::Match($executorText, '(?s)The first line is exactly one of:(.*?)Then at most').Groups[1].Value
+      $script:ReportWords = @([regex]::Matches($reportList, '(?m)^- `([A-Z][A-Z ]*[A-Z])[:`]') | ForEach-Object { $_.Groups[1].Value } |
+          Sort-Object -Unique)
+    }
+    It 'the report list of executor.md names CYCLE COMMITTED and WAITING' {
+      $script:ReportWords -contains 'CYCLE COMMITTED' | Should-BeTrue
+      $script:ReportWords -contains 'WAITING' | Should-BeTrue
+    }
+    It 'the routing table of spec.md has a row for each first line of an executor report' {
+      foreach ($word in $script:ReportWords | Where-Object { $_ -ne 'STOPPED' }) {
+        $script:SpecCommandText -match "(?m)^\|\s*executor[^|]*``$([regex]::Escape($word))" |
+          Should-BeTrue -Because "spec.md routes executor ``$word``"
+      }
+    }
+  }
+
+  Context 'the research helper' {
+    BeforeAll {
+      $script:ScoutText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/agents/code-scout.md')
+      $script:Settings = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/settings.json') | ConvertFrom-Json
+    }
+    It 'code-scout.md runs on Sonnet with read-only tools only' {
+      $script:ScoutText | Should-MatchString '(?m)^model: sonnet\s*$'
+      $tools = [regex]::Match($script:ScoutText, '(?m)^tools:\s*(.+)$').Groups[1].Value
+      $tools | Should-MatchString '\bRead\b'
+      $tools -match '\b(Edit|Write|NotebookEdit|Agent)\b' | Should-BeFalse
+    }
+    It 'settings.json denies the built-in Explore agent' {
+      @($script:Settings.permissions.deny) -contains 'Agent(Explore)' | Should-BeTrue
+    }
+  }
+
+  Context 'the delta reviewer prompt' {
+    BeforeAll {
+      function Get-FrontmatterHooks([string] $Text) {
+        $frontmatter = [regex]::Match($Text, '(?s)\A---\r?\n(.*?)\r?\n---').Groups[1].Value
+        [regex]::Match($frontmatter, '(?ms)^hooks:.*\z').Value
+      }
+      $script:FullText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/agents/reviewer.md')
+      $script:DeltaText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/agents/reviewer-delta.md')
+      $script:FullHooks = Get-FrontmatterHooks $script:FullText
+      $script:DeltaHooks = Get-FrontmatterHooks $script:DeltaText
+    }
+    It 'reviewer-delta.md has the same write and shell hooks as reviewer.md' {
+      $script:FullHooks.Contains('reviewer-write-scope.ps1') | Should-BeTrue
+      $script:DeltaHooks | Should-Be $script:FullHooks
+    }
+    It 'each reviewer.md section that reviewer-delta.md names is a heading of reviewer.md' {
+      $sharedLine = [regex]::Match($script:DeltaText, '(?s)## Shared Rules\r?\n(.*?)\r?\n\r?\n').Groups[1].Value
+      $names = @([regex]::Matches($sharedLine, '\*\*([^*]+)\*\*') | ForEach-Object { $_.Groups[1].Value })
+      $names.Count | Should-BeGreaterThan 0
+      foreach ($name in $names) { $script:FullText -match "(?m)^## $([regex]::Escape($name))\s*$" | Should-BeTrue }
+    }
+  }
+
   Context 'the texts of the other roles and of the repo for the run scripts' {
     BeforeAll {
       $script:RoleTexts = @{}

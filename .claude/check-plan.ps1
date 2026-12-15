@@ -35,7 +35,13 @@
 #   checkout ("plan.md names the branch <a>, but the checkout is on <b>."; "(detached HEAD)" without a branch). A plan
 #   without the line adds no problem;
 # - a "Browser check: none" line of the cycle that quotes the same reason ("...") as such a line of another cycle: a
-#   "no UI check" note holds for one cycle (.claude/commands/spec.md, plan.md).
+#   "no UI check" note holds for one cycle (.claude/commands/spec.md, plan.md);
+# - a step (not cancelled) without a "Risk:" line, or with a value other than "normal" or "high - <reason>" (the
+#   review routing and the checkpoints read the label);
+# - an "Owner: Artur" step (a manual step of Artur) whose Files: line names files instead of "none";
+# - a "Depends on: Step <n>" line that names no earlier step of the plan;
+# - a "Checkpoints: after Step <x>." line that names a step without "Risk: high": a checkpoint follows a group of high
+#   steps only.
 param(
   [Parameter(Mandatory = $true)][string]$Folder,
   [int]$Cycle = 0,
@@ -106,6 +112,14 @@ $VerifyLinePattern = '^\s*(?:[*-]\s+)?\**Verify\**:'
 $LookFilePattern = '(?i)\.(html|css)\b|\btemplates?\b'
 $LookLinePattern = '^\s*(?:[*-]\s+)?\**Look\**:\s*\S'
 $NoBrowserCheckPattern = '(?i)\bBrowser check:\s*none\b'
+$RiskLinePattern = '^\s*(?:[*-]\s+)?\**Risk\**:'
+$RiskValuePattern = '^\s*(?:[*-]\s+)?\**Risk\**:\s*(?:(?<level>normal)\s*$|(?<level>high)\s*[-:]\s*\S)'
+$OwnerArturPattern = '^\s*(?:[*-]\s+)?\**Owner\**:\s*Artur\b'
+$DependsLinePattern = '^\s*(?:[*-]\s+)?\**Depends on\**:'
+$NoFilesPattern = '(?i)Files:\s*none\b'
+$highSteps = [Collections.Generic.List[string]]::new()
+$planStepNumbers = @($planLines | ForEach-Object { [regex]::Match($_, '^- \[.\] Step (\d+)') } | Where-Object Success |
+    ForEach-Object { [int]$_.Groups[1].Value })
 foreach ($step in $steps) {
   $text = $step.Lines -join "`n"
   $textWithoutProofLines = ($step.Lines | Where-Object { $_ -cnotmatch $ProofLinePattern }) -join "`n"
@@ -123,6 +137,33 @@ foreach ($step in $steps) {
   }
   if ($filesText -match $LookFilePattern -and -not ($step.Lines | Where-Object { $_ -match $LookLinePattern })) {
     $problems.Add("Cycle ${Cycle}: Step $($step.Number) changes a template or a style file, but has no Look: line (as develop <file>, as <page>, or new, Artur: `"<words>`").")
+  }
+  if ($step.Mark -eq '~') { continue }
+  $riskLine = $step.Lines | Where-Object { $_ -match $RiskLinePattern } | Select-Object -First 1
+  if (-not $riskLine) {
+    $problems.Add("Cycle ${Cycle}: Step $($step.Number) has no Risk: line (Risk: normal, or Risk: high - <reason>).")
+  } elseif ($riskLine -notmatch $RiskValuePattern) {
+    $problems.Add("Cycle ${Cycle}: Step $($step.Number) has a Risk: line that is neither 'normal' nor 'high - <reason>'.")
+  } elseif ($Matches['level'] -eq 'high') {
+    $highSteps.Add($step.Number)
+  }
+  $isArturStep = [bool]($step.Lines | Where-Object { $_ -match $OwnerArturPattern })
+  if ($isArturStep -and ($step.Lines | Where-Object { $_ -match 'Files:' -and $_ -notmatch $NoFilesPattern })) {
+    $problems.Add("Cycle ${Cycle}: Step $($step.Number) is an Owner: Artur step, but its Files: line names files. Write 'Files: none' and give the code to another step.")
+  }
+  foreach ($dependsLine in @($step.Lines | Where-Object { $_ -match $DependsLinePattern })) {
+    foreach ($number in [regex]::Matches($dependsLine, 'Step\s+(\d+)') | ForEach-Object { [int]$_.Groups[1].Value }) {
+      if ($number -ge [int]$step.Number -or $number -notin $planStepNumbers) {
+        $problems.Add("Cycle ${Cycle}: Step $($step.Number) depends on Step $number, which is no earlier step of the plan.")
+      }
+    }
+  }
+}
+
+$checkpointLine = $section | Where-Object { $_ -match '^Checkpoints:' } | Select-Object -First 1
+foreach ($number in [regex]::Matches("$checkpointLine", 'Step\s+(\d+)') | ForEach-Object { $_.Groups[1].Value }) {
+  if ($number -notin $highSteps) {
+    $problems.Add("Cycle ${Cycle}: the checkpoint after Step $number follows no 'Risk: high' step. Put a checkpoint only after the last step of a group of high steps.")
   }
 }
 

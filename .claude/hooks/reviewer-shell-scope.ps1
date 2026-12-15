@@ -1,8 +1,9 @@
 #Requires -Version 7
-# PreToolUse hook of the reviewer subagent (.claude/agents/reviewer.md, frontmatter, matcher Bash|PowerShell): the
-# reviewer writes only review.md with the Edit tool (reviewer-write-scope.ps1), and scratch files with the Write tool
-# into artifacts/claude-review/ of the checkout ($script:ReviewerScratchFolder of checkout-helpers.ps1, which both
-# reviewer hooks read); it never writes a file through the shell.
+# PreToolUse hook of the read-only subagents (frontmatter of .claude/agents/reviewer.md, reviewer-delta.md, and
+# code-scout.md, matcher Bash|PowerShell): a reviewer writes only review.md with the Edit tool (reviewer-write-scope.ps1),
+# and scratch files with the Write tool into artifacts/claude-review/ of the checkout ($script:ReviewerScratchFolder of
+# checkout-helpers.ps1, which both reviewer hooks read); the code scout writes no file. None of them writes a file
+# through the shell.
 # It denies (exit code 2, the reason on stderr) a shell command that holds a known write form: a > or >> redirect to a
 # path (also into the scratch folder), tee, New-Item, Copy-Item, Move-Item, Remove-Item, cp, mv, rm, mkdir, or touch as
 # a command word (at the start, or after ;, &, |, (, a backtick, or a space), and the forms of shell-write-forms.ps1
@@ -89,7 +90,7 @@ $isDenied = $hasRedirect -or $hasDuckDbWrite -or @($WriteForms | Where-Object { 
 if (-not $isDenied) { exit 0 }
 
 [Console]::Error.WriteLine(
-  'The reviewer writes only review.md, with the Edit tool. This shell command writes a file. ' +
-  "For a scratch file, use the Write tool into $script:ReviewerScratchFolder/ of the worktree and run it with " +
-  'pwsh -NoProfile -File.')
+  'This agent writes no file through the shell: this shell command writes a file. A reviewer writes only ' +
+  "review.md with the Edit tool, and a scratch file with the Write tool into $script:ReviewerScratchFolder/ of the " +
+  'worktree (run it with pwsh -NoProfile -File). The code scout writes no file.')
 exit 2

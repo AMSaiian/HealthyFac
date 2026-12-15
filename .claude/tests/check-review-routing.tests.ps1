@@ -17,18 +17,22 @@ Describe 'check-review-routing.ps1' {
     function New-OpenReviewFile([string] $Name, [hashtable] $Change = @{}) {
       $path = Join-Path $TestDrive "$Name.md"
       $heading = if ($Change['BadHeading']) { '### F1 — MAJOR — The save ignores the row version' } else { '### F1 MAJOR [CODE] The save ignores the row version' }
-      $status = if ($Change['OpenReopened']) { '*   Status: REOPENED (2)' } else { '*   Status: NEW' }
+      $status = if ($Change['OpenReopened']) { '*   Status: REOPENED (2)' } elseif ($Change['ReopenedOnce']) { '*   Status: REOPENED (1)' } else { '*   Status: NEW' }
       $majorCode = if ($Change['WrongTable']) { 2 } elseif ($Change['NoOpen']) { 0 } else { 1 }
       $verdict = if ($Change['Approve']) { 'APPROVE' } else { 'CHANGES_REQUESTED' }
-      $scopeLine = if ($Change['Branch']) { 'Scope: branch' } elseif ($Change['Quick']) { 'Scope: quick' } else { '' }
+      $scopeLine = if ($Change['Branch']) { 'Scope: branch' } elseif ($Change['Quick']) { 'Scope: quick' } elseif ($Change['Delta']) { 'Scope: delta' } else { '' }
       $lateScope = if ($Change['ScopeLate']) { @('Scope: branch', '') } else { @() }
-      $codeBlock = if ($Change['NoOpen'] -or $Change['OnlySpec']) { @() } else { @($heading, $status, '*   Where: `src/a.cs:10`', '') }
+      $isCodeless = $Change['NoOpen'] -or $Change['OnlySpec'] -or $Change['OnlyManual']
+      $codeBlock = if ($isCodeless) { @() } else { @($heading, $status, '*   Where: `src/a.cs:10`', '') }
       $specBlock = if ($Change['SpecFinding'] -or $Change['OnlySpec']) { @('### F3 MINOR [SPEC] The spec has a gap', '*   Status: NEW', '*   Where: `spec.md`', '') } else { @() }
+      $manualBlock = if ($Change['ManualFinding'] -or $Change['OnlyManual']) { @('### F4 BLOCKER [MANUAL] The migration is not applied', '*   Status: NEW', '*   Where: `plan.md:66`', '') } else { @() }
+      $observationHeading = if ($Change['BadObservation']) { '### Observation: the retry looks wrong' } else { '### O1 The retry count looks too low' }
+      $observations = if ($Change['Observation'] -or $Change['BadObservation']) { @('## Observations', '', $observationHeading, '*   Where: `src/b.cs:4`', '') } else { @() }
       $table = if ($Change['NoTable']) { @() } else {
         @('| Severity | [CODE] | [SPEC] |', '|---|---|---|', '| BLOCKER | 0 | 0 |', "| MAJOR | $majorCode | 0 |", '| MINOR | 0 | 0 |', '') }
       $lines = @(
         'Cycle: 1', 'Round: 2', 'Reviewed tree: 0123456789abcdef0123456789abcdef01234567', $scopeLine, '# Review', '') + $lateScope + @(
-        '## Open', '') + $codeBlock + $specBlock + @(
+        '## Open', '') + $codeBlock + $specBlock + $manualBlock + $observations + @(
         '## Closed', '', '*   F2 MINOR [SPEC] An old spec gap: REOPENED (2), then ACCEPTED (Artur, 2026-11-13).', '',
         '## Rounds', '', '*   Cycle 1, round 1: tree 0123456789abcdef0123456789abcdef01234567.', '',
         '## Summary', '') + $table + @("Verdict: $verdict")
@@ -103,6 +107,76 @@ Describe 'check-review-routing.ps1' {
     It 'an APPROVE routes to the executor' {
       $script:Approved.Exit | Should-Be 0
       ($script:Approved.Output -join '') | Should-MatchString '^executor approved \(cycle 1, round 2\)'
+    }
+  }
+
+  Context 'the [MANUAL] target and a stuck finding' {
+    BeforeAll {
+      $script:OnlyManual = Invoke-Routing 'review-only-manual' @{ OnlyManual = $true }
+      $script:CodeAndManual = Invoke-Routing 'review-code-manual' @{ ManualFinding = $true }
+      $script:SpecAndManual = Invoke-Routing 'review-spec-manual' @{ OnlySpec = $true; ManualFinding = $true }
+      $script:ManualApprove = Invoke-Routing 'review-manual-approve' @{ Approve = $true; OnlyManual = $true }
+      $script:ReopenedOnce = Invoke-Routing 'review-reopened-once' @{ ReopenedOnce = $true }
+    }
+    It 'a round with only [MANUAL] findings routes to Artur' {
+      $script:OnlyManual.Exit | Should-Be 0
+      ($script:OnlyManual.Output -join '') | Should-Be 'artur manual-steps (cycle 1, round 2, open [MANUAL] 1)'
+    }
+    It 'a round with [CODE] and [MANUAL] findings routes to the executor and names the open [MANUAL] count' {
+      $script:CodeAndManual.Exit | Should-Be 0
+      ($script:CodeAndManual.Output -join '') | Should-Be 'executor code-fixes (cycle 1, round 2, open [MANUAL] 1)'
+    }
+    It 'a round with [SPEC] and [MANUAL] findings routes to the spec session with both counts' {
+      $script:SpecAndManual.Exit | Should-Be 0
+      ($script:SpecAndManual.Output -join '') | Should-Be 'spec spec-findings (cycle 1, round 2, open [SPEC] 1, open [MANUAL] 1)'
+    }
+    It 'APPROVE with an open BLOCKER [MANUAL] finding fails' {
+      $script:ManualApprove.Exit | Should-Be 1
+      ($script:ManualApprove.Output -join ' ') | Should-MatchString 'APPROVE with 1 open'
+    }
+    It 'a finding that is REOPENED once stays open after its fix and routes to the spec session' {
+      $script:ReopenedOnce.Exit | Should-Be 0
+      ($script:ReopenedOnce.Output -join '') | Should-MatchString '^spec not-converging \(cycle 1, round 2, max REOPENED 1\)'
+    }
+  }
+
+  Context 'the delta review and its observations' {
+    BeforeAll {
+      $script:DeltaApproved = Invoke-Routing 'review-delta-approve' @{ Approve = $true; NoOpen = $true; Delta = $true } 'delta'
+      $script:DeltaObservation = Invoke-Routing 'review-delta-observation' @{ Approve = $true; NoOpen = $true; Delta = $true; Observation = $true } 'delta'
+      $script:DeltaFindings = Invoke-Routing 'review-delta-findings' @{ Delta = $true; Observation = $true } 'delta'
+      $script:DeltaMissing = Invoke-Routing 'review-delta-missing' @{ Approve = $true; NoOpen = $true } 'delta'
+      $script:CycleDeltaLine = Invoke-Routing 'review-cycle-delta-line' @{ Delta = $true }
+      $script:CycleObservation = Invoke-Routing 'review-cycle-observation' @{ Approve = $true; NoOpen = $true; Observation = $true }
+      $script:BadObservation = Invoke-Routing 'review-delta-bad-observation' @{ Delta = $true; BadObservation = $true } 'delta'
+    }
+    It 'a delta APPROVE without observations routes to the executor' {
+      $script:DeltaApproved.Exit | Should-Be 0
+      ($script:DeltaApproved.Output -join '') | Should-Be 'executor approved (cycle 1, round 2)'
+    }
+    It 'a delta APPROVE with an observation routes to the full reviewer' {
+      $script:DeltaObservation.Exit | Should-Be 0
+      ($script:DeltaObservation.Output -join '') | Should-Be 'reviewer full-close (cycle 1, round 2, observations 1)'
+    }
+    It 'a delta round with a finding routes as a cycle round; the observation waits' {
+      $script:DeltaFindings.Exit | Should-Be 0
+      ($script:DeltaFindings.Output -join '') | Should-Be 'executor code-fixes (cycle 1, round 2)'
+    }
+    It '-Scope delta without the Scope: delta line fails' {
+      $script:DeltaMissing.Exit | Should-Be 1
+      ($script:DeltaMissing.Output -join ' ') | Should-BeLikeString "*review.md line 4 does not match the scope delta: write 'Scope: delta'.*"
+    }
+    It '-Scope cycle with a Scope: delta line fails' {
+      $script:CycleDeltaLine.Exit | Should-Be 1
+      ($script:CycleDeltaLine.Output -join ' ') | Should-BeLikeString "*review.md line 4 does not match the scope cycle: remove 'Scope: delta'.*"
+    }
+    It 'a full review with an observation fails' {
+      $script:CycleObservation.Exit | Should-Be 1
+      ($script:CycleObservation.Output -join ' ') | Should-MatchString 'holds 1 observations'
+    }
+    It 'an observation heading in another format fails' {
+      $script:BadObservation.Exit | Should-Be 1
+      ($script:BadObservation.Output -join ' ') | Should-MatchString 'is not .### O<n>'
     }
   }
 

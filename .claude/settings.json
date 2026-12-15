@@ -2,6 +2,11 @@
   "env": {
     "CLAUDE_CODE_THRIFTY_SONIC": "0"
   },
+  "permissions": {
+    "deny": [
+      "Agent(Explore)"
+    ]
+  },
   "hooks": {
     "UserPromptSubmit": [
       {
