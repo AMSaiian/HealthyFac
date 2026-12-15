@@ -199,8 +199,14 @@ contact: they never message each other, and I talk only to you.
     ID, then start one agent with the Agent tool (`subagent_type` `executor`), and write its ID
     and blob into agents.md in place of the old line. Tell me in one line that the executor
     started fresh, and why.
+- **Two reviewers:** the full reviewer (`.claude/agents/reviewer.md`, Opus) takes round 1 of each
+  cycle, the checkpoints, the branch review, the quick review, the questions, and each round that
+  **Routing** sends to it. The delta reviewer (`.claude/agents/reviewer-delta.md`, Sonnet) takes the
+  other later rounds of a cycle, with the task `review cycle C, delta`. It reviews only the change since
+  the last reviewed tree, and writes its doubts as observations; `reviewer full-close` sends the cycle
+  back to the full reviewer.
 - **A new reviewer per task:** start each reviewer task with the Agent tool (`subagent_type`
-  `reviewer`). Never resume a reviewer with `SendMessage`, and never write it into agents.md.
+  `reviewer` or `reviewer-delta`). Never resume a reviewer with `SendMessage`, and never write it into agents.md.
   A review run takes minutes, and the pauses between tasks outlive its 5-minute prompt cache:
   a resumed reviewer writes its whole old context to the cache again. The reviewer reads its
   state from review.md and plan.md, not from its context.
@@ -219,6 +225,7 @@ contact: they never message each other, and I talk only to you.
   - Executor: `start a run` · `review cycle C, round R requests code fixes - start a run` ·
     `APPROVED in cycle C - commit the cycle` · `continue` · `checkpoint findings - read
     review.md` · `review finished - squash the branch`.
+  - Delta reviewer: `review cycle C, delta`.
   - Reviewer: `review cycle C` · `review branch` · `checkpoint <x>: base tree <a>, checkpoint tree <b>` ·
     `review quick: base tree <a>` (`.claude/commands/quick.md`, **Review**) · `question from Artur:
     "<my words>"`.
@@ -238,11 +245,13 @@ contact: they never message each other, and I talk only to you.
 
 | First line | Action |
 |---|---|
-| executor `READY FOR REVIEW` (also `... browser waiting`) | Reviewer: `review cycle C` (the `Cycle:` line of plan.md). A second line with commits: tell me the SHAs. |
+| executor `READY FOR REVIEW` (also `... browser waiting`) | Round 1 of the cycle (no review.md, or its `Cycle:` line differs from plan.md): reviewer `review cycle C` (the `Cycle:` line of plan.md). A later round: delta reviewer `review cycle C, delta`. A second line with commits: tell me the SHAs. |
 | executor message `CHECKPOINT <x>: tree <t>, base <b>` | Reviewer: `checkpoint <x>: base tree <b>, checkpoint tree <t>`. |
 | reviewer `CHECKPOINT <x>` | [CODE] findings: executor `checkpoint findings - read review.md`. [SPEC] findings: **Revisions**. |
 | executor message `BLOCKED: Step <N>` or report `BLOCKED: steps` | A transient error with `retried:` or a permission denial (**Errors** of `browser-checks.md`): try once yourself, then executor `continue` (running) or `start a run` (done); else tell me. Any other: **Revisions**, and after my approval the same task. |
-| reviewer `executor code-fixes` | Executor: `review cycle C, round R requests code fixes - start a run`. With `open [SPEC] n`, also start **Revisions** at once; the next `review cycle C` starts only when no [SPEC] finding is open. |
+| reviewer `executor code-fixes` | Executor: `review cycle C, round R requests code fixes - start a run`. With `open [SPEC] n`, also start **Revisions** at once; with `open [MANUAL] m`, also ask me at once (**Manual Steps**). The next round starts only when no [SPEC] and no [MANUAL] finding is open. |
+| reviewer `artur manual-steps` | **Manual Steps**. Start no executor run and no review. |
+| reviewer `reviewer full-close` | Reviewer: `review cycle C`. It decides each observation and closes the cycle. |
 | reviewer `executor approved` | Executor: `APPROVED in cycle C - commit the cycle`. With open MINOR [CODE] findings in `## Open`, also add one `Fixup:` step for them to the next cycle (**Revisions**); in the last cycle, give them to me as notes. |
 | reviewer `spec spec-findings` or `spec not-converging` | **Revisions**. |
 | reviewer `ANSWER` | Give me the answer. |
@@ -262,6 +271,16 @@ contact: they never message each other, and I talk only to you.
   copying its facts, or no checkpoint reviews.
 - When I ask a question about a finding or ask to reconsider it, send the reviewer
   `question from Artur: "<my words>"` and give me its answer.
+
+## Manual Steps
+A [MANUAL] finding is a step that only I can do (a migration run, a manual check, a deploy step).
+- Ask me at once, in one message with every open [MANUAL] and [SPEC] item of the round: what to do,
+  where (`file:line`), how to check it, and the finding ID last.
+- Start no review round while a [MANUAL] finding is open: a review cannot change my step.
+- When I confirm a step, check its result yourself with one read-only command (e.g., one `sqlcmd`
+  or `psql` query, one `git` or file check), or with a `code-scout` task. Move the finding to
+  `## Closed` as `DONE BY ARTUR (<date>)`. When the check fails, tell me what it shows.
+- Then route as usual: a run of the executor when steps wait for the result, else the next round.
 
 ## My Notes During Implementation
 After I approve plan.md, a finding, an adjustment, or an advice that I write in chat is a

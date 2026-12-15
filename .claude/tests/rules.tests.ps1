@@ -145,6 +145,29 @@ Describe 'rules.tests.ps1' {
     }
   }
 
+  Context 'the delta reviewer prompt' {
+    BeforeAll {
+      function Get-FrontmatterHooks([string] $Text) {
+        $frontmatter = [regex]::Match($Text, '(?s)\A---\r?\n(.*?)\r?\n---').Groups[1].Value
+        [regex]::Match($frontmatter, '(?ms)^hooks:.*\z').Value
+      }
+      $script:FullText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/agents/reviewer.md')
+      $script:DeltaText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/agents/reviewer-delta.md')
+      $script:FullHooks = Get-FrontmatterHooks $script:FullText
+      $script:DeltaHooks = Get-FrontmatterHooks $script:DeltaText
+    }
+    It 'reviewer-delta.md has the same write and shell hooks as reviewer.md' {
+      $script:FullHooks.Contains('reviewer-write-scope.ps1') | Should-BeTrue
+      $script:DeltaHooks | Should-Be $script:FullHooks
+    }
+    It 'each reviewer.md section that reviewer-delta.md names is a heading of reviewer.md' {
+      $sharedLine = [regex]::Match($script:DeltaText, '(?s)## Shared Rules\r?\n(.*?)\r?\n\r?\n').Groups[1].Value
+      $names = @([regex]::Matches($sharedLine, '\*\*([^*]+)\*\*') | ForEach-Object { $_.Groups[1].Value })
+      $names.Count | Should-BeGreaterThan 0
+      foreach ($name in $names) { $script:FullText -match "(?m)^## $([regex]::Escape($name))\s*$" | Should-BeTrue }
+    }
+  }
+
   Context 'the texts of the other roles and of the repo for the run scripts' {
     BeforeAll {
       $script:RoleTexts = @{}

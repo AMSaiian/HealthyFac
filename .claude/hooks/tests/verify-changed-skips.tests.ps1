@@ -7,7 +7,8 @@
 #   without a stored turn tree runs the cleanup; a Stop on a verified working tree does nothing. With the skip switched
 #   off in a copy of the hook, the turn without changes runs the cleanup (proof).
 # - Reviewer: a session with HEALTHYFAC_SESSION_ROLE=reviewer does nothing; the same Stop without it runs the cleanup.
-#   A SubagentStop of the reviewer subagent does nothing; the same SubagentStop of the executor runs the cleanup.
+#   A SubagentStop of the reviewer, reviewer-delta, or code-scout subagent does nothing; the same SubagentStop of the
+#   executor runs the cleanup.
 # - Executor in flight: a Stop of the main session with an executor subagent in background_tasks does nothing; the same
 #   Stop with only a shell task in flight runs the cleanup.
 # Covers: .claude/hooks/verify-changed.ps1, .claude/hooks/checkout-helpers.ps1, .claude/hooks/command-line-batches.ps1, .claude/hooks/cleanup-changed.ps1, .claude/hooks/record-turn-start.ps1, .claude/tests/test-helpers.ps1, .claude/hooks/area-verification.ps1, .claude/run-helpers.ps1, .claude/format-changed.ps1
@@ -99,14 +100,18 @@ Describe 'verify-changed.ps1' {
   Context 'Reviewer subagent' {
     BeforeAll {
       $repo = New-TestRepo 'reviewer-subagent'
-      $script:Result = Invoke-Hook $repo 's1' -Fields @{ hook_event_name = 'SubagentStop'; agent_type = 'reviewer'; agent_id = 'a1' }
+      $script:ReadOnlyResults = @(foreach ($agentType in 'reviewer', 'reviewer-delta', 'code-scout') {
+          Invoke-Hook $repo 's1' -Fields @{ hook_event_name = 'SubagentStop'; agent_type = $agentType; agent_id = "a-$agentType" }
+        })
       $script:IsCleanedAfterReviewer = Test-Cleaned $repo 'A'
       [void](Invoke-Hook $repo 's1' -Fields @{ hook_event_name = 'SubagentStop'; agent_type = 'executor'; agent_id = 'a2' })
       $script:IsCleanedAfterExecutor = Test-Cleaned $repo 'A'
     }
-    It 'A SubagentStop of the reviewer does nothing' {
-      $script:Result.ExitCode | Should-Be 0
-      Should-BeFalsy -Actual $script:Result.Output
+    It 'A SubagentStop of the reviewer, the delta reviewer, or the code scout does nothing' {
+      foreach ($result in $script:ReadOnlyResults) {
+        $result.ExitCode | Should-Be 0
+        Should-BeFalsy -Actual $result.Output
+      }
       $script:IsCleanedAfterReviewer | Should-BeFalse
     }
     It 'Proof: the same SubagentStop of the executor runs the cleanup' {
