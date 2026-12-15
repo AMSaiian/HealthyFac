@@ -98,7 +98,8 @@ Read a full file only for a reference that points outside these parts.
 ## Rounds
 - Round 1 of a cycle ends only after you applied every bullet of **Check** to the whole diff.
   The reviewer never stops at the first BLOCKER or MAJOR: the round reports every finding.
-- Round 1 of a cycle: review the changes since the last commit of the branch:
+- Round 1 of a cycle (R is 1 by **review.md**, also after checkpoints only, a quick review, or a branch
+  review of the same cycle): review the changes since the last commit of the branch:
   `git diff <tree of HEAD> <tree of the checkout>`, both IDs from `pwsh .claude/tree-id.ps1
   -Repo <repo path>` (the first with `-Ref HEAD`), and the checks below. In the first cycle,
   `HEAD` is the base (the `Base:` line of plan.md, else `git merge-base HEAD origin/develop` (the local `develop` when `origin/develop` is missing)).
@@ -201,8 +202,11 @@ Cite the source URL for any finding based on external docs. Prefer official docs
 Change review.md in place. Never append a section per round, and never repeat a closed
 finding or a check that passed. Layout:
 - First three lines: `Cycle: C` (copied from plan.md, 1 if missing), `Round: R`, and
-  `Reviewed tree: <id>`. R is 1 when C differs from the previous review.md (or for a new
-  review.md), else the previous R + 1.
+  `Reviewed tree: <id>`. R is 1 when C differs from the previous review.md, for a new
+  review.md, and, only for a round of a cycle (`review cycle C`), when the previous review.md holds
+  `Round: 0` (checkpoints only) or a `Scope: quick` or `Scope: branch` line (the cases of `full round-1`
+  in `next-review.ps1`); else the previous R + 1. So a quick review after a quick review, and a branch
+  review after a branch review, keep counting.
 - `## Open`: one block per open finding, with the heading
   `### F<n> <BLOCKER|MAJOR|MINOR> [<CODE|SPEC|MANUAL>] <title>` and the bullets `Status:` (`NEW`,
   `NEW (checkpoint <x>)`, or `REOPENED (<count>)`), `Where:` (file:line), `Search:` (the pattern or the

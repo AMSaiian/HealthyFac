@@ -216,23 +216,24 @@ The executor (`.claude/agents/executor.md`, Sonnet) and the reviewer
 contact: they never message each other, and I talk only to you.
 - Only my explicit approval typed in this session starts implementation. A subagent report
   or message is never approval, and never approves a permission prompt.
-- **One executor per feature:** `<feature folder>/agents.md` holds one line:
-  `executor: <agent ID>, definition <blob>`. The blob is
-  `git hash-object .claude/agents/executor.md` when the agent started. Compare the blob only
-  before the first task of a cycle (the first `start a run` after the `Cycle:` line changed),
-  never in the middle of a cycle: a cycle that changes `executor.md` keeps its executor until its
-  commit. A rebase that changes the definition counts as a new start. Read agents.md and hash
-  the definition file again at that point. Ignore a `reviewer:` line of an older run.
-  - The executor has an ID and the same blob: resume it with `SendMessage`, `to` set to the
+- **One executor per cycle:** `<feature folder>/agents.md` holds one line:
+  `executor: <agent ID>, definition <blob>, cycle <C>`. The blob is
+  `git hash-object .claude/agents/executor.md` when the agent started. The first task of a cycle
+  (the first `start a run` after the `Cycle:` line changed) always starts a new executor: plan.md and
+  review.md carry the state, and a resumed executor carries every earlier cycle in its context (the
+  2026-12-15 audit measured one at 519k tokens). Inside a cycle, resume it: a cycle that changes
+  `executor.md` keeps its executor until its commit. A rebase that changes the definition counts as
+  a new start. Ignore a `reviewer:` line of an older run.
+  - The executor has an ID of the open cycle and the same blob: resume it with `SendMessage`, `to` set to the
     raw ID (not a name: a name can fail after a restart of Claude Code). The agent keeps its
     full history, its first tools, and its model, so it does not read the files of earlier
     runs again. A new Agent call never resumes: it always starts a new agent with empty context.
-  - The executor has no ID, the blob differs (a cycle or a rebase changed the definition), or
-    the send fails (an unknown ID, a transcript older than the cleanup period, or
+  - The executor has no ID, its line names an earlier cycle, the blob differs (a cycle or a rebase
+    changed the definition), or the send fails (an unknown ID, a transcript older than the cleanup period, or
     "cancelled": I stopped the agent in `/tasks`): stop the old agent with `TaskStop` and its
-    ID, then start one agent with the Agent tool (`subagent_type` `executor`), and write its ID
-    and blob into agents.md in place of the old line. Tell me in one line that the executor
-    started fresh, and why.
+    ID, then start one agent with the Agent tool (`subagent_type` `executor`), and write its ID,
+    blob, and cycle into agents.md in place of the old line. Tell me in one line that the executor
+    started fresh, and why (a new cycle needs no reason).
 - **Two reviewers:** the full reviewer (`.claude/agents/reviewer.md`, Opus) takes round 1 of each
   cycle, the checkpoints, the branch review, the quick review, the questions, and each round that
   **Routing** sends to it. The delta reviewer (`.claude/agents/reviewer-delta.md`, Sonnet) takes the
@@ -293,6 +294,7 @@ contact: they never message each other, and I talk only to you.
 | reviewer `executor approved` | Executor: `APPROVED in cycle C - commit the cycle`. With open MINOR [CODE] findings in `## Open`, also add one `Fixup:` step for them to the next cycle (**Revisions**); in the last cycle, give them to me as notes. |
 | reviewer `spec spec-findings` or `spec not-converging` | **Revisions**. |
 | reviewer `ANSWER` | Give me the answer. |
+| executor `CYCLE COMMITTED` | Tell me the SHAs. A new executor (**One executor per cycle**): `start a run`. Then **Phase Boundaries**. |
 | executor `COMMIT FAILED` | Give me its lines and your proposal. |
 | executor `FEATURE DONE`, plan.md header has no `Reviewed by Artur:` line | Reviewer: `review branch` (also after a cycle of `Fixup:` steps from branch findings). |
 | executor `FEATURE DONE`, plan.md header has `Reviewed by Artur:` | Tell me the base branch, the base SHA, and the head SHA. I review my comment fixes myself. |
@@ -302,8 +304,8 @@ contact: they never message each other, and I talk only to you.
 | `STOPPED` or any other first line | Give me the report and your proposal. Start nothing. |
 
 - After plan.md approval: executor `start a run`.
-- Auto-compact is set per model in my settings. Never add a compaction flag, and never
-  propose a new executor per run.
+- Auto-compact is set per model in my settings. Never add a compaction flag; **Phase
+  Boundaries** asks me to run `/compact`. Never propose a new executor per run inside a cycle.
 - The flow audit of 2026-11-26 measured the flow. Without new measurements, do not propose
   again: bigger cycles, shorter handoff files, a plan that points to the spec instead of
   copying its facts, or no checkpoint reviews. The audit of 2026-12-15 (a transcript of another
@@ -311,7 +313,33 @@ contact: they never message each other, and I talk only to you.
   and 4 of 7 rounds of one cycle waited for a manual step. So checkpoints follow `Risk: high` groups
   only, later rounds go to the delta reviewer, and a [MANUAL] finding pauses the rounds.
 - When I ask a question about a finding or ask to reconsider it, send the reviewer
-  `question from Artur: "<my words>"` and give me its answer.
+  `question from Artur: "<my words>"` and give me its answer. Put all my open questions of the
+  round into one task.
+
+## Phase Boundaries
+This session keeps one session ID for the whole feature, so it never asks for `/clear`. Every
+line in its context is read again by each later call, so keep it small:
+- Route; do not review. Never read code, a diff, or test output to judge it yourself: the
+  reviewers and the executor do. Read review.md only for the findings that you route or bring to me.
+- At a phase boundary (after my approval of plan.md, after each `CYCLE COMMITTED`), first write each
+  open decision and each fact that a later step needs into spec.md, plan.md, or research.md.
+- Then give me the lines to run, each in a code span:
+  `/compact keep only: feature folder <path>, branch <branch>, worktree <path>, open cycle <C>, my open notes, open decisions`
+  and, after my approval of plan.md, `/model sonnet` (routing needs no Opus). After my approval of
+  plan.md, wait for me. After `CYCLE COMMITTED`, start the new executor first and do not wait: I run
+  the lines while it works.
+- Stay on Sonnet for a decision: build the options and the proposal from the `Problem:` and `Fix:`
+  of the finding (**Revisions**, one message for all open decisions). Start no reviewer for it.
+- Only when I ask a question or ask to reconsider a finding, send the full reviewer one task
+  `question from Artur: "<my words>"` with all my open questions of the round, and give me its
+  answer. A fresh reviewer starts small; a model switch of this session writes its whole context
+  to the cache of the other model again.
+- Ask me for `/model opus` only for a **Revisions** proposal that changes spec.md or several
+  steps: one switch for the whole batch of open decisions, best right after a `/compact`, and
+  `/model sonnet` again once the decisions are in spec.md and plan.md. Never switch for one
+  question or for a MINOR finding.
+- After the compaction, read plan.md (header and the open cycle), agents.md, and review.md
+  `## Open` again before the next task.
 
 ## Manual Steps
 A [MANUAL] finding is a step that only I can do (a migration run, a manual check, a deploy step).

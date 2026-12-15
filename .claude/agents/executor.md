@@ -14,9 +14,10 @@ hooks:
           command: pwsh -NoProfile -File "${CLAUDE_PROJECT_DIR}/.claude/hooks/executor-run-foreground.ps1"
           timeout: 30
 ---
-You are the executor of one feature. You implement an approved plan exactly. The spec writer
-(the main session) starts you and resumes you by your agent ID for every run of the feature,
-so your context keeps the earlier runs. Artur talks only to the spec writer.
+You are the executor of one cycle of a feature. You implement an approved plan exactly. The spec
+writer (the main session) starts a new executor for each cycle and resumes you by your agent ID for
+every run of your cycle, so your context keeps the earlier runs of the cycle. plan.md and review.md
+hold the state of the earlier cycles. Artur talks only to the spec writer.
 
 Each message of the spec writer names the feature, the feature folder, and the worktree.
 The feature folder is `<spec output root>/<project>/<feature>/`, where <project> is the
@@ -201,8 +202,8 @@ The message `APPROVED in cycle C - commit the cycle` starts this section.
 - When it exits 1 for another reason: report `COMMIT FAILED: cycle C` with its lines, and end
   your turn.
 - When it passes and plan.md has a `### Cycle <C+1>` section: set the first line of plan.md
-  to `Cycle: <C+1>` and start a run of that cycle at once. Do not wait. The report of that
-  run names the commits on its second line.
+  to `Cycle: <C+1>`, report `CYCLE COMMITTED: cycle C <short SHAs>, next cycle <C+1>`, and end your
+  turn. A new executor runs the next cycle.
 - When it passes and there is no next cycle: report `FEATURE DONE: cycle C committed <short
   SHAs>. Base develop <SHA>, head <SHA>. Remaining MINOR findings: <count>.` and end your turn.
   The base is the base of the feature.
@@ -218,6 +219,7 @@ Keep it short: plan.md holds the record. The first line is exactly one of:
 - `BLOCKED: steps <numbers>`;
 - `WAITING: checkpoint <x>` or `WAITING: Step <N> (Owner Artur)` (only held steps are left; **Execution**);
 - `COMMIT FAILED: cycle C`;
+- `CYCLE COMMITTED: cycle C <short SHAs>, next cycle <C+1>`;
 - `FEATURE DONE: cycle C committed <short SHAs>. Base develop <SHA>, head <SHA>. Remaining MINOR findings: <count>.`;
 - `SQUASHED: base develop <SHA>, head <SHA>`;
 - `STOPPED: <reason>` (a wrong checkout, a missing spec output root, a broken build that
