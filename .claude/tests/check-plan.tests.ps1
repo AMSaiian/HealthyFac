@@ -8,6 +8,7 @@
 #   without a Look: line, a "Browser check: none" reason quoted in two cycles) fails alone with its line; a problem in
 #   cycle 1 does not fail a check of cycle 2.
 # - The commit lines of a cycle, the Fixup lines, the inline fix entries, the reviewed mark, and each Fixup problem.
+# - The Risk: line of each step, the Owner: Artur steps, the Depends on: lines, and the checkpoints after high steps.
 # Covers: .claude/check-plan.ps1, .claude/plan-sections.ps1, .claude/hooks/checkout-helpers.ps1, .claude/tests/test-helpers.ps1
 param([string] $ScriptsDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')))
 
@@ -54,7 +55,7 @@ Describe 'check-plan.ps1' {
       $planLines += $specLine1
       $planLines += $cycle1Commits
       if ($Change['Cycle1Lines']) { $planLines += $Change['Cycle1Lines'] }
-      $planLines += '', '- [x] Step 1: Do the first thing.', '    *   Files: `src/a.cs`', '', '#### Deviations', ''
+      $planLines += '', '- [x] Step 1: Do the first thing.', '    *   Files: `src/a.cs`', '    *   Risk: normal', '', '#### Deviations', ''
       $planLines += '### Cycle 2', ''
       if (-not $Change['NoCycle2Spec']) { $planLines += $specLine2 }
       $planLines += $cycle2Commits
@@ -62,11 +63,14 @@ Describe 'check-plan.ps1' {
       $planLines += ''
       $step2Mark = if ($Change['Step2Mark']) { $Change['Step2Mark'] } else { ' ' }
       $planLines += "- [$step2Mark] $step2", "    *   Files: $step2Files"
+      $step2Risk = if ($Change.ContainsKey('Step2Risk')) { $Change['Step2Risk'] } else { 'normal' }
+      if ($step2Risk) { $planLines += "    *   Risk: $step2Risk" }
       if ($Change['Step2Fixup']) { $planLines += "    *   Fixup: $($Change['Step2Fixup'])" }
       if ($Change['Step2Look']) { $planLines += "    *   Look: $($Change['Step2Look'])" }
       if ($Change['Step2Verify']) { $planLines += "    *   Verify: $($Change['Step2Verify'])" }
       if ($Change['Step2Extra']) { $planLines += $Change['Step2Extra'] }
-      if ($Change['Step3Files']) { $planLines += '', '- [ ] Step 3: Do the third thing.', "    *   Files: $($Change['Step3Files'])" }
+      if ($Change['Step3Files']) { $planLines += '', '- [ ] Step 3: Do the third thing.', "    *   Files: $($Change['Step3Files'])", '    *   Risk: normal' }
+      if ($Change['Step3Extra']) { $planLines += $Change['Step3Extra'] }
       if ($Change['Step3Fixup']) { $planLines += "    *   Fixup: $($Change['Step3Fixup'])" }
       $planLines += ''
       if (-not $Change['NoCycle2Deviations']) { $planLines += '#### Deviations', '' }
@@ -450,6 +454,54 @@ Describe 'check-plan.ps1' {
       $script:InlineVsStep.Exit | Should-Be 1
       $script:InlineVsStep.Output.Count | Should-Be 1
       $script:InlineVsStep.Output[0] | Should-Be "Cycle 2: src/b.cs is in the Fixup entries of 'feature(sample): added a' and 'feature(sample): added z'."
+    }
+  }
+
+  Context 'the risk labels, the manual steps, the dependencies, and the checkpoints' {
+    BeforeAll {
+      $script:NoRisk = Invoke-CheckPlan 'plan-norisk' @{ Step2Risk = $null }
+      $script:HighNoReason = Invoke-CheckPlan 'plan-high-noreason' @{ Step2Risk = 'high' }
+      $script:HighReason = Invoke-CheckPlan 'plan-high-reason' @{ Step2Risk = 'high - a new message contract' }
+      $script:OddRisk = Invoke-CheckPlan 'plan-oddrisk' @{ Step2Risk = 'medium' }
+      $script:CancelledNoRisk = Invoke-CheckPlan 'plan-cancelled-norisk' @{ Step2Risk = $null; Step2Mark = '~' }
+      $script:ArturFiles = Invoke-CheckPlan 'plan-artur-files' @{ Step2Extra = @('    *   Owner: Artur') }
+      $script:ArturNone = Invoke-CheckPlan 'plan-artur-none' @{ Step2Files = 'none'; Step2Extra = @('    *   Owner: Artur') }
+      $script:DependsEarlier = Invoke-CheckPlan 'plan-depends-earlier' @{ Step2Extra = @('    *   Depends on: Step 1') }
+      $script:DependsLater = Invoke-CheckPlan 'plan-depends-later' @{ Step3Files = '`src/c.cs`'; Step2Extra = @('    *   Depends on: Step 3') }
+      $script:CheckpointHigh = Invoke-CheckPlan 'plan-checkpoint-high' @{
+        Step2Risk = 'high - a new message contract'; Cycle2Lines = @('Checkpoints: after Step 2.') }
+      $script:CheckpointNormal = Invoke-CheckPlan 'plan-checkpoint-normal' @{ Cycle2Lines = @('Checkpoints: after Step 2.') }
+    }
+    It 'a step without a Risk: line fails with its line' {
+      $script:NoRisk.Exit | Should-Be 1
+      $script:NoRisk.Output | Should-Be 'Cycle 2: Step 2 has no Risk: line (Risk: normal, or Risk: high - <reason>).'
+    }
+    It 'a high step without a reason fails, and with a reason passes' {
+      $script:HighNoReason.Exit | Should-Be 1
+      $script:HighNoReason.Output | Should-MatchString "neither 'normal' nor 'high - <reason>'"
+      $script:HighReason.Exit | Should-Be 0
+    }
+    It 'a Risk: value other than normal or high fails' {
+      $script:OddRisk.Exit | Should-Be 1
+      $script:OddRisk.Output | Should-MatchString "neither 'normal' nor"
+    }
+    It 'a cancelled step needs no Risk: line' {
+      $script:CancelledNoRisk.Output | Where-Object { $_ -match 'Risk:' } | Should-BeFalsy
+    }
+    It 'an Owner: Artur step with files fails, and with Files: none passes' {
+      $script:ArturFiles.Exit | Should-Be 1
+      $script:ArturFiles.Output | Should-MatchString 'is an Owner: Artur step, but its Files: line names files'
+      $script:ArturNone.Exit | Should-Be 0
+    }
+    It 'a dependency on an earlier step passes, and on a later step fails' {
+      $script:DependsEarlier.Exit | Should-Be 0
+      $script:DependsLater.Exit | Should-Be 1
+      $script:DependsLater.Output | Should-Be 'Cycle 2: Step 2 depends on Step 3, which is no earlier step of the plan.'
+    }
+    It 'a checkpoint after a high step passes, and after a normal step fails' {
+      $script:CheckpointHigh.Exit | Should-Be 0
+      $script:CheckpointNormal.Exit | Should-Be 1
+      $script:CheckpointNormal.Output | Should-MatchString 'the checkpoint after Step 2 follows no .Risk: high. step'
     }
   }
 }

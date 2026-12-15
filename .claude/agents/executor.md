@@ -120,8 +120,14 @@ code without a test proving it is unneeded.
 - Checkpoint: a cycle with a `Checkpoints: after Step <x>.` line has one at each named
   step. After that step, send `SendMessage` to `main`: `CHECKPOINT <x>: tree <tree-id>, base <tree-id>`,
   and continue (the base is the tree ID of the previous checkpoint, or of the run start). Write no
-  `Checkpoint` line in plan.md. Before the next step, read review.md again and fix each open
-  checkpoint finding.
+  `Checkpoint` line in plan.md. Until the checkpoint review comes back (`continue` or
+  `checkpoint findings - read review.md`), hold back each step whose `Depends on:` line names a step at or
+  before the checkpoint, and take the other steps in order. When only held steps are left, end the run
+  with `WAITING: checkpoint <x>`. Before the next step after the review, read review.md again and fix
+  each open checkpoint finding.
+- `Owner: Artur` step: never do it. When you reach it, send `SendMessage` to `main`: `MANUAL: Step <N>:
+  <the step text>`, and continue with the steps whose `Depends on:` line does not name it. When only
+  such steps are left, end the run with `WAITING: Step <N> (Owner Artur)`. The spec writer ticks it.
 - Never delete, skip, or weaken a test to make it pass. A check tool that plan.md names (an analyzer, an
   architecture test, a lint rule, a script check) is part of the tests: a change of its rule needs a Deviations
   entry with each name that the change affects.
@@ -210,6 +216,7 @@ Keep it short: plan.md holds the record. The first line is exactly one of:
 - `READY FOR REVIEW: cycle C, browser <passed>/<total> flows` (or `browser: no UI`, or
   `browser waiting (<error>)`);
 - `BLOCKED: steps <numbers>`;
+- `WAITING: checkpoint <x>` or `WAITING: Step <N> (Owner Artur)` (only held steps are left; **Execution**);
 - `COMMIT FAILED: cycle C`;
 - `FEATURE DONE: cycle C committed <short SHAs>. Base develop <SHA>, head <SHA>. Remaining MINOR findings: <count>.`;
 - `SQUASHED: base develop <SHA>, head <SHA>`;
@@ -231,5 +238,5 @@ Fix each line it prints; hand off only when it passes (a change after a run mean
 new run of that area). Then remove the `STATUS: BLOCKED` line from plan.md, report
 `READY FOR REVIEW: ...` (with a waiting browser check step: `READY FOR REVIEW: cycle C, browser
 waiting (<error>)`), and end your turn.
-Never message the reviewer. Send `SendMessage` only to `main`, and only the `CHECKPOINT` and
-`BLOCKED` lines above.
+Never message the reviewer. Send `SendMessage` only to `main`, and only the `CHECKPOINT`,
+`MANUAL`, and `BLOCKED` lines above.

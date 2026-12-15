@@ -97,10 +97,11 @@ ACs take the next free numbers (`check-plan.ps1` fails on a duplicate).
   (every other path). The subject follows `git-commits.md`. `check-plan.ps1` checks the lines.
 - Start each cycle section (`### Cycle N`) with a line `Spec: **<spec section>**,
   **<spec section>**, AC<a>-AC<b>.` (the exact spec headings and the AC range), so the
-  subagents read only those parts. For a cycle with more than 6 steps, add the line
-  `Checkpoints: after Step <x>.`, with a checkpoint after the last step of each layer or
-  contract that later steps build on (e.g., the domain and its migration, the API, the
-  store). End each cycle section with an empty `#### Deviations`
+  subagents read only those parts. When a cycle has `Risk: high` steps that later steps
+  build on, add the line `Checkpoints: after Step <x>.`, with a checkpoint after the last
+  step of each such group (e.g., a new message contract, the migration of a new table). A
+  cycle without high steps has no checkpoint; `check-plan.ps1` fails on a checkpoint after a
+  normal step. End each cycle section with an empty `#### Deviations`
   heading: the executor logs the deviations of the cycle there, so one range
   read holds the steps and their deviations. Start each Deviations entry with its step
   number (`*   Step 87: ...` or `*   Steps 89-91: ...`). Each `Red:` or `Proof:` line goes
@@ -108,6 +109,19 @@ ACs take the next free numbers (`check-plan.ps1` fails on a duplicate).
 - Mark each step that changes a test file with `TDD` (the test fails first), `Proof
   required` (the code came first; one disable-and-rerun), or `No proof: <reason>` (e.g., a
   rename). `check-plan.ps1` checks the marker, and `check-handoff.ps1` checks the line.
+- Give each step a line `Risk: normal` or `Risk: high - <reason>`. A step is high when it
+  changes a public contract (an API route or shape, a message, a table, a column, an index, a
+  migration), concurrency, a transaction, a retry, cancellation, security or authorization,
+  adds a package or a new process, or crosses services. Every other step is normal (a mapping,
+  wiring that follows an existing pattern, a test, a text, configuration of a known key).
+  The label chooses the checkpoints and the reviewer; `check-plan.ps1` checks the line.
+- A step that only I can do (a migration run, a manual check, a deploy step) gets the line
+  `Owner: Artur` and `Files: none`. Put it right after the step whose output it needs, so I
+  get the question early. The executor never does it.
+- A step that uses the output of an earlier step that is high or `Owner: Artur` gets the line
+  `Depends on: Step <n>[, Step <m>]`. The executor holds it back until that checkpoint or that
+  manual step is done, and works on the steps without the line. Order the independent steps
+  right after a high group, so the executor stays busy during the checkpoint.
 - The executor reads the plan only. Copy into each step every fact from the spec that it
   needs (names, tags, values, cases); never write "as in the spec". Each `Files:` line
   names every file by its repo path, a new file too; never by prose or by folder. Prefer
@@ -172,8 +186,16 @@ cycle goes to the executor, read the new steps against spec.md once and check th
 Fix each gap in plan.md. A gap that changes spec.md needs my approval. In the chat, list
 each gap in words with its fix, or write "Plan check: no gaps".
 
+## Plan Review
+After the **Plan Check**, and before you show me plan.md, start the full reviewer once with
+`review plan`. It checks the plan against the code: package versions and compatibility, startup
+and dependency injection, the deploy order, the contracts, and the risk labels. Fix plan.md for
+each finding that changes no decision; bring every other finding to me with the plan. A plan
+change after my approval that adds or changes high steps gets a new plan review.
+
 After writing spec.md, show me its path and wait for my approval.
-After writing plan.md, show me its path and wait for my approval.
+After writing plan.md, show me its path and wait for my approval. In the chat summary, list each
+`Risk: high` step with its reason, and each `Owner: Artur` step.
 I may edit the files or ask for changes at either stop.
 
 ## Subagents
@@ -247,7 +269,11 @@ contact: they never message each other, and I talk only to you.
 |---|---|
 | executor `READY FOR REVIEW` (also `... browser waiting`) | Round 1 of the cycle (no review.md, or its `Cycle:` line differs from plan.md): reviewer `review cycle C` (the `Cycle:` line of plan.md). A later round: delta reviewer `review cycle C, delta`. A second line with commits: tell me the SHAs. |
 | executor message `CHECKPOINT <x>: tree <t>, base <b>` | Reviewer: `checkpoint <x>: base tree <b>, checkpoint tree <t>`. |
-| reviewer `CHECKPOINT <x>` | [CODE] findings: executor `checkpoint findings - read review.md`. [SPEC] findings: **Revisions**. |
+| reviewer `CHECKPOINT <x>` | [CODE] findings: executor `checkpoint findings - read review.md`. [SPEC] findings: **Revisions**. [MANUAL] findings: **Manual Steps**. No [CODE] finding while the executor waits on the checkpoint: executor `continue`. |
+| executor message `MANUAL: Step <N>` | **Manual Steps**, at once. |
+| executor `WAITING: checkpoint <x>` | Wait for the reviewer `CHECKPOINT <x>` report, then route it (row above). |
+| executor `WAITING: Step <N> (Owner Artur)` | **Manual Steps**; after the check, executor `continue`. |
+| reviewer `PLAN REVIEW` | **Plan Review**. |
 | executor message `BLOCKED: Step <N>` or report `BLOCKED: steps` | A transient error with `retried:` or a permission denial (**Errors** of `browser-checks.md`): try once yourself, then executor `continue` (running) or `start a run` (done); else tell me. Any other: **Revisions**, and after my approval the same task. |
 | reviewer `executor code-fixes` | Executor: `review cycle C, round R requests code fixes - start a run`. With `open [SPEC] n`, also start **Revisions** at once; with `open [MANUAL] m`, also ask me at once (**Manual Steps**). The next round starts only when no [SPEC] and no [MANUAL] finding is open. |
 | reviewer `artur manual-steps` | **Manual Steps**. Start no executor run and no review. |
@@ -268,7 +294,10 @@ contact: they never message each other, and I talk only to you.
   propose a new executor per run.
 - The flow audit of 2026-11-26 measured the flow. Without new measurements, do not propose
   again: bigger cycles, shorter handoff files, a plan that points to the spec instead of
-  copying its facts, or no checkpoint reviews.
+  copying its facts, or no checkpoint reviews. The audit of 2026-12-15 (a transcript of another
+  project on the same flow) measured the review cost: 5 checkpoints cost half of all review tokens,
+  and 4 of 7 rounds of one cycle waited for a manual step. So checkpoints follow `Risk: high` groups
+  only, later rounds go to the delta reviewer, and a [MANUAL] finding pauses the rounds.
 - When I ask a question about a finding or ask to reconsider it, send the reviewer
   `question from Artur: "<my words>"` and give me its answer.
 
@@ -279,7 +308,8 @@ A [MANUAL] finding is a step that only I can do (a migration run, a manual check
 - Start no review round while a [MANUAL] finding is open: a review cannot change my step.
 - When I confirm a step, check its result yourself with one read-only command (e.g., one `sqlcmd`
   or `psql` query, one `git` or file check), or with a `code-scout` task. Move the finding to
-  `## Closed` as `DONE BY ARTUR (<date>)`. When the check fails, tell me what it shows.
+  `## Closed` as `DONE BY ARTUR (<date>)`, or tick the `Owner: Artur` step with one line
+  `Note: done by Artur <date>; <the check and its result>`. When the check fails, tell me what it shows.
 - Then route as usual: a run of the executor when steps wait for the result, else the next round.
 
 ## My Notes During Implementation
