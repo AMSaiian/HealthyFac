@@ -180,6 +180,11 @@ Describe 'rules.tests.ps1' {
           Should-BeTrue -Because "spec.md routes executor ``$word``"
       }
     }
+    It 'spec.md asks for /compact and /model only when no agent runs, and starts the next executor after them' {
+      $script:SpecCommandText.Contains('give me the lines only when no agent') | Should-BeTrue
+      $script:SpecCommandText -match '(?m)^\|\s*executor `CYCLE COMMITTED`[^|]*\|[^|]*Phase Boundaries\*\* first' |
+        Should-BeTrue
+    }
   }
 
   Context 'the research helper' {
