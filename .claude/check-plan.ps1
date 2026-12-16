@@ -5,6 +5,7 @@
 #        (default: the "Cycle:" line of plan.md; the highest cycle when plan.md has none)
 #        [-Repo <path>] (default: the checkout that holds this script file; it serves the git calls)
 #        [-MainBranch <name>] (default: develop; the base without a "Base:" line is the merge base with origin/<name>)
+#        [-ForRun] (before the first "start a run" of a cycle: also checks the plan review, see the last problem)
 # Output: one line for each problem. Exit code 1 when there is one.
 # Problems:
 # - the cycle has no "Spec:" line;
@@ -41,12 +42,16 @@
 # - an "Owner: Artur" step (a manual step of Artur) whose Files: line names files instead of "none";
 # - a "Depends on: Step <n>" line that names no earlier step of the plan;
 # - a "Checkpoints: after Step <x>." line that names a step without "Risk: high": a checkpoint follows a group of high
-#   steps only.
+#   steps only;
+# - with -ForRun: plan.md has no "Plan reviewed: Steps 1-<N>" header line, or a step of the cycle (not cancelled) has a
+#   number above N. The plan review ran on Steps 1-N; a later step needs "review plan: steps <list>" first
+#   (.claude/commands/spec.md, Plan Review). A changed earlier step is not visible here: the spec writer names it.
 param(
   [Parameter(Mandatory = $true)][string]$Folder,
   [int]$Cycle = 0,
   [string]$Repo = (git -C $PSScriptRoot rev-parse --show-toplevel),
-  [string]$MainBranch = 'develop'
+  [string]$MainBranch = 'develop',
+  [switch]$ForRun
 )
 
 $ErrorActionPreference = 'Stop'
@@ -156,6 +161,20 @@ foreach ($step in $steps) {
       if ($number -ge [int]$step.Number -or $number -notin $planStepNumbers) {
         $problems.Add("Cycle ${Cycle}: Step $($step.Number) depends on Step $number, which is no earlier step of the plan.")
       }
+    }
+  }
+}
+
+if ($ForRun) {
+  $planReviewed = $planLines | ForEach-Object { [regex]::Match($_, '^Plan reviewed:\s*Steps 1-(\d+)\s*$') } |
+    Where-Object Success | Select-Object -First 1
+  if (-not $planReviewed) {
+    $problems.Add("plan.md has no 'Plan reviewed: Steps 1-<N>' line. Run the plan review before the first run of the cycle.")
+  } else {
+    $reviewedThrough = [int]$planReviewed.Groups[1].Value
+    $unreviewed = @($steps | Where-Object { $_.Mark -ne '~' -and [int]$_.Number -gt $reviewedThrough } | ForEach-Object { $_.Number })
+    if ($unreviewed.Count -gt 0) {
+      $problems.Add("Cycle ${Cycle}: Steps $($unreviewed -join ', ') are above 'Plan reviewed: Steps 1-$reviewedThrough'. Send the reviewer 'review plan: steps $($unreviewed -join ', ')' first.")
     }
   }
 }

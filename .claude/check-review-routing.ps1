@@ -1,6 +1,6 @@
 # check-review-routing.ps1 - prints the one allowed handoff target for a review.md, so the
 # reviewer routes by a fixed rule (.claude/agents/reviewer.md, Report).
-# Usage: pwsh .claude/check-review-routing.ps1 <path to review.md> -Scope <cycle|delta|branch|quick>
+# Usage: pwsh .claude/check-review-routing.ps1 <path to review.md> -Scope <cycle|delta|branch|branch-delta|quick>
 # -Scope branch (the task "review branch"): line 4 of review.md must be "Scope: branch" (the review of the whole
 # branch). -Scope cycle (the tasks of a cycle): no line of review.md may be "Scope: branch". A mismatch exits 1 with
 # "review.md line 4 does not match the scope <scope>: write or remove 'Scope: branch'."
@@ -10,6 +10,9 @@
 # may be "Scope: quick" or "Scope: delta", else "review.md line 4 does not match the scope <scope>: remove 'Scope:
 # <line>'.". With -Scope quick the lines are "quick approved (round R)" for APPROVE and "quick findings (round R)" for
 # CHANGES_REQUESTED. -Scope delta routes as -Scope cycle, with one more route (see Observations).
+# -Scope branch-delta (the fix round of branch findings, "review branch, delta" of the delta reviewer): line 4 of
+# review.md must be "Scope: branch-delta". It routes as -Scope branch, with one more route: APPROVE with 1 or more
+# observations is "reviewer branch-close (cycle C, round R, observations n)".
 # Output: one line "<target> <reason>", where target is "spec", "executor", "artur", "reviewer", "branch", or "quick".
 # An APPROVE goes to the executor ("executor approved (...)"): it commits the cycle (.claude/commit-cycle.ps1). With
 # -Scope branch the lines are "branch approved (cycle C)" for APPROVE and "branch findings (cycle C)" for
@@ -25,7 +28,8 @@
 # Observations: "## Observations" holds one "### O<n> <title>" block per doubt of the delta reviewer, outside its scope.
 # An observation never counts as a finding. -Scope delta with APPROVE and 1 or more observations routes "reviewer
 # full-close (cycle C, round R, observations n)": the full reviewer closes the cycle. -Scope cycle, -Scope branch, and
-# -Scope quick exit 1 with an observation: the full reviewer makes each one a finding or removes it.
+# -Scope quick exit 1 with an observation: the full reviewer makes each one a finding or removes it. -Scope
+# branch-delta allows observations as -Scope delta does.
 # Exit code 1 when review.md lacks the Cycle line, the Round line, the verdict, or the "## Open" section, and when:
 # - a "### " heading in "## Open" does not have the form "### F<n> <BLOCKER|MAJOR|MINOR> [<CODE|SPEC|MANUAL>] <title>";
 # - a "### " heading in "## Observations" does not have the form "### O<n> <title>";
@@ -34,14 +38,14 @@
 # REOPENED counts only inside "## Open", so a closed or accepted finding never routes.
 param(
   [Parameter(Mandatory = $true)][string]$ReviewPath,
-  [Parameter(Mandatory = $true)][ValidateSet('cycle', 'delta', 'branch', 'quick')][string]$Scope
+  [Parameter(Mandatory = $true)][ValidateSet('cycle', 'delta', 'branch', 'branch-delta', 'quick')][string]$Scope
 )
 
 $NotConvergingRound = 4
 $ReopenLimit = 1
 $Severities = @('BLOCKER', 'MAJOR', 'MINOR')
 $Targets = @('CODE', 'SPEC', 'MANUAL')
-$LineFourScopes = @('quick', 'delta')
+$LineFourScopes = @('quick', 'delta', 'branch-delta')
 
 if (-not (Test-Path $ReviewPath)) { Write-Error "No file: $ReviewPath"; exit 1 }
 $text = Get-Content -Raw -Path $ReviewPath
@@ -106,7 +110,7 @@ if ($observationSection.Success) {
     $observationCount++
   }
 }
-if ($Scope -ne 'delta' -and $observationCount -gt 0) {
+if ($Scope -notin 'delta', 'branch-delta' -and $observationCount -gt 0) {
   $errors.Add("review.md holds $observationCount observations: a full review makes each one a finding or removes it.")
 }
 
@@ -123,7 +127,7 @@ $reopenCounts = [regex]::Matches($openText, 'REOPENED\s*\((\d+)\)') | ForEach-Ob
 $maxReopened = ($reopenCounts | Measure-Object -Maximum).Maximum
 if ($null -eq $maxReopened) { $maxReopened = 0 }
 
-$isBranchReview = $Scope -eq 'branch'
+$isBranchReview = $Scope -in 'branch', 'branch-delta'
 $isQuickReview = $Scope -eq 'quick'
 $r = [int]$round.Groups[1].Value
 $c = [int]$cycle.Groups[1].Value
@@ -131,6 +135,8 @@ $openSuffix = (@(foreach ($target in 'SPEC', 'MANUAL') { if ($open[$target] -gt 
 
 if ($isQuickReview) {
   if ($verdict.Groups[1].Value -eq 'APPROVE') { "quick approved (round $r)" } else { "quick findings (round $r)" }
+} elseif ($isBranchReview -and $verdict.Groups[1].Value -eq 'APPROVE' -and $observationCount -gt 0) {
+  "reviewer branch-close (cycle $c, round $r, observations $observationCount)"
 } elseif ($isBranchReview) {
   if ($verdict.Groups[1].Value -eq 'APPROVE') { "branch approved (cycle $c)" } else { "branch findings (cycle $c)" }
 } elseif ($verdict.Groups[1].Value -eq 'APPROVE' -and $observationCount -gt 0) {

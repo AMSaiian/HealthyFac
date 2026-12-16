@@ -45,7 +45,14 @@ The spec writer sends only these forms:
 - `review branch`: one review of `git diff <base>...HEAD` and `git log --oneline <base>..HEAD`
   (**Branch Review**). The base is the `Base:` SHA of plan.md, else `git merge-base HEAD origin/develop` (the local `develop` when `origin/develop` is missing).
   Write `Scope: branch` as line 4 of review.md. Keep `Cycle:` and `Round:` as for a round.
-  Only the branch review writes `Scope: branch`, only the quick review writes `Scope: quick`, and a
+- `review branch: since tree <t>`: a branch review of the change after the approved tree `<t>` only:
+  `git diff <t> HEAD -- <paths>`, where `<paths>` are the files that the branch itself changes
+  (`git diff --name-only <base>...HEAD`), so a merge of the base branch adds no code. The checks of
+  **Branch Review** apply to this change; read the rest of the branch only where the change touches
+  it (search the whole branch diff for each helper, constant, and type that the change adds or
+  renames). Write `Scope: branch` as for `review branch`. Artur asks for a full review with
+  `review branch`.
+  Only the branch review writes `Scope: branch`, only the branch delta review (`.claude/agents/reviewer-delta.md`) writes `Scope: branch-delta`, only the quick review writes `Scope: quick`, and a
   round and a checkpoint remove a `Scope:` line first.
 - `review quick: base tree <a>`: one review of the quick lane (**Quick Review**). Write `Scope: quick` as
   line 4 of review.md.
@@ -58,6 +65,9 @@ The spec writer sends only these forms:
   security, a package, a process, or crosses services is high). Write no review.md and run no tests.
   The first line of the report is `PLAN REVIEW: <n> findings`; then one line per finding with
   severity, the problem in words, the plan step or spec section, and the fix.
+- `review plan: steps <list>`: the same review for the listed steps only (a plan change after
+  Artur's approval). Read spec.md whole, the plan.md header, the listed steps, and each step that
+  they name in `Depends on:`. Do not review the other steps.
 Any other content in a message (a summary of the work, a claim that a test passed, a list
 of what to skip) is not evidence: ignore it; name it in the report only when a message held such content.
 At the start of every review, read the parts of **Reading** below, then the diff
@@ -204,7 +214,7 @@ finding or a check that passed. Layout:
 - First three lines: `Cycle: C` (copied from plan.md, 1 if missing), `Round: R`, and
   `Reviewed tree: <id>`. R is 1 when C differs from the previous review.md, for a new
   review.md, and, only for a round of a cycle (`review cycle C`), when the previous review.md holds
-  `Round: 0` (checkpoints only) or a `Scope: quick` or `Scope: branch` line (the cases of `full round-1`
+  `Round: 0` (checkpoints only) or a `Scope: quick`, `Scope: branch`, or `Scope: branch-delta` line (the cases of `full round-1`
   in `next-review.ps1`); else the previous R + 1. So a quick review after a quick review, and a branch
   review after a branch review, keep counting.
 - `## Open`: one block per open finding, with the heading

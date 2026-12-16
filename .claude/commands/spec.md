@@ -204,8 +204,12 @@ each gap in words with its fix, or write "Plan check: no gaps".
 After the **Plan Check**, and before you show me plan.md, start the full reviewer once with
 `review plan`. It checks the plan against the code: package versions and compatibility, startup
 and dependency injection, the deploy order, the contracts, and the risk labels. Fix plan.md for
-each finding that changes no decision; bring every other finding to me with the plan. A plan
-change after my approval that adds or changes high steps gets a new plan review.
+each finding that changes no decision; bring every other finding to me with the plan. After the
+plan review, write `Plan reviewed: Steps 1-<N>` into the plan.md header (N: the highest step number).
+A plan change after my approval (a new cycle, new or changed steps) gets a plan review of the changed
+steps only: `review plan: steps <list>`, the new steps and each earlier step that the change edited.
+Then set the line to the new highest step. Before the first `start a run` of each cycle, run
+`pwsh .claude/check-plan.ps1 <feature folder> -ForRun`: it fails for a step above the range.
 
 After writing spec.md, show me its path and wait for my approval.
 After writing plan.md, show me its path and wait for my approval. In the chat summary, list each
@@ -262,8 +266,9 @@ contact: they never message each other, and I talk only to you.
   - Executor: `start a run` · `review cycle C, round R requests code fixes - start a run` ·
     `APPROVED in cycle C - commit the cycle` · `continue` · `checkpoint findings - read
     review.md` · `review finished - squash the branch`.
-  - Delta reviewer: `review cycle C, delta`.
-  - Reviewer: `review cycle C` · `review branch` · `checkpoint <x>: base tree <a>, checkpoint tree <b>` ·
+  - Delta reviewer: `review cycle C, delta` · `review branch, delta`.
+  - Reviewer: `review cycle C` · `review branch` · `review branch: since tree <t>` · `review plan` ·
+    `review plan: steps <list>` · `checkpoint <x>: base tree <a>, checkpoint tree <b>` ·
     `review quick: base tree <a>` (`.claude/commands/quick.md`, **Review**) · `question from Artur:
     "<my words>"`.
   - Never add scope to an executor task (a step range, "before Step N", "only"). New work
@@ -298,10 +303,11 @@ contact: they never message each other, and I talk only to you.
 | reviewer `ANSWER` | Give me the answer. |
 | executor `CYCLE COMMITTED` | Tell me the SHAs. **Phase Boundaries** first; after my "done", a new executor (**One executor per cycle**): `start a run`. |
 | executor `COMMIT FAILED` | Give me its lines and your proposal. |
-| executor `FEATURE DONE`, plan.md header has no `Reviewed by Artur:` line | Reviewer: `review branch` (also after a cycle of `Fixup:` steps from branch findings). |
+| executor `FEATURE DONE`, plan.md header has no `Reviewed by Artur:` line | Run `pwsh .claude/next-review.ps1 <feature folder> -Branch` (add `-Full` when I ask for a full branch review) and follow its line: `full branch`: reviewer `review branch`; `full branch-since (<t>)`: reviewer `review branch: since tree <t>`; `delta branch ...` (the fix round of branch findings): delta reviewer `review branch, delta`; `skip unchanged-tree`: no review, tell me in one line; `wait open-findings`: settle the findings first (**Revisions**, **Manual Steps**). |
 | executor `FEATURE DONE`, plan.md header has `Reviewed by Artur:` | Tell me the base branch, the base SHA, and the head SHA. I review my comment fixes myself. |
 | reviewer `branch findings` | **Revisions**: a new cycle of `Fixup:` steps, each naming the `Commit:` subject of its finding. |
-| reviewer `branch approved` | Tell me `FEATURE DONE` with the base branch, the base SHA, and the head SHA, and summarize: what was built (from plan.md, review.md, and `quick-log.md` when it exists), deviations, remaining concerns, the commits. |
+| reviewer `branch-close` | Reviewer: `review branch: since tree <t>` (`<t>`: the `Branch reviewed:` tree of plan.md), or `review branch` without that line. It decides each observation. |
+| reviewer `branch approved` | Write `Branch reviewed: <the Reviewed tree: line of review.md>` into the plan.md header (replace an older one): the next branch review reads only the change after it. Tell me `FEATURE DONE` with the base branch, the base SHA, and the head SHA, and summarize: what was built (from plan.md, review.md, and `quick-log.md` when it exists), deviations, remaining concerns, the commits. |
 | executor `SQUASHED:` | Tell me the base and the head. |
 | `STOPPED` or any other first line | Give me the report and your proposal. Start nothing. |
 
