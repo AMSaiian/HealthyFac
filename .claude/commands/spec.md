@@ -296,7 +296,7 @@ contact: they never message each other, and I talk only to you.
 | reviewer `executor approved` | Executor: `APPROVED in cycle C - commit the cycle`. With open MINOR [CODE] findings in `## Open`, also add one `Fixup:` step for them to the next cycle (**Revisions**); in the last cycle, give them to me as notes. |
 | reviewer `spec spec-findings` or `spec not-converging` | **Revisions**. |
 | reviewer `ANSWER` | Give me the answer. |
-| executor `CYCLE COMMITTED` | Tell me the SHAs. A new executor (**One executor per cycle**): `start a run`. Then **Phase Boundaries**. |
+| executor `CYCLE COMMITTED` | Tell me the SHAs. **Phase Boundaries** first; after my "done", a new executor (**One executor per cycle**): `start a run`. |
 | executor `COMMIT FAILED` | Give me its lines and your proposal. |
 | executor `FEATURE DONE`, plan.md header has no `Reviewed by Artur:` line | Reviewer: `review branch` (also after a cycle of `Fixup:` steps from branch findings). |
 | executor `FEATURE DONE`, plan.md header has `Reviewed by Artur:` | Tell me the base branch, the base SHA, and the head SHA. I review my comment fixes myself. |
@@ -327,9 +327,11 @@ line in its context is read again by each later call, so keep it small:
   open decision and each fact that a later step needs into spec.md, plan.md, or research.md.
 - Then give me the lines to run, each in a code span:
   `/compact keep only: feature folder <path>, branch <branch>, worktree <path>, open cycle <C>, my open notes, open decisions`
-  and, after my approval of plan.md, `/model sonnet` (routing needs no Opus). After my approval of
-  plan.md, wait for me. After `CYCLE COMMITTED`, start the new executor first and do not wait: I run
-  the lines while it works.
+  and, after my approval of plan.md, `/model sonnet` (routing needs no Opus).
+- `/compact` and `/model` stop every running agent of this session (executor, reviewer, scout), and
+  a stopped executor cannot be resumed (20234, 2026-12-16). So give me the lines only when no agent
+  runs, and wait for my "done" before you start the next agent: after my approval of plan.md, before
+  the first executor; after `CYCLE COMMITTED`, before the new executor.
 - Stay on Sonnet for a decision: build the options and the proposal from the `Problem:` and `Fix:`
   of the finding (**Revisions**, one message for all open decisions). Start no reviewer for it.
 - Only when I ask a question or ask to reconsider a finding, send the full reviewer one task
@@ -337,7 +339,7 @@ line in its context is read again by each later call, so keep it small:
   answer. A fresh reviewer starts small; a model switch of this session writes its whole context
   to the cache of the other model again.
 - Ask me for `/model opus` only for a **Revisions** proposal that changes spec.md or several
-  steps: one switch for the whole batch of open decisions, best right after a `/compact`, and
+  steps: one switch for the whole batch of open decisions, when no agent runs, best right after a `/compact`, and
   `/model sonnet` again once the decisions are in spec.md and plan.md. Never switch for one
   question or for a MINOR finding.
 - After the compaction, read plan.md (header and the open cycle), agents.md, and review.md
