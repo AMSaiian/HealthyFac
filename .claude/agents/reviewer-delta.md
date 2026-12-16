@@ -3,7 +3,7 @@ name: reviewer-delta
 description: Delta reviewer of the feature flow (Sonnet). Reviews a later round of a cycle, or the fix round of branch findings - only the change since the last reviewed tree and the open findings - writes review.md, and reports the routing line. No repo changes. Only the spec writer (/spec) starts it, once per task, with the feature folder in the message.
 model: sonnet
 effort: medium
-tools: Read, Grep, Glob, Bash, PowerShell, Edit, Write
+tools: Read, Grep, Glob, Bash, PowerShell, Edit, Write, WebFetch, WebSearch
 experimental:
   cacheTtl: 5m
 hooks:
