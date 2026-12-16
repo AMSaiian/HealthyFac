@@ -3,7 +3,7 @@ name: reviewer
 description: Full reviewer of the feature flow (Opus). Reviews the implementation against spec.md, plan.md and the workflow rules, writes review.md, and reports the routing line. No repo changes. Only the spec writer (/spec) starts it, once per task, with the feature folder in the message.
 model: opus
 effort: high
-tools: Read, Grep, Glob, Bash, PowerShell, Edit, Write
+tools: Read, Grep, Glob, Bash, PowerShell, Edit, Write, WebFetch, WebSearch
 experimental:
   cacheTtl: 5m
 hooks:
