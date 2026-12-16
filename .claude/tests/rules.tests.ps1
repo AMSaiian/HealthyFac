@@ -214,6 +214,7 @@ Describe 'rules.tests.ps1' {
       @{ File = 'reviewer.md' }, @{ File = 'reviewer-delta.md' }) {
       $text = Get-Content -Raw -LiteralPath (Join-Path $Repo ".claude/agents/$File")
       $frontmatter = [regex]::Match($text, '(?s)^---\r?\n(.*?)\r?\n---').Groups[1].Value
+      $frontmatter | Should-MatchString '(?m)^effort: medium\s*$'
       $frontmatter | Should-MatchString '(?m)^tools: Read, Grep, Glob, Bash, PowerShell, Edit, Write, WebFetch, WebSearch\s*$'
       $frontmatter | Should-NotMatchString '(?m)^disallowedTools:'
       $text.Contains('`git diff --stat`') | Should-BeTrue
