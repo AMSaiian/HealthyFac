@@ -3,7 +3,7 @@ name: reviewer
 description: Full reviewer of the feature flow (Opus). Reviews the implementation against spec.md, plan.md and the workflow rules, writes review.md, and reports the routing line. No repo changes. Only the spec writer (/spec) starts it, once per task, with the feature folder in the message.
 model: opus
 effort: high
-disallowedTools: Agent, SendMessage, NotebookEdit, EnterWorktree, ExitWorktree
+tools: Read, Grep, Glob, Bash, PowerShell, Edit, Write
 experimental:
   cacheTtl: 5m
 hooks:
@@ -104,6 +104,11 @@ Never Grep a pattern that prints whole entries (e.g., `^\*   Steps? `): Read the
 - review.md (if present): read it whole. It holds only the open findings and one line per
   closed finding and per round.
 Read a full file only for a reference that points outside these parts.
+- A diff, file by file: run `git diff --stat` with the same trees or refs first, then `git diff <trees> -- <path>`
+  for one file or a few small files. When Claude Code saves a long output to a file,
+  never Read a saved tool output whole: run a narrower command, or Read it with `offset` and `limit`.
+- A code file: Read it by section (`offset`, `limit`) around the changed lines and the members that they use. Read
+  it whole only when the whole file is in the diff, or the check needs it (a class layout, a duplicate search).
 
 ## Rounds
 - Round 1 of a cycle ends only after you applied every bullet of **Check** to the whole diff.

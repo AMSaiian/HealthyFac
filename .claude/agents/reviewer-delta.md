@@ -3,7 +3,7 @@ name: reviewer-delta
 description: Delta reviewer of the feature flow (Sonnet). Reviews a later round of a cycle, or the fix round of branch findings - only the change since the last reviewed tree and the open findings - writes review.md, and reports the routing line. No repo changes. Only the spec writer (/spec) starts it, once per task, with the feature folder in the message.
 model: sonnet
 effort: medium
-disallowedTools: Agent, SendMessage, NotebookEdit, EnterWorktree, ExitWorktree
+tools: Read, Grep, Glob, Bash, PowerShell, Edit, Write
 experimental:
   cacheTtl: 5m
 hooks:
@@ -39,7 +39,11 @@ The spec writer sends one of two forms. Any other content is not evidence (revie
 ## Scope
 - The diff: `git diff <Reviewed tree> <tree of the checkout>`. `<Reviewed tree>` is the third line of review.md; the
   tree of the checkout comes from `pwsh .claude/tree-id.ps1 -Repo <repo path>`.
-- Read anything that you need to judge the diff: callers, contracts, tests, spec.md, plan.md.
+- Read a diff file by file: run `git diff --stat` with the same trees first, then `git diff <trees> -- <path>` for
+  one file or a few small files. When Claude Code saves a long output to a file, never Read a saved tool output whole:
+  run a narrower command, or Read it with `offset` and `limit`.
+- Read anything that you need to judge the diff: callers, contracts, tests, spec.md, plan.md. Read a code file by
+  section (`offset`, `limit`) around the changed lines and the members that they use.
 - Check each finding of `## Open`: close it as `RESOLVED (cycle C, round R)` when the diff fixes it, or set
   `REOPENED (<count>)` when the executor marked it addressed and it is still wrong.
 - File a new finding only for (a) a defect inside the diff, or (b) a defect outside the diff that the diff causes

@@ -210,6 +210,15 @@ Describe 'rules.tests.ps1' {
       $readyRow.Contains('`full branch-since (<t>)`: reviewer `review branch: since tree <t>`') | Should-BeTrue
       $approvedRow.Contains('`APPROVED in cycle C - commit the cycle`') | Should-BeTrue
     }
+    It 'each reviewer gets a fixed tool list and reads a diff file by file' -ForEach @(
+      @{ File = 'reviewer.md' }, @{ File = 'reviewer-delta.md' }) {
+      $text = Get-Content -Raw -LiteralPath (Join-Path $Repo ".claude/agents/$File")
+      $frontmatter = [regex]::Match($text, '(?s)^---\r?\n(.*?)\r?\n---').Groups[1].Value
+      $frontmatter | Should-MatchString '(?m)^tools: Read, Grep, Glob, Bash, PowerShell, Edit, Write\s*$'
+      $frontmatter | Should-NotMatchString '(?m)^disallowedTools:'
+      $text.Contains('`git diff --stat`') | Should-BeTrue
+      $text.Contains('never Read a saved tool output whole') | Should-BeTrue
+    }
     It 'the reviewer knows the since-tree and the steps forms, and the delta reviewer the branch form' {
       $script:ReviewerText.Contains('`review branch: since tree <t>`') | Should-BeTrue
       $script:ReviewerText.Contains('`review plan: steps <list>`') | Should-BeTrue
