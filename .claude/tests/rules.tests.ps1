@@ -187,6 +187,35 @@ Describe 'rules.tests.ps1' {
     }
   }
 
+  Context 'the review of the change since the last approval' {
+    BeforeAll {
+      $script:SpecText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/commands/spec.md')
+      $script:NextText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/next-review.ps1')
+      $script:ReviewerText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/agents/reviewer.md')
+      $script:DeltaText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/agents/reviewer-delta.md')
+      $script:FeatureDoneRow = [regex]::Match($script:SpecText, '(?m)^\| executor `FEATURE DONE`, plan.md header has no.*$').Value
+    }
+    It 'the FEATURE DONE row runs next-review.ps1 -Branch and routes each of its branch lines' -ForEach @(
+      @{ Line = 'full branch'; Task = 'review branch' }, @{ Line = 'full branch-since'; Task = 'review branch: since tree' },
+      @{ Line = 'delta branch'; Task = 'review branch, delta' }) {
+      $script:FeatureDoneRow.Contains('next-review.ps1 <feature folder> -Branch') | Should-BeTrue
+      $script:NextText.Contains("`"$Line") -or $script:NextText.Contains("'$Line") | Should-BeTrue
+      $script:FeatureDoneRow.Contains("``$Line") | Should-BeTrue
+      $script:FeatureDoneRow.Contains($Task) | Should-BeTrue
+    }
+    It 'the reviewer knows the since-tree and the steps forms, and the delta reviewer the branch form' {
+      $script:ReviewerText.Contains('`review branch: since tree <t>`') | Should-BeTrue
+      $script:ReviewerText.Contains('`review plan: steps <list>`') | Should-BeTrue
+      $script:DeltaText.Contains('`review branch, delta`') | Should-BeTrue
+      $script:DeltaText.Contains('-Scope branch-delta') | Should-BeTrue
+    }
+    It 'spec.md records the approved branch tree and the reviewed plan steps, and checks the range before a run' {
+      $script:SpecText.Contains('Write `Branch reviewed: <the Reviewed tree: line of review.md>`') | Should-BeTrue
+      $script:SpecText.Contains('`Plan reviewed: Steps 1-<N>`') | Should-BeTrue
+      $script:SpecText.Contains('check-plan.ps1 <feature folder> -ForRun') | Should-BeTrue
+    }
+  }
+
   Context 'the research helper' {
     BeforeAll {
       $script:ScoutText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/agents/code-scout.md')

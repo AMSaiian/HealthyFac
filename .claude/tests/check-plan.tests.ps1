@@ -9,6 +9,7 @@
 #   cycle 1 does not fail a check of cycle 2.
 # - The commit lines of a cycle, the Fixup lines, the inline fix entries, the reviewed mark, and each Fixup problem.
 # - The Risk: line of each step, the Owner: Artur steps, the Depends on: lines, and the checkpoints after high steps.
+# - -ForRun: the "Plan reviewed: Steps 1-N" line and the steps above it.
 # Covers: .claude/check-plan.ps1, .claude/plan-sections.ps1, .claude/hooks/checkout-helpers.ps1, .claude/tests/test-helpers.ps1
 param([string] $ScriptsDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')))
 
@@ -502,6 +503,34 @@ Describe 'check-plan.ps1' {
       $script:CheckpointHigh.Exit | Should-Be 0
       $script:CheckpointNormal.Exit | Should-Be 1
       $script:CheckpointNormal.Output | Should-MatchString 'the checkpoint after Step 2 follows no .Risk: high. step'
+    }
+  }
+
+  Context 'the plan review before a run (-ForRun)' {
+    BeforeAll {
+      $step3 = @{ Step3Files = '`src/c.cs`' }
+      $script:ReviewedAll = Invoke-CheckPlan 'plan-run-reviewed' ($step3 + @{ HeaderLines = @('Plan reviewed: Steps 1-3') }) @('-ForRun')
+      $script:ReviewedPart = Invoke-CheckPlan 'plan-run-part' ($step3 + @{ HeaderLines = @('Plan reviewed: Steps 1-1') }) @('-ForRun')
+      $script:NoReviewLine = Invoke-CheckPlan 'plan-run-none' $step3 @('-ForRun')
+      $script:CancelledAbove = Invoke-CheckPlan 'plan-run-cancelled' @{ Step2Mark = '~'; HeaderLines = @('Plan reviewed: Steps 1-1') } @('-ForRun')
+      $script:WithoutForRun = Invoke-CheckPlan 'plan-no-forrun' ($step3 + @{ HeaderLines = @('Plan reviewed: Steps 1-1') })
+    }
+    It 'a cycle inside the reviewed steps passes' {
+      $script:ReviewedAll.Exit | Should-Be 0
+    }
+    It 'steps above the reviewed range fail and name the plan review task' {
+      $script:ReviewedPart.Exit | Should-Be 1
+      $script:ReviewedPart.Output | Should-Be "Cycle 2: Steps 2, 3 are above 'Plan reviewed: Steps 1-1'. Send the reviewer 'review plan: steps 2, 3' first."
+    }
+    It 'a plan without a Plan reviewed line fails' {
+      $script:NoReviewLine.Exit | Should-Be 1
+      $script:NoReviewLine.Output | Should-MatchString "no 'Plan reviewed: Steps 1-<N>' line"
+    }
+    It 'a cancelled step above the range needs no review' {
+      $script:CancelledAbove.Exit | Should-Be 0
+    }
+    It 'without -ForRun the range is not checked' {
+      $script:WithoutForRun.Exit | Should-Be 0
     }
   }
 }

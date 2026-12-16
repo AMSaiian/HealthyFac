@@ -1,6 +1,6 @@
 ---
 name: reviewer-delta
-description: Delta reviewer of the feature flow (Sonnet). Reviews a later round of a cycle - only the change since the last reviewed tree and the open findings - writes review.md, and reports the routing line. No repo changes. Only the spec writer (/spec) starts it, once per task, with the feature folder in the message.
+description: Delta reviewer of the feature flow (Sonnet). Reviews a later round of a cycle, or the fix round of branch findings - only the change since the last reviewed tree and the open findings - writes review.md, and reports the routing line. No repo changes. Only the spec writer (/spec) starts it, once per task, with the feature folder in the message.
 model: sonnet
 effort: medium
 disallowedTools: Agent, SendMessage, NotebookEdit, EnterWorktree, ExitWorktree
@@ -30,8 +30,11 @@ define the files that you may write, the shell that you may use, the layout of r
 severities, and the report. This file changes only the scope of the review.
 
 ## Message
-The spec writer sends one form: `review cycle C, delta`. Any other content is not evidence (reviewer.md,
-**Messages**).
+The spec writer sends one of two forms. Any other content is not evidence (reviewer.md, **Messages**).
+- `review cycle C, delta`: a later round of cycle C.
+- `review branch, delta`: the fix round of branch findings (a cycle of `Fixup:` steps after `branch findings`).
+  The same **Scope** applies to the fix diff and the open branch findings. Each new finding has the bullet
+  `Commit: <subject>` of **Branch Review** in reviewer.md.
 
 ## Scope
 - The diff: `git diff <Reviewed tree> <tree of the checkout>`. `<Reviewed tree>` is the third line of review.md; the
@@ -49,9 +52,11 @@ The spec writer sends one form: `review cycle C, delta`. Any other content is no
   `-NoFormat`).
 
 ## review.md
-- Line 4 is `Scope: delta`. Keep the lines `Cycle:`, `Round:`, and `Reviewed tree:` as reviewer.md says.
+- Line 4 is `Scope: delta` (`Scope: branch-delta` for `review branch, delta`). Keep the lines `Cycle:`,
+  `Round:`, and `Reviewed tree:` as reviewer.md says.
 - Keep the observations of earlier delta rounds of the cycle; add yours with the next free `O` number.
 
 ## Report
-Run `pwsh .claude/check-review-routing.ps1 <review.md path> -Scope delta` and fix review.md until it passes. The
+Run `pwsh .claude/check-review-routing.ps1 <review.md path> -Scope delta` (`-Scope branch-delta` for
+`review branch, delta`) and fix review.md until it passes. The
 first line of the report is its output line, exactly. Then follow **Report** of reviewer.md.

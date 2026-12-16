@@ -20,7 +20,7 @@ Describe 'check-review-routing.ps1' {
       $status = if ($Change['OpenReopened']) { '*   Status: REOPENED (2)' } elseif ($Change['ReopenedOnce']) { '*   Status: REOPENED (1)' } else { '*   Status: NEW' }
       $majorCode = if ($Change['WrongTable']) { 2 } elseif ($Change['NoOpen']) { 0 } else { 1 }
       $verdict = if ($Change['Approve']) { 'APPROVE' } else { 'CHANGES_REQUESTED' }
-      $scopeLine = if ($Change['Branch']) { 'Scope: branch' } elseif ($Change['Quick']) { 'Scope: quick' } elseif ($Change['Delta']) { 'Scope: delta' } else { '' }
+      $scopeLine = if ($Change['Branch']) { 'Scope: branch' } elseif ($Change['Quick']) { 'Scope: quick' } elseif ($Change['Delta']) { 'Scope: delta' } elseif ($Change['BranchDelta']) { 'Scope: branch-delta' } else { '' }
       $lateScope = if ($Change['ScopeLate']) { @('Scope: branch', '') } else { @() }
       $isCodeless = $Change['NoOpen'] -or $Change['OnlySpec'] -or $Change['OnlyManual']
       $codeBlock = if ($isCodeless) { @() } else { @($heading, $status, '*   Where: `src/a.cs:10`', '') }
@@ -177,6 +177,33 @@ Describe 'check-review-routing.ps1' {
     It 'an observation heading in another format fails' {
       $script:BadObservation.Exit | Should-Be 1
       ($script:BadObservation.Output -join ' ') | Should-MatchString 'is not .### O<n>'
+    }
+  }
+
+  Context 'the delta review of a branch fix round' {
+    BeforeAll {
+      $script:BranchDeltaApproved = Invoke-Routing 'review-branch-delta-approve' @{ Approve = $true; NoOpen = $true; BranchDelta = $true } 'branch-delta'
+      $script:BranchDeltaObservation = Invoke-Routing 'review-branch-delta-observation' @{
+        Approve = $true; NoOpen = $true; BranchDelta = $true; Observation = $true } 'branch-delta'
+      $script:BranchDeltaFindings = Invoke-Routing 'review-branch-delta-findings' @{ BranchDelta = $true } 'branch-delta'
+      $script:BranchDeltaMissing = Invoke-Routing 'review-branch-delta-missing' @{ Approve = $true; NoOpen = $true; Branch = $true } 'branch-delta'
+      $script:BranchWithDeltaLine = Invoke-Routing 'review-branch-with-delta-line' @{ BranchDelta = $true } 'branch'
+    }
+    It 'a branch delta APPROVE without observations is a branch approval' {
+      ($script:BranchDeltaApproved.Output -join '') | Should-Be 'branch approved (cycle 1)'
+    }
+    It 'a branch delta APPROVE with an observation routes to the full reviewer' {
+      $script:BranchDeltaObservation.Exit | Should-Be 0
+      ($script:BranchDeltaObservation.Output -join '') | Should-Be 'reviewer branch-close (cycle 1, round 2, observations 1)'
+    }
+    It 'a branch delta round with a finding routes as branch findings' {
+      ($script:BranchDeltaFindings.Output -join '') | Should-Be 'branch findings (cycle 1)'
+    }
+    It 'the Scope line must match the branch delta scope, both ways' {
+      $script:BranchDeltaMissing.Exit | Should-Be 1
+      ($script:BranchDeltaMissing.Output -join ' ') | Should-BeLikeString "*write 'Scope: branch-delta'*"
+      $script:BranchWithDeltaLine.Exit | Should-Be 1
+      ($script:BranchWithDeltaLine.Output -join ' ') | Should-BeLikeString "*remove 'Scope: branch-delta'*"
     }
   }
 
