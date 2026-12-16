@@ -203,6 +203,13 @@ Describe 'rules.tests.ps1' {
       $script:FeatureDoneRow.Contains("``$Line") | Should-BeTrue
       $script:FeatureDoneRow.Contains($Task) | Should-BeTrue
     }
+    It 'the READY FOR REVIEW row routes the branch lines of a fix cycle, and branch approved commits that cycle' {
+      $readyRow = [regex]::Match($script:SpecText, '(?m)^\| executor `READY FOR REVIEW`.*$').Value
+      $approvedRow = [regex]::Match($script:SpecText, '(?m)^\| reviewer `branch approved`.*$').Value
+      $readyRow.Contains('`delta branch ...`: delta reviewer `review branch, delta`') | Should-BeTrue
+      $readyRow.Contains('`full branch-since (<t>)`: reviewer `review branch: since tree <t>`') | Should-BeTrue
+      $approvedRow.Contains('`APPROVED in cycle C - commit the cycle`') | Should-BeTrue
+    }
     It 'the reviewer knows the since-tree and the steps forms, and the delta reviewer the branch form' {
       $script:ReviewerText.Contains('`review branch: since tree <t>`') | Should-BeTrue
       $script:ReviewerText.Contains('`review plan: steps <list>`') | Should-BeTrue

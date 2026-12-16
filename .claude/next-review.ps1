@@ -8,9 +8,12 @@
 #        -Branch: the review after the last cycle (executor FEATURE DONE); see Branch output below.
 #        -Full: with -Branch, Artur asked for a full branch review.
 # Output: one line, in this order of the rules:
+# - the lines of a fix round (see Branch output) when review.md is a fix round of branch findings: the cycle of
+#   Fixup steps after "branch findings" ends with READY FOR REVIEW, and its review is the branch fix round, never a
+#   cycle review that replaces the branch review.md;
 # - "full round-1 (cycle C)": review.md belongs to another review: no review.md, its "Cycle:" line differs from the
-#   "Cycle:" line of plan.md, or it holds a "Scope: quick", "Scope: branch", or "Scope: branch-delta" line (the last review was a quick or a
-#   branch review). Its open findings are not findings of this cycle, so this rule comes first;
+#   "Cycle:" line of plan.md, or it holds a "Scope: quick", "Scope: branch", or "Scope: branch-delta" line (the last review was a quick or an
+#   approved branch review). Its open findings are not findings of this cycle, so this rule comes first;
 # - "wait open-findings (open [SPEC] n, open [MANUAL] m)": an open [SPEC] or [MANUAL] finding in "## Open" of
 #   review.md of this cycle (also of a checkpoint); the spec writer settles it first (Revisions, Manual Steps), and no
 #   review runs;
@@ -61,10 +64,10 @@ function Get-ContractPaths([string] $fromTree, [string] $toTree) {
   @(git -C $Repo diff --name-only $fromTree $toTree | Where-Object { $_ -match $ContractPathPattern })
 }
 
-if ($Branch) {
+$isBranchFixRound = [regex]::IsMatch($reviewText, '(?m)^Scope:\s*(branch|branch-delta)\s*$') -and
+  [regex]::IsMatch($reviewText, '(?m)^Verdict:\s*CHANGES_REQUESTED\s*$')
+if ($Branch -or $isBranchFixRound) {
   $tree = "$(& (Join-Path $PSScriptRoot 'tree-id.ps1') -Repo $Repo)".Trim()
-  $isBranchFixRound = [regex]::IsMatch($reviewText, '(?m)^Scope:\s*(branch|branch-delta)\s*$') -and
-    [regex]::IsMatch($reviewText, '(?m)^Verdict:\s*CHANGES_REQUESTED\s*$')
   if ($isBranchFixRound -and -not $Full) {
     $waitLine = Get-OpenWaitLine $reviewText
     if ($waitLine) { $waitLine; exit 0 }
