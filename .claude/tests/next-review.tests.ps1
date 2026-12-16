@@ -59,7 +59,11 @@ Describe 'next-review.ps1' {
       $script:Package = Invoke-NextReview 'package' @{ Edit = 'src/App.csproj' }
       $script:Migration = Invoke-NextReview 'migration' @{ Edit = 'src/Migrations/0001.cs' }
       $script:AfterQuick = Invoke-NextReview 'after-quick' @{ Scope = 'quick'; Open = '### F2 MAJOR [SPEC] The spec has a gap'; Edit = 'src/a.cs' }
-      $script:AfterBranch = Invoke-NextReview 'after-branch' @{ Scope = 'branch'; Edit = 'src/a.cs' }
+      $script:AfterBranch = Invoke-NextReview 'after-branch' @{ Scope = 'branch'; Verdict = 'APPROVE'; Edit = 'src/a.cs' }
+      $script:BranchFixCycle = Invoke-NextReview 'branch-fix-cycle' @{
+        Scope = 'branch'; ReviewCycle = 1; Open = '### F7 MAJOR [CODE] The helper is a duplicate'; Edit = 'src/a.cs' }
+      $script:BranchFixCyclePackage = Invoke-NextReview 'branch-fix-cycle-package' @{
+        Scope = 'branch-delta'; Open = '### F7 MAJOR [CODE] The helper is a duplicate'; Edit = 'src/App.csproj' }
       $script:AfterCheckpoint = Invoke-NextReview 'after-checkpoint' @{ Round = 0; Edit = 'src/a.cs' }
       $script:CheckpointManual = Invoke-NextReview 'checkpoint-manual' @{
         Round = 0; Open = '### F3 BLOCKER [MANUAL] The migration is not applied'; Edit = 'src/a.cs' }
@@ -74,8 +78,12 @@ Describe 'next-review.ps1' {
     It 'a review.md of a quick review means a full round 1, before its open findings' {
       ($script:AfterQuick.Output -join '') | Should-Be 'full round-1 (cycle 2)'
     }
-    It 'a review.md of a branch review means a full round 1' {
+    It 'a review.md of an approved branch review means a full round 1' {
       ($script:AfterBranch.Output -join '') | Should-Be 'full round-1 (cycle 2)'
+    }
+    It 'the fix cycle of branch findings goes to the branch fix round, not to a cycle review' {
+      ($script:BranchFixCycle.Output -join '') | Should-Be 'delta branch (round 4)'
+      ($script:BranchFixCyclePackage.Output -join '') | Should-MatchString '^full branch-since \([0-9a-f]{40}\)$'
     }
     It 'a review.md of checkpoints only (Round: 0) means a full round 1' {
       ($script:AfterCheckpoint.Output -join '') | Should-Be 'full round-1 (cycle 2)'
@@ -107,8 +115,8 @@ Describe 'next-review.ps1' {
       ($script:Package.Output -join '') | Should-Be 'full contract-change (src/App.csproj)'
       ($script:Migration.Output -join '') | Should-Be 'full contract-change (src/Migrations/0001.cs)'
     }
-    It 'a review.md of a branch delta review means a full round 1' {
-      $result = Invoke-NextReview 'after-branch-delta' @{ Scope = 'branch-delta'; Edit = 'src/a.cs' }
+    It 'a review.md of an approved branch delta review means a full round 1' {
+      $result = Invoke-NextReview 'after-branch-delta' @{ Scope = 'branch-delta'; Verdict = 'APPROVE'; Edit = 'src/a.cs' }
       ($result.Output -join '') | Should-Be 'full round-1 (cycle 2)'
     }
   }
