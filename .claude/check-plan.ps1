@@ -42,7 +42,8 @@
 # - an "Owner: Artur" step (a manual step of Artur) whose Files: line names files instead of "none";
 # - a "Depends on: Step <n>" line that names no earlier step of the plan;
 # - a "Checkpoints: after Step <x>." line that names a step without "Risk: high": a checkpoint follows a group of high
-#   steps only;
+#   steps only; and a checkpoint that no later step of the cycle depends on ("Depends on:" names a high step at or
+#   before it): the review of the cycle covers that group, so the checkpoint only doubles the review;
 # - with -ForRun: plan.md has no "Plan reviewed: Steps 1-<N>" header line, or a step of the cycle (not cancelled) has a
 #   number above N. The plan review ran on Steps 1-N; a later step needs "review plan: steps <list>" first
 #   (.claude/commands/spec.md, Plan Review). A changed earlier step is not visible here: the spec writer names it.
@@ -183,6 +184,14 @@ $checkpointLine = $section | Where-Object { $_ -match '^Checkpoints:' } | Select
 foreach ($number in [regex]::Matches("$checkpointLine", 'Step\s+(\d+)') | ForEach-Object { $_.Groups[1].Value }) {
   if ($number -notin $highSteps) {
     $problems.Add("Cycle ${Cycle}: the checkpoint after Step $number follows no 'Risk: high' step. Put a checkpoint only after the last step of a group of high steps.")
+    continue
+  }
+  $groupSteps = @($highSteps | Where-Object { [int]$_ -le [int]$number })
+  $dependents = @($steps | Where-Object { $_.Mark -ne '~' -and [int]$_.Number -gt [int]$number } | Where-Object {
+      $dependsText = ($_.Lines | Where-Object { $_ -match $DependsLinePattern }) -join ' '
+      @([regex]::Matches($dependsText, 'Step\s+(\d+)') | Where-Object { $_.Groups[1].Value -in $groupSteps }).Count -gt 0 })
+  if ($dependents.Count -eq 0) {
+    $problems.Add("Cycle ${Cycle}: no later step of the cycle depends on the checkpoint after Step $number (Depends on: Step $number). Drop the checkpoint: the review of the cycle covers it.")
   }
 }
 

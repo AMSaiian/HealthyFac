@@ -27,7 +27,8 @@ Describe 'next-review.ps1' {
       $folder = Join-Path $TestDrive "$Name-folder"
       New-Item -ItemType Directory -Force $folder | Out-Null
       $branchLine = if ($Change['BranchReviewed']) { "Branch reviewed: $(Get-ScriptTreeId $ScriptsDir $repo)" } else { '' }
-      Set-Content (Join-Path $folder 'plan.md') @('Cycle: 2', $branchLine, '', '# Plan')
+      $cycleHeadings = if ($Change['CycleHeadings']) { $Change['CycleHeadings'] } else { @() }
+      Set-Content (Join-Path $folder 'plan.md') (@('Cycle: 2', $branchLine, '', '# Plan') + $cycleHeadings)
       if (-not $Change['NoReview']) {
         $reviewCycle = if ($Change['ReviewCycle']) { $Change['ReviewCycle'] } else { 2 }
         $tree = Get-ScriptTreeId $ScriptsDir $repo
@@ -114,6 +115,19 @@ Describe 'next-review.ps1' {
     It 'a changed package file or migration asks for a full review' {
       ($script:Package.Output -join '') | Should-Be 'full contract-change (src/App.csproj)'
       ($script:Migration.Output -join '') | Should-Be 'full contract-change (src/Migrations/0001.cs)'
+    }
+    It 'round 1 of the last cycle is the branch review, and a cycle before it keeps its cycle review' {
+      $last = @('### Cycle 1', '### Cycle 2')
+      $notLast = @('### Cycle 1', '### Cycle 2', '### Cycle 3')
+      $first = Invoke-NextReview 'last-cycle-first' @{ NoReview = $true; CycleHeadings = $last }
+      $since = Invoke-NextReview 'last-cycle-since' @{ ReviewCycle = 1; Verdict = 'APPROVE'; BranchReviewed = $true
+        Edit = 'src/a.cs'; CycleHeadings = $last }
+      $checkpoint = Invoke-NextReview 'last-cycle-checkpoint' @{ Round = 0; Verdict = 'APPROVE'; Edit = 'src/a.cs'; CycleHeadings = $last }
+      $middle = Invoke-NextReview 'middle-cycle' @{ NoReview = $true; CycleHeadings = $notLast }
+      ($first.Output -join '') | Should-Be 'full branch'
+      ($since.Output -join '') | Should-MatchString '^full branch-since \([0-9a-f]{40}\)$'
+      ($checkpoint.Output -join '') | Should-Be 'full branch'
+      ($middle.Output -join '') | Should-Be 'full round-1 (cycle 2)'
     }
     It 'a review.md of an approved branch delta review means a full round 1' {
       $result = Invoke-NextReview 'after-branch-delta' @{ Scope = 'branch-delta'; Verdict = 'APPROVE'; Edit = 'src/a.cs' }

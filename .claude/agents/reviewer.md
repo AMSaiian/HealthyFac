@@ -190,6 +190,10 @@ over all cycles:
   (`.claude/rules/git-commits.md`, **History**).
 Each branch finding has a bullet `Commit: <subject>` with the subject of the commit that
 introduced the code, so the fix can be a `Fixup:` step.
+When the open cycle is not committed (the last cycle comes to the branch review with no cycle review), the branch
+review is also round 1 of that cycle: apply every bullet of **Check** to the uncommitted diff (`git diff HEAD` by
+trees, **Rounds**), with its ACs, `Red:` and `Proof:` lines, and Deviations. A finding in that diff has the bullet
+`Commit: open cycle C`: the executor fixes it before the cycle commit.
 
 ## Quick Review
 The task `review quick: base tree <a>` checks the items of the quick lane since the tree `<a>`.
