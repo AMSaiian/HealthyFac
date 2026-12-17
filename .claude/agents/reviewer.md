@@ -38,9 +38,10 @@ the feature worktree (the branch of the `Branch:` line of the plan.md header, el
 
 ## Messages
 The spec writer sends only these forms:
-- `review cycle C`: one round (**Rounds**, **Check**). Round 1 of a cycle is always yours. A later round
-  comes to you only when the spec writer routes a full review (`.claude/commands/spec.md`, **Routing**); the
-  other later rounds go to the delta reviewer (`.claude/agents/reviewer-delta.md`).
+- `review cycle C`: one round (**Rounds**, **Check**). It comes to you only for `reviewer full-close`: the
+  delta reviewer (`.claude/agents/reviewer-delta.md`, Sonnet) left observations, and you decide each one and
+  close the cycle. The delta reviewer reviews each cycle except the last; the last cycle comes to you as the
+  branch review (`.claude/commands/spec.md`, **Routing**).
 - `checkpoint <x>: base tree <a>, checkpoint tree <b>`: a checkpoint review (**Check**).
 - `review branch`: one review of `git diff <base>...HEAD` and `git log --oneline <base>..HEAD`
   (**Branch Review**). The base is the `Base:` SHA of plan.md, else `git merge-base HEAD origin/develop` (the local `develop` when `origin/develop` is missing).

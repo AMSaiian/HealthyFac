@@ -208,10 +208,11 @@ After the **Plan Check**, and before you show me plan.md, start the full reviewe
 and dependency injection, the deploy order, the contracts, and the risk labels. Fix plan.md for
 each finding that changes no decision; bring every other finding to me with the plan. After the
 plan review, write `Plan reviewed: Steps 1-<N>` into the plan.md header (N: the highest step number).
-A plan change after my approval (a new cycle, new or changed steps) gets a plan review of the changed
-steps only: `review plan: steps <list>`, the new steps and each earlier step that the change edited.
-Then set the line to the new highest step. Before the first `start a run` of each cycle, run
-`pwsh .claude/check-plan.ps1 <feature folder> -ForRun`: it fails for a step above the range.
+A plan change after my approval that adds or changes high steps gets a plan review of those steps
+only: `review plan: steps <list>`, the new or changed high steps and each earlier step that the change
+edited. Normal steps (a `Fixup:` step, a mechanical change) get no plan review. Then set the line to the
+new highest step. Before the first `start a run` of each cycle, run
+`pwsh .claude/check-plan.ps1 <feature folder> -ForRun`: it fails for a high step above the range.
 
 After writing spec.md, show me its path and wait for my approval.
 After writing plan.md, show me its path and wait for my approval. In the chat summary, list each
@@ -242,12 +243,12 @@ contact: they never message each other, and I talk only to you.
     ID, then start one agent with the Agent tool (`subagent_type` `executor`), and write its ID,
     blob, and cycle into agents.md in place of the old line. Tell me in one line that the executor
     started fresh, and why (a new cycle needs no reason).
-- **Two reviewers:** the full reviewer (`.claude/agents/reviewer.md`, Opus) takes round 1 of each
-  cycle, the checkpoints, the branch review, the quick review, the questions, and each round that
-  **Routing** sends to it. The delta reviewer (`.claude/agents/reviewer-delta.md`, Sonnet) takes the
-  other later rounds of a cycle, with the task `review cycle C, delta`. It reviews only the change since
-  the last reviewed tree, and writes its doubts as observations; `reviewer full-close` sends the cycle
-  back to the full reviewer. `.claude/next-review.ps1` chooses the reviewer of each round (**Routing**).
+- **Two reviewers:** the full reviewer (`.claude/agents/reviewer.md`, Opus) takes the plan reviews,
+  the checkpoints, the last cycle with the branch review, the quick review, the questions, and
+  `reviewer full-close`. The delta reviewer (`.claude/agents/reviewer-delta.md`, Sonnet) takes each
+  other cycle: round 1 with `review cycle C`, the later rounds with `review cycle C, delta` (only the
+  change since the last reviewed tree), and the branch fix rounds. It writes its doubts as observations;
+  `reviewer full-close` sends the cycle to the full reviewer. `.claude/next-review.ps1` chooses the reviewer of each round (**Routing**).
 - **A new reviewer per task:** start each reviewer task with the Agent tool (`subagent_type`
   `reviewer` or `reviewer-delta`). Never resume a reviewer with `SendMessage`, and never write it into agents.md.
   A review run takes minutes, and the pauses between tasks outlive its 5-minute prompt cache:

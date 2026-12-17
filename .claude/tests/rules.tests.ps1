@@ -218,6 +218,9 @@ Describe 'rules.tests.ps1' {
       $readyRow.Contains('`full ...`: delta reviewer `review cycle C`') | Should-BeTrue
       $script:DeltaText.Contains('- `review cycle C`: round 1 of cycle C.') | Should-BeTrue
       $script:SpecText.Contains('in the Agent call') | Should-BeFalse
+      $script:ReviewerText.Contains('Round 1 of a cycle is always yours') | Should-BeFalse
+      $script:SpecText.Contains('takes round 1 of each') | Should-BeFalse
+      $script:SpecText.Contains('round 1 with `review cycle C`') | Should-BeTrue
       $findingsRow.Contains('`Commit: open cycle C`') | Should-BeTrue
       $script:ReviewerText.Contains('`Commit: open cycle C`') | Should-BeTrue
       $quickText.Contains('holds open branch findings') | Should-BeTrue
