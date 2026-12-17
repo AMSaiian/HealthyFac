@@ -268,7 +268,7 @@ contact: they never message each other, and I talk only to you.
   - Executor: `start a run` · `review cycle C, round R requests code fixes - start a run` ·
     `APPROVED in cycle C - commit the cycle` · `continue` · `checkpoint findings - read
     review.md` · `review finished - squash the branch`.
-  - Delta reviewer: `review cycle C, delta` · `review branch, delta`.
+  - Delta reviewer: `review cycle C` · `review cycle C, delta` · `review branch, delta`.
   - Reviewer: `review cycle C` · `review branch` · `review branch: since tree <t>` · `review plan` ·
     `review plan: steps <list>` · `checkpoint <x>: base tree <a>, checkpoint tree <b>` ·
     `review quick: base tree <a>` (`.claude/commands/quick.md`, **Review**) · `question from Artur:
@@ -289,7 +289,7 @@ contact: they never message each other, and I talk only to you.
 
 | First line | Action |
 |---|---|
-| executor `READY FOR REVIEW` (also `... browser waiting`) | Run `pwsh .claude/next-review.ps1 <feature folder>` (add `-Revised` when **Revisions** changed or added steps of the open cycle since the last round) and follow its line: `full ...`: reviewer `review cycle C` (the `Cycle:` line of plan.md), with `model: sonnet` in the Agent call (a cycle review runs on Sonnet; the plan reviews, the checkpoints, and the branch reviews stay on Opus); `delta ...`: delta reviewer `review cycle C, delta`; `skip unchanged-tree`: no review, tell me in one line and route the last report again; `wait open-findings`: no review, settle the findings first (**Revisions**, **Manual Steps**). The last cycle of plan.md and the fix cycle of branch findings get the branch lines: `full branch`: reviewer `review branch`; `full branch-since (<t>)`: reviewer `review branch: since tree <t>`; `delta branch ...`: delta reviewer `review branch, delta`. The last cycle then has no cycle review: the branch review reads its diff and the commits before it. Never choose the reviewer yourself. A second line with commits: tell me the SHAs. |
+| executor `READY FOR REVIEW` (also `... browser waiting`) | Run `pwsh .claude/next-review.ps1 <feature folder>` (add `-Revised` when **Revisions** changed or added steps of the open cycle since the last round) and follow its line: `full ...`: delta reviewer `review cycle C` (the `Cycle:` line of plan.md; the cycle reviewer runs on Sonnet, and the full reviewer on Opus keeps the plan reviews, the checkpoints, the branch reviews, and `full-close`); `delta ...`: delta reviewer `review cycle C, delta`; `skip unchanged-tree`: no review, tell me in one line and route the last report again; `wait open-findings`: no review, settle the findings first (**Revisions**, **Manual Steps**). The last cycle of plan.md and the fix cycle of branch findings get the branch lines: `full branch`: reviewer `review branch`; `full branch-since (<t>)`: reviewer `review branch: since tree <t>`; `delta branch ...`: delta reviewer `review branch, delta`. The last cycle then has no cycle review: the branch review reads its diff and the commits before it. Never choose the reviewer yourself. A second line with commits: tell me the SHAs. |
 | executor message `CHECKPOINT <x>: tree <t>, base <b>` | Reviewer: `checkpoint <x>: base tree <b>, checkpoint tree <t>`. |
 | reviewer `CHECKPOINT <x>` | [CODE] findings: executor `checkpoint findings - read review.md`. [SPEC] findings: **Revisions**. [MANUAL] findings: **Manual Steps**. No [CODE] finding while the executor waits on the checkpoint: executor `continue`. |
 | executor message `MANUAL: Step <N>` | **Manual Steps**, at once. |
@@ -299,7 +299,7 @@ contact: they never message each other, and I talk only to you.
 | executor message `BLOCKED: Step <N>` or report `BLOCKED: steps` | A transient error with `retried:` or a permission denial (**Errors** of `browser-checks.md`): try once yourself, then executor `continue` (running) or `start a run` (done); else tell me. Any other: **Revisions**, and after my approval the same task. |
 | reviewer `executor code-fixes` | Executor: `review cycle C, round R requests code fixes - start a run`. With `open [SPEC] n`, also start **Revisions** at once; with `open [MANUAL] m`, also ask me at once (**Manual Steps**). The next round starts only when no [SPEC] and no [MANUAL] finding is open. |
 | reviewer `artur manual-steps` | **Manual Steps**. Start no executor run and no review. |
-| reviewer `reviewer full-close` | Reviewer: `review cycle C`, with `model: sonnet` in the Agent call. It decides each observation and closes the cycle. |
+| reviewer `reviewer full-close` | Reviewer: `review cycle C`. It decides each observation and closes the cycle. |
 | reviewer `executor approved` | Executor: `APPROVED in cycle C - commit the cycle`. With open MINOR [CODE] findings in `## Open`, also add one `Fixup:` step for them to the next cycle (**Revisions**); in the last cycle, give them to me as notes. |
 | reviewer `spec spec-findings` or `spec not-converging` | **Revisions**. |
 | reviewer `ANSWER` | Give me the answer. |
