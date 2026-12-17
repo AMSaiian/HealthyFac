@@ -42,10 +42,11 @@
 # - an "Owner: Artur" step (a manual step of Artur) whose Files: line names files instead of "none";
 # - a "Depends on: Step <n>" line that names no earlier step of the plan;
 # - a "Checkpoints: after Step <x>." line that names a step without "Risk: high": a checkpoint follows a group of high
-#   steps only; and a checkpoint that no later step of the cycle depends on ("Depends on:" names a high step at or
-#   before it): the review of the cycle covers that group, so the checkpoint only doubles the review;
-# - with -ForRun: plan.md has no "Plan reviewed: Steps 1-<N>" header line, or a step of the cycle (not cancelled) has a
-#   number above N. The plan review ran on Steps 1-N; a later step needs "review plan: steps <list>" first
+#   steps only; and a checkpoint that no later step of the cycle depends on ("Depends on:" names a high step of its
+#   group: after the previous checkpoint, up to this one): the review of the cycle covers that group, so the checkpoint only doubles the review;
+# - with -ForRun: plan.md has no "Plan reviewed: Steps 1-<N>" header line, or a "Risk: high" step of the cycle (not
+#   cancelled) has a number above N. The plan review ran on Steps 1-N; a later high step needs "review plan: steps
+#   <list>" first; a later normal step (a Fixup step, a mechanical change) needs no plan review
 #   (.claude/commands/spec.md, Plan Review). A changed earlier step is not visible here: the spec writer names it.
 param(
   [Parameter(Mandatory = $true)][string]$Folder,
@@ -173,20 +174,25 @@ if ($ForRun) {
     $problems.Add("plan.md has no 'Plan reviewed: Steps 1-<N>' line. Run the plan review before the first run of the cycle.")
   } else {
     $reviewedThrough = [int]$planReviewed.Groups[1].Value
-    $unreviewed = @($steps | Where-Object { $_.Mark -ne '~' -and [int]$_.Number -gt $reviewedThrough } | ForEach-Object { $_.Number })
+    $unreviewed = @($steps | Where-Object { $_.Mark -ne '~' -and [int]$_.Number -gt $reviewedThrough -and $_.Number -in $highSteps } |
+      ForEach-Object { $_.Number })
     if ($unreviewed.Count -gt 0) {
-      $problems.Add("Cycle ${Cycle}: Steps $($unreviewed -join ', ') are above 'Plan reviewed: Steps 1-$reviewedThrough'. Send the reviewer 'review plan: steps $($unreviewed -join ', ')' first.")
+      $problems.Add("Cycle ${Cycle}: high Steps $($unreviewed -join ', ') are above 'Plan reviewed: Steps 1-$reviewedThrough'. Send the reviewer 'review plan: steps $($unreviewed -join ', ')' first.")
     }
   }
 }
 
 $checkpointLine = $section | Where-Object { $_ -match '^Checkpoints:' } | Select-Object -First 1
-foreach ($number in [regex]::Matches("$checkpointLine", 'Step\s+(\d+)') | ForEach-Object { $_.Groups[1].Value }) {
+$previousCheckpoint = 0
+foreach ($number in [regex]::Matches("$checkpointLine", 'Step\s+(\d+)') | ForEach-Object { $_.Groups[1].Value } |
+    Sort-Object { [int]$_ }) {
+  $groupStart = $previousCheckpoint
+  $previousCheckpoint = [int]$number
   if ($number -notin $highSteps) {
     $problems.Add("Cycle ${Cycle}: the checkpoint after Step $number follows no 'Risk: high' step. Put a checkpoint only after the last step of a group of high steps.")
     continue
   }
-  $groupSteps = @($highSteps | Where-Object { [int]$_ -le [int]$number })
+  $groupSteps = @($highSteps | Where-Object { [int]$_ -gt $groupStart -and [int]$_ -le [int]$number })
   $dependents = @($steps | Where-Object { $_.Mark -ne '~' -and [int]$_.Number -gt [int]$number } | Where-Object {
       $dependsText = ($_.Lines | Where-Object { $_ -match $DependsLinePattern }) -join ' '
       @([regex]::Matches($dependsText, 'Step\s+(\d+)') | Where-Object { $_.Groups[1].Value -in $groupSteps }).Count -gt 0 })

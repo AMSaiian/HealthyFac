@@ -472,6 +472,11 @@ Describe 'check-plan.ps1' {
       $script:CheckpointHigh = Invoke-CheckPlan 'plan-checkpoint-high' @{
         Step2Risk = 'high - a new message contract'; Cycle2Lines = @('Checkpoints: after Step 2.')
         Step3Files = '`src/c.cs`'; Step3Extra = '    *   Depends on: Step 2' }
+      $script:CheckpointEarlierGroup = Invoke-CheckPlan 'plan-checkpoint-earlier-group' @{
+        Step2Risk = 'high - a new message contract'; Cycle2Lines = @('Checkpoints: after Step 2, after Step 4.')
+        Step3Files = '`src/c.cs`'; Step3Extra = @('    *   Depends on: Step 2', '',
+          '- [ ] Step 4: Do the fourth thing.', '    *   Files: `src/d.cs`', '    *   Risk: high - a new table', '',
+          '- [ ] Step 5: Do the fifth thing.', '    *   Files: `src/e.cs`', '    *   Risk: normal', '    *   Depends on: Step 2') }
       $script:CheckpointNoDependent = Invoke-CheckPlan 'plan-checkpoint-no-dependent' @{
         Step2Risk = 'high - a new message contract'; Cycle2Lines = @('Checkpoints: after Step 2.'); Step3Files = '`src/c.cs`' }
       $script:CheckpointNormal = Invoke-CheckPlan 'plan-checkpoint-normal' @{ Cycle2Lines = @('Checkpoints: after Step 2.') }
@@ -504,6 +509,8 @@ Describe 'check-plan.ps1' {
     }
     It 'a checkpoint after a high step passes, and after a normal step fails' {
       $script:CheckpointHigh.Exit | Should-Be 0
+      $script:CheckpointEarlierGroup.Exit | Should-Be 1
+      $script:CheckpointEarlierGroup.Output | Should-MatchString 'no later step of the cycle depends on the checkpoint after Step 4'
       $script:CheckpointNoDependent.Exit | Should-Be 1
       $script:CheckpointNoDependent.Output | Should-MatchString 'no later step of the cycle depends on the checkpoint after Step 2'
       $script:CheckpointNormal.Exit | Should-Be 1
@@ -515,7 +522,9 @@ Describe 'check-plan.ps1' {
     BeforeAll {
       $step3 = @{ Step3Files = '`src/c.cs`' }
       $script:ReviewedAll = Invoke-CheckPlan 'plan-run-reviewed' ($step3 + @{ HeaderLines = @('Plan reviewed: Steps 1-3') }) @('-ForRun')
-      $script:ReviewedPart = Invoke-CheckPlan 'plan-run-part' ($step3 + @{ HeaderLines = @('Plan reviewed: Steps 1-1') }) @('-ForRun')
+      $script:ReviewedPart = Invoke-CheckPlan 'plan-run-part' ($step3 + @{ Step2Risk = 'high - a new message contract'
+          HeaderLines = @('Plan reviewed: Steps 1-1') }) @('-ForRun')
+      $script:NormalAbove = Invoke-CheckPlan 'plan-run-normal' ($step3 + @{ HeaderLines = @('Plan reviewed: Steps 1-1') }) @('-ForRun')
       $script:NoReviewLine = Invoke-CheckPlan 'plan-run-none' $step3 @('-ForRun')
       $script:CancelledAbove = Invoke-CheckPlan 'plan-run-cancelled' @{ Step2Mark = '~'; HeaderLines = @('Plan reviewed: Steps 1-1') } @('-ForRun')
       $script:WithoutForRun = Invoke-CheckPlan 'plan-no-forrun' ($step3 + @{ HeaderLines = @('Plan reviewed: Steps 1-1') })
@@ -523,9 +532,12 @@ Describe 'check-plan.ps1' {
     It 'a cycle inside the reviewed steps passes' {
       $script:ReviewedAll.Exit | Should-Be 0
     }
-    It 'steps above the reviewed range fail and name the plan review task' {
+    It 'a high step above the reviewed range fails and names the plan review task' {
       $script:ReviewedPart.Exit | Should-Be 1
-      $script:ReviewedPart.Output | Should-Be "Cycle 2: Steps 2, 3 are above 'Plan reviewed: Steps 1-1'. Send the reviewer 'review plan: steps 2, 3' first."
+      $script:ReviewedPart.Output | Should-Be "Cycle 2: high Steps 2 are above 'Plan reviewed: Steps 1-1'. Send the reviewer 'review plan: steps 2' first."
+    }
+    It 'normal steps above the reviewed range need no plan review' {
+      $script:NormalAbove.Exit | Should-Be 0
     }
     It 'a plan without a Plan reviewed line fails' {
       $script:NoReviewLine.Exit | Should-Be 1
