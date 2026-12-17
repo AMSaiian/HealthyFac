@@ -215,6 +215,7 @@ Describe 'rules.tests.ps1' {
       $findingsRow = [regex]::Match($script:SpecText, '(?m)^\| reviewer `branch findings`.*$').Value
       $quickText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/commands/quick.md')
       $readyRow.Contains('`full branch`: reviewer `review branch`') | Should-BeTrue
+      $readyRow.Contains('reviewer `review cycle C` (the `Cycle:` line of plan.md), with `model: sonnet` in the Agent call') | Should-BeTrue
       $findingsRow.Contains('`Commit: open cycle C`') | Should-BeTrue
       $script:ReviewerText.Contains('`Commit: open cycle C`') | Should-BeTrue
       $quickText.Contains('holds open branch findings') | Should-BeTrue
