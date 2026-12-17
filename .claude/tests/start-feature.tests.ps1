@@ -184,7 +184,7 @@ Describe 'start-feature.ps1' {
       $f = New-StartFixture 's1'
       $r = Invoke-Start $f @('feature/late-fees')
       $state = Get-StartState (Join-Path $f.Worktrees 'late-fees')
-      Get-LastLine $r | Should-Be "Session command: claude --chrome --effort high --name 'late-fees' --model opus '/spec late-fees'"
+      Get-LastLine $r | Should-Be "Session command: claude --chrome --effort medium --name 'late-fees' --model opus '/spec late-fees'"
       $state.Branch | Should-Be 'feature/late-fees'
       $state.Kind | Should-Be 'spec'
       $state.IsReused | Should-BeFalse
@@ -234,7 +234,7 @@ Describe 'start-feature.ps1' {
       $before = Get-Content -LiteralPath $path -Raw
       $spec = Invoke-Start $f @('feature/late-fees', '-Resume')
       $quick = Invoke-Start $f @('feature/late-fees', '-Quick', '-Resume')
-      Get-LastLine $spec | Should-Be "Session command: claude --chrome --effort high --resume 'late-fees'"
+      Get-LastLine $spec | Should-Be "Session command: claude --chrome --effort medium --resume 'late-fees'"
       Get-LastLine $quick | Should-Be "Session command: claude --chrome --effort medium --resume 'late-fees-quick'"
       (Get-Content -LiteralPath $path -Raw) | Should-Be $before
     }
