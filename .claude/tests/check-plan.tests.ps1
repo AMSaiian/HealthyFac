@@ -470,7 +470,10 @@ Describe 'check-plan.ps1' {
       $script:DependsEarlier = Invoke-CheckPlan 'plan-depends-earlier' @{ Step2Extra = @('    *   Depends on: Step 1') }
       $script:DependsLater = Invoke-CheckPlan 'plan-depends-later' @{ Step3Files = '`src/c.cs`'; Step2Extra = @('    *   Depends on: Step 3') }
       $script:CheckpointHigh = Invoke-CheckPlan 'plan-checkpoint-high' @{
-        Step2Risk = 'high - a new message contract'; Cycle2Lines = @('Checkpoints: after Step 2.') }
+        Step2Risk = 'high - a new message contract'; Cycle2Lines = @('Checkpoints: after Step 2.')
+        Step3Files = '`src/c.cs`'; Step3Extra = '    *   Depends on: Step 2' }
+      $script:CheckpointNoDependent = Invoke-CheckPlan 'plan-checkpoint-no-dependent' @{
+        Step2Risk = 'high - a new message contract'; Cycle2Lines = @('Checkpoints: after Step 2.'); Step3Files = '`src/c.cs`' }
       $script:CheckpointNormal = Invoke-CheckPlan 'plan-checkpoint-normal' @{ Cycle2Lines = @('Checkpoints: after Step 2.') }
     }
     It 'a step without a Risk: line fails with its line' {
@@ -501,6 +504,8 @@ Describe 'check-plan.ps1' {
     }
     It 'a checkpoint after a high step passes, and after a normal step fails' {
       $script:CheckpointHigh.Exit | Should-Be 0
+      $script:CheckpointNoDependent.Exit | Should-Be 1
+      $script:CheckpointNoDependent.Output | Should-MatchString 'no later step of the cycle depends on the checkpoint after Step 2'
       $script:CheckpointNormal.Exit | Should-Be 1
       $script:CheckpointNormal.Output | Should-MatchString 'the checkpoint after Step 2 follows no .Risk: high. step'
     }

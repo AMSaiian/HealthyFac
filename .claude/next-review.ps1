@@ -13,7 +13,9 @@
 #   cycle review that replaces the branch review.md;
 # - "full round-1 (cycle C)": review.md belongs to another review: no review.md, its "Cycle:" line differs from the
 #   "Cycle:" line of plan.md, or it holds a "Scope: quick", "Scope: branch", or "Scope: branch-delta" line (the last review was a quick or an
-#   approved branch review). Its open findings are not findings of this cycle, so this rule comes first;
+#   approved branch review). Its open findings are not findings of this cycle, so this rule comes first. In the last
+#   cycle of plan.md (the highest "### Cycle N" heading), round 1 is the branch review instead (the lines of Branch
+#   output without a fix round): it reads the same diff and the commits before it, so a cycle review would double it;
 # - "wait open-findings (open [SPEC] n, open [MANUAL] m)": an open [SPEC] or [MANUAL] finding in "## Open" of
 #   review.md of this cycle (also of a checkpoint); the spec writer settles it first (Revisions, Manual Steps), and no
 #   review runs;
@@ -60,6 +62,13 @@ function Get-OpenWaitLine([string] $text) {
   if ($openSpec + $openManual -gt 0) { "wait open-findings (open [SPEC] $openSpec, open [MANUAL] $openManual)" }
 }
 
+function Get-BranchLine([string] $tree) {
+  $approvedTree = [regex]::Match($planText, '(?m)^Branch reviewed:\s*([0-9a-f]{40})\s*$')
+  if ($Full -or -not $approvedTree.Success) { return 'full branch' }
+  if ($tree -eq $approvedTree.Groups[1].Value) { return "skip unchanged-tree ($tree)" }
+  "full branch-since ($($approvedTree.Groups[1].Value))"
+}
+
 function Get-ContractPaths([string] $fromTree, [string] $toTree) {
   @(git -C $Repo diff --name-only $fromTree $toTree | Where-Object { $_ -match $ContractPathPattern })
 }
@@ -79,17 +88,17 @@ if ($Branch -or $isBranchFixRound) {
     "delta branch (round $($branchRound + 1))"
     exit 0
   }
-  $approvedTree = [regex]::Match($planText, '(?m)^Branch reviewed:\s*([0-9a-f]{40})\s*$')
-  if ($Full -or -not $approvedTree.Success) { 'full branch'; exit 0 }
-  if ($tree -eq $approvedTree.Groups[1].Value) { "skip unchanged-tree ($tree)"; exit 0 }
-  "full branch-since ($($approvedTree.Groups[1].Value))"
+  Get-BranchLine $tree
   exit 0
 }
 $reviewCycle = [regex]::Match($reviewText, '(?m)^Cycle:\s*(\d+)\s*$')
 $isOtherReview = [regex]::IsMatch($reviewText, '(?m)^Scope:\s*(quick|branch|branch-delta)\s*$')
 $isCheckpointOnly = [regex]::IsMatch($reviewText, '(?m)^Round:\s*0\s*$')
 $isOtherReviewFile = -not $reviewCycle.Success -or [int]$reviewCycle.Groups[1].Value -ne $cycle -or $isOtherReview
+$cycleNumbers = @([regex]::Matches($planText, '(?m)^#{2,3} Cycle (\d+)\b') | ForEach-Object { [int]$_.Groups[1].Value })
+$isLastCycle = $cycleNumbers.Count -gt 0 -and $cycle -eq ($cycleNumbers | Measure-Object -Maximum).Maximum
 if ($isOtherReviewFile) {
+  if ($isLastCycle) { Get-BranchLine "$(& (Join-Path $PSScriptRoot 'tree-id.ps1') -Repo $Repo)".Trim(); exit 0 }
   "full round-1 (cycle $cycle)"
   exit 0
 }
@@ -101,6 +110,7 @@ if ($waitLine) {
 }
 
 if ($isCheckpointOnly) {
+  if ($isLastCycle) { Get-BranchLine "$(& (Join-Path $PSScriptRoot 'tree-id.ps1') -Repo $Repo)".Trim(); exit 0 }
   "full round-1 (cycle $cycle)"
   exit 0
 }

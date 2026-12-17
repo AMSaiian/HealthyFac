@@ -111,6 +111,9 @@ The log is the file `quick-log.md` in the folder.
 
 ## Review
 - Start no review on your own.
+- On "review" while review.md of the folder holds open branch findings (`Scope: branch` or `Scope: branch-delta` with
+  `Verdict: CHANGES_REQUESTED`), start no review: the next branch fix round reads the quick items in its diff. Tell me
+  so in one line (20234, 2026-12-16: a quick review then found nothing new and repeated the open findings).
 - On my word "review", start one new reviewer with the Agent tool (`subagent_type` `reviewer`): `Feature <folder name>,
   folder <absolute folder path>, worktree <worktree path>: review quick: base tree <a>`. `<a>` is the tree of the last
   `Reviewed` line of the log, else the `Start tree:` line. Never resume a reviewer, never write it into `agents.md`, and

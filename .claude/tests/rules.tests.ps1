@@ -210,6 +210,16 @@ Describe 'rules.tests.ps1' {
       $readyRow.Contains('`full branch-since (<t>)`: reviewer `review branch: since tree <t>`') | Should-BeTrue
       $approvedRow.Contains('`APPROVED in cycle C - commit the cycle`') | Should-BeTrue
     }
+    It 'the last cycle goes to the branch review, its findings are fixed before the commit, and no quick review waits on them' {
+      $readyRow = [regex]::Match($script:SpecText, '(?m)^\| executor `READY FOR REVIEW`.*$').Value
+      $findingsRow = [regex]::Match($script:SpecText, '(?m)^\| reviewer `branch findings`.*$').Value
+      $quickText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.claude/commands/quick.md')
+      $readyRow.Contains('`full branch`: reviewer `review branch`') | Should-BeTrue
+      $readyRow.Contains('reviewer `review cycle C` (the `Cycle:` line of plan.md), with `model: sonnet` in the Agent call') | Should-BeTrue
+      $findingsRow.Contains('`Commit: open cycle C`') | Should-BeTrue
+      $script:ReviewerText.Contains('`Commit: open cycle C`') | Should-BeTrue
+      $quickText.Contains('holds open branch findings') | Should-BeTrue
+    }
     It 'each reviewer gets a fixed tool list and reads a diff file by file' -ForEach @(
       @{ File = 'reviewer.md' }, @{ File = 'reviewer-delta.md' }) {
       $text = Get-Content -Raw -LiteralPath (Join-Path $Repo ".claude/agents/$File")

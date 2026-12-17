@@ -24,7 +24,7 @@
 # The start point of a new branch: -BaseBranch <ref> as origin/<ref> when that ref exists, else <ref> when it is a
 # commit, else develop (with a note); without -BaseBranch, develop (origin/develop when it exists).
 # - Without -Resume: creates the worktree when the branch has none, writes the start state (Write-StartState), then
-#   starts the session '<folder name>' with '/spec <folder name>' (effort high), or with -Quick the session
+#   starts the session '<folder name>' with '/spec <folder name>' (effort medium), or with -Quick the session
 #   '<folder name>-quick' with '/quick <folder name>' (effort medium).
 # - With -Resume: reopens the session by name (claude --resume), in the worktree of the branch, and writes no state. It
 #   creates the worktree too when the branch has none.
@@ -136,7 +136,7 @@ if (-not $Resume) {
 }
 
 $session = if ($Quick) { "$feature-quick" } else { $feature }
-$effort = if ($Quick) { 'medium' } else { 'high' }
+$effort = 'medium'
 $start = if ($Resume) { "--resume '$session'" } else {
   "--name '$session' --model opus '/$(if ($Quick) { 'quick' } else { 'spec' }) $feature'"
 }
