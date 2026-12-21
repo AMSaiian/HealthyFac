@@ -19,9 +19,10 @@
 # - a TDD step (TDD on its first line) whose block has a line that starts with Proof: but none that starts with Red: (a
 #   "Proof required" step keeps the Red: or Proof: rule);
 # - a Deviations entry of the cycle that holds a Red: or Proof: line, or that only logs a run ("Step N: done");
-# - a changed or untracked file whose path or file name is in no "Files:" line (a backticked entry with * is a glob) and no
+# - a changed or untracked file whose path or file name is in no "Files:" line (a backticked entry with * is a glob), no
 #   "#### Deviations" entry of any
-#   cycle (the base holds the earlier cycles of the branch too);
+#   cycle (the base holds the earlier cycles of the branch too), and no text of <folder>/quick-log.md (the log of the
+#   quick lane, read when the file exists, with "/" for "\");
 # - a test area (tree-id.ps1 -Area backend|frontend|tooling) that differs from the base and has no stored "pass" result
 #   with its current tree. A cycle that is not the last one (plan.md has a "### Cycle <N+1>" section) accepts an
 #   "affected" or a "full" result. The last cycle needs a "full" result for backend and frontend, and any "pass" result
@@ -41,7 +42,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'plan-sections.ps1')
-. (Join-Path $PSScriptRoot 'hooks/checkout-helpers.ps1')
+. (Join-Path $PSScriptRoot 'run-helpers.ps1')
 $Areas = @('backend', 'frontend', 'tooling')
 $planPath = Join-Path $Folder 'plan.md'
 if (-not (Test-Path -LiteralPath $planPath)) { Write-Error "No file: $planPath"; exit 1 }
@@ -116,7 +117,7 @@ foreach ($line in $deviationLines) {
 }
 
 # The default base holds the earlier cycles of the branch too, so a file that any cycle names (a Files: line or a
-# "#### Deviations" entry) is known.
+# "#### Deviations" entry), or that the quick log of the folder names, is known.
 $planFilesText = ($planLines | Where-Object { $_ -match 'Files:' }) -join "`n"
 $planDeviationLines = [Collections.Generic.List[string]]::new()
 $isInAnyDeviations = $false
@@ -124,9 +125,10 @@ foreach ($line in $planLines) {
   if ($line -match '^#{1,4} ') { $isInAnyDeviations = $line -match '^#### Deviations\s*$'; continue }
   if ($isInAnyDeviations) { $planDeviationLines.Add($line) }
 }
-$knownText = ($planFilesText + "`n" + ($planDeviationLines -join "`n")).Replace('\', '/')
-$changed = @(@(git -C $Repo diff --name-only $Base) + @(git -C $Repo ls-files --others --exclude-standard) |
-    Where-Object { $_ } | ForEach-Object { $_.Replace('\', '/') } | Sort-Object -Unique)
+$quickLogPath = Join-Path $Folder 'quick-log.md'
+$quickLogText = if (Test-Path -LiteralPath $quickLogPath) { (Get-Content -LiteralPath $quickLogPath) -join "`n" } else { '' }
+$knownText = ($planFilesText + "`n" + ($planDeviationLines -join "`n") + "`n" + $quickLogText).Replace('\', '/')
+$changed = @(Get-ChangedPaths $Repo $Base)
 # A backticked entry with a star is a glob: "**" matches any path, "*" matches a name part (for a bulk change of many files).
 $globs = @([regex]::Matches($knownText, '`([^`\s]*\*[^`\s]*)`') | ForEach-Object { ConvertTo-GlobRegex $_.Groups[1].Value })
 foreach ($path in $changed) {
@@ -144,21 +146,7 @@ if ($problems.Count -gt 0) {
   exit 1
 }
 
-$isLastCycle = -not ($planLines | Where-Object { $_ -match "^### Cycle $($Cycle + 1)\s*$" })
-$results = @(Get-RunResults $Repo)
-foreach ($area in $Areas) {
-  $current = Get-TreeId -Repo $Repo -Area $area
-  $atBase = Get-TreeId -Repo $Repo -Area $area -Ref $Base
-  if ($current -eq $atBase) { continue }
-  $passed = @($results | Where-Object { $_.area -eq $area -and $_.status -eq 'pass' -and $_.tree -eq $current })
-  $isFullNeeded = $isLastCycle -and $area -ne 'tooling'
-  if ($isFullNeeded -and @($passed | Where-Object { $_.kind -eq 'Full run' }).Count -gt 0) { continue }
-  if (-not $isFullNeeded -and $passed.Count -gt 0) { continue }
-  if ($isFullNeeded) {
-    $problems.Add("Cycle ${Cycle}: the $area area changed, but no passed full run has the current tree $current. Run pwsh .claude/run-area.ps1 -Area $area.")
-  } else {
-    $problems.Add("Cycle ${Cycle}: the $area area changed, but no passed run has the current tree $current. Run pwsh .claude/run-tests.ps1 -Area $area -Changed.")
-  }
-}
+$isLastCycle = Test-LastCycle $planLines $Cycle
+$problems.AddRange([string[]]@(Get-RunNeedProblems -Cycle $Cycle -Needs @(Get-AreaRunNeeds -Repo $Repo -Base $Base -IsLastCycle $isLastCycle)))
 $problems
 if ($problems.Count -gt 0) { exit 1 }

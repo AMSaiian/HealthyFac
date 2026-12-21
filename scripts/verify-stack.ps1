@@ -10,7 +10,8 @@
 # `up` creates the lock file before the build, so two parallel `up` runs get different slots; `down` removes it. A crashed
 # `up` keeps its slot until `down`. A stopped or reset stack keeps its slot and its lock file too. A lock file whose folder is
 # gone and whose slot has no container is removed, so run `down` before you remove a worktree with a stopped stack.
-# The rules are in scripts/verify-slots.psm1 and are checked by scripts/tests/verify-slots.tests.ps1.
+# The rules are in scripts/verify-slots.psm1. The test files of scripts/tests/ check them (verify-slots.tests.ps1,
+# verify-compose.tests.ps1, new-mailpit-cert.tests.ps1).
 #
 # The script acts on the checkout (the main one or a worktree) that holds this script file, not on the current
 # folder: run the copy of the worktree whose stack you want.

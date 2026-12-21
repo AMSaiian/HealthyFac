@@ -9,7 +9,10 @@ public sealed class GeminiOptions
     /// <summary>The Google Cloud project that Vertex AI bills.</summary>
     public required string ProjectId { get; init; }
 
-    /// <summary>The Vertex AI location, for example <c>europe-west4</c>.</summary>
+    /// <summary>
+    /// The Vertex AI location. Use <c>global</c>: the chat model and the embedding model return 404 in a regional
+    /// location.
+    /// </summary>
     public required string Location { get; init; }
 
     /// <summary>

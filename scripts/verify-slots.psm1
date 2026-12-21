@@ -1,6 +1,7 @@
 #Requires -Version 7
 # verify-slots.psm1 - the pure rules of the verify slots (scripts/verify-stack.ps1). No function calls Docker, so
-# scripts/tests/verify-slots.tests.ps1 checks them without a container.
+# scripts/tests/verify-slots.tests.ps1 checks them without a container (verify-compose.tests.ps1 and
+# new-mailpit-cert.tests.ps1 check the other rules).
 #
 # A slot is a number from 1 to $MaxSlots. Slot n is the Compose project healthyfac-verify-<n>. The owner of a slot is the
 # lock file of the slot (slot<n>.lock in the lock folder of the git common folder) or the working directory label that

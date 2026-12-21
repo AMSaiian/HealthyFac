@@ -1,5 +1,5 @@
-# plan-sections.ps1 - dot-sourced by check-plan.ps1, check-handoff.ps1, and commit-cycle.ps1. It reads one cycle of a
-# plan.md, so the three scripts agree on what a cycle, a step block, the Deviations of a cycle, and a browser check
+# plan-sections.ps1 - dot-sourced by check-plan.ps1, check-handoff.ps1, commit-cycle.ps1,
+# commit-quick.ps1, and run-tests.ps1. It reads one cycle of a plan.md, so these scripts agree on what a cycle, a step block, the Deviations of a cycle, and a browser check
 # mark are.
 
 # The regex of a Red or Proof line of a step block (or of a Deviations entry): an optional list marker (* or -), optional
@@ -10,6 +10,12 @@
 function Get-RedProofLinePattern([string] $Word = 'Red|Proof', [switch] $Anywhere) {
     $start = if ($Anywhere) { '\b' } else { '^\s*(?:[*-]\s+)?\**' }
     "$start(?:$Word)(?:\s*\([^)]*\))?\**:"
+}
+
+# True when the plan has no "### Cycle <N+1>" section: cycle N is the last cycle. The one definition for
+# check-handoff.ps1, commit-cycle.ps1, and run-tests.ps1.
+function Test-LastCycle([string[]] $PlanLines, [int] $Cycle) {
+  -not ($PlanLines | Where-Object { $_ -match "^### Cycle $($Cycle + 1)\s*$" })
 }
 
 # The lines of "### Cycle <N>" up to the next heading of level 1 to 3. -Cycle 0 means the open cycle: the number of
@@ -183,6 +189,15 @@ function Get-ReviewedMark([string[]] $PlanLines) {
 function Get-PlanBase([string[]] $PlanLines) {
   foreach ($line in ($PlanLines | Select-Object -First 20)) {
     $match = [regex]::Match($line, '^Base:\s*([0-9a-f]{7,40})\s*$')
+    if ($match.Success) { return $match.Groups[1].Value }
+  }
+  return $null
+}
+
+# The name of the first "Branch: <name>" line in the first 20 lines of plan.md, else $null.
+function Get-PlanBranch([string[]] $PlanLines) {
+  foreach ($line in ($PlanLines | Select-Object -First 20)) {
+    $match = [regex]::Match($line, '^Branch:\s*(\S+)\s*$')
     if ($match.Success) { return $match.Groups[1].Value }
   }
   return $null

@@ -21,15 +21,20 @@
 # - each "Fixup: <subject>" of a step or of an "Inline fix" entry of the cycle matches exactly 1 commit subject of
 #   <base>..HEAD (Get-FeatureBase: the "Base:" SHA of plan.md, else the merge base of HEAD and origin/<main branch>, or
 #   the local main branch when origin has none);
+# - each changed area (backend, frontend, tooling) has the stored run that its need asks for (run-helpers.ps1,
+#   Get-AreaRunNeeds and Get-RunNeedProblems against the feature base): in the last cycle a full run of a changed
+#   backend or frontend area, else an affected run, each passed and of the current tree. A Filtered run and a
+#   Verification never satisfy a need. -Verify and -Squash do not read the results;
 # - each other changed path (git diff --name-only --no-renames HEAD, so a move lists both paths, plus the untracked
 #   files) has a Commit line for its group;
 # - a Commit line whose group has no changed path is done only when a commit since the feature base (Get-FeatureBase:
 #   the "Base:" SHA of plan.md, else Get-DefaultBase) has its subject.
-# Commit, in this order: for each fixup entry that has a changed file, in step order, "git add -A" and
-# "git commit --fixup=<SHA> --only" on its changed files; then, for each Commit line that is not done, in the order
-# tooling, docs, code: "git add -A" and "git commit -m <subject> --only" on the paths of its group. No body, no
-# trailer, no --no-verify, no --author. The script never pushes, amends, or resets. A rerun skips the lines that are
-# done.
+# Commit, in this order: for each fixup entry that has a changed file, in step order, its changed files with
+# "--fixup=<SHA>"; then, for each Commit line that is not done, in the order tooling, docs, code, the paths of its
+# group with "-m <subject>". Save-Paths commits each set: "git add -A" on the paths, an index-only "git reset" of every
+# other staged path, a plain "git commit", and "git add -A" of those other paths again. No body, no trailer, no
+# --no-verify, no --author. The script never pushes or amends; it resets only the index, never the work tree or HEAD.
+# A rerun skips the lines that are done.
 # Autosquash: then "git rebase --autosquash <squash base>" (Git 2.44 or later; else "git rebase -i --autosquash" with
 # GIT_SEQUENCE_EDITOR=true). The squash base is the "Reviewed by Artur:" SHA of plan.md, else its "Base:" SHA, else the
 # default base (Get-DefaultBase). The tree of HEAD before the rebase and the squash base are stored in the
@@ -55,90 +60,8 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'plan-sections.ps1')
 . (Join-Path $PSScriptRoot 'hooks/checkout-helpers.ps1')
-$GroupOrder = @('tooling', 'docs', 'code')
-$TreeFileName = 'claude-autosquash-tree.txt'
-
-function Stop-WithLines([string[]] $Lines) {
-  $Lines | ForEach-Object { Write-Host $_ }
-  exit 1
-}
-
-function Invoke-Git([string[]] $Arguments) {
-  $output = & git -C $Repo -c core.quotepath=false @Arguments 2>&1
-  if ($LASTEXITCODE -ne 0) { Stop-WithLines @("git $($Arguments -join ' ') failed: $(($output | ForEach-Object { "$_" }) -join ' ')") }
-  return @($output | ForEach-Object { "$_" })
-}
-
-function Get-GitDirectory { return @(Invoke-Git @('rev-parse', '--absolute-git-dir'))[0] }
-
-# The "fixup!" commits of <base>..HEAD whose target subject belongs to a commit of the same range.
-function Get-StrandedFixups([string] $SquashBase) {
-  $subjects = @(Invoke-Git @('log', '--format=%h %s', "$SquashBase..HEAD"))
-  $plain = @($subjects | ForEach-Object { $_.Substring($_.IndexOf(' ') + 1) } | Where-Object { $_ -notmatch '^fixup! ' })
-  foreach ($entry in $subjects) {
-    $subject = $entry.Substring($entry.IndexOf(' ') + 1)
-    if ($subject -notmatch '^fixup! (.+)$') { continue }
-    if ($Matches[1] -in $plain) { "a fixup! commit stays above ${SquashBase}: $entry" }
-  }
-}
-
-# The problem line when the squash base is no ancestor of HEAD (the rebase would move the branch onto another
-# history), else $null.
-function Get-SquashBaseProblem([string] $SquashBase) {
-  & git -C $Repo merge-base --is-ancestor $SquashBase HEAD 2>&1 | Out-Null
-  if ($LASTEXITCODE -eq 0) { return $null }
-  "the squash base $($SquashBase.Substring(0, [Math]::Min(7, $SquashBase.Length))) is no ancestor of HEAD."
-}
-
-# Stops with the problem line of Get-SquashBaseProblem.
-function Assert-SquashBaseIsAncestor([string] $SquashBase) {
-  $problem = Get-SquashBaseProblem $SquashBase
-  if ($problem) { Stop-WithLines @($problem) }
-}
-
-# Reads the tree and the squash base that Invoke-Autosquash stored before its rebase.
-function Test-AutosquashResult {
-  $problems = [Collections.Generic.List[string]]::new()
-  $treeFile = Join-Path (Get-GitDirectory) $TreeFileName
-  if (-not (Test-Path -LiteralPath $treeFile)) { Stop-WithLines @('no stored autosquash tree.') }
-  $stored = @(Get-Content -LiteralPath $treeFile)
-  $before = $stored[0]
-  $SquashBase = $stored[1]
-  Assert-SquashBaseIsAncestor $SquashBase
-  $after = @(Invoke-Git @('rev-parse', 'HEAD^{tree}'))[0]
-  if ($before -ne $after) { $problems.Add('the HEAD tree changed in the autosquash.') }
-  foreach ($line in @(Get-StrandedFixups $SquashBase)) { $problems.Add($line) }
-  if ($problems.Count -gt 0) { Stop-WithLines $problems }
-}
-
-function Invoke-Autosquash([string] $SquashBase) {
-  $treeFile = Join-Path (Get-GitDirectory) $TreeFileName
-  [IO.File]::WriteAllText($treeFile, "$(@(Invoke-Git @('rev-parse', 'HEAD^{tree}'))[0])`n$SquashBase`n")
-  $version = [regex]::Match((git --version), '(\d+)\.(\d+)')
-  $isModern = [int]$version.Groups[1].Value -gt 2 -or ([int]$version.Groups[1].Value -eq 2 -and [int]$version.Groups[2].Value -ge 44)
-  $previousSequenceEditor = $env:GIT_SEQUENCE_EDITOR
-  $previousEditor = $env:GIT_EDITOR
-  $env:GIT_EDITOR = 'true'
-  try {
-    if ($isModern) {
-      $output = & git -C $Repo rebase --no-autostash --autosquash $SquashBase 2>&1
-    } else {
-      $env:GIT_SEQUENCE_EDITOR = 'true'
-      $output = & git -C $Repo rebase -i --no-autostash --autosquash $SquashBase 2>&1
-    }
-    $exit = $LASTEXITCODE
-  } finally {
-    $env:GIT_SEQUENCE_EDITOR = $previousSequenceEditor
-    $env:GIT_EDITOR = $previousEditor
-  }
-  if ($exit -eq 0) { return }
-  $conflicts = @(& git -C $Repo -c core.quotepath=false diff --name-only --diff-filter=U)
-  if ($conflicts.Count -eq 0) { Stop-WithLines @("git rebase --autosquash failed: $(($output | ForEach-Object { "$_" }) -join ' ')") }
-  $lines = @($conflicts | ForEach-Object { "autosquash conflict: $_" })
-  $lines += 'resolve, git add, git -c core.editor=true rebase --continue, then run commit-cycle.ps1 -Verify'
-  Stop-WithLines $lines
-}
-
+. (Join-Path $PSScriptRoot 'run-helpers.ps1')
+. (Join-Path $PSScriptRoot 'commit-helpers.ps1')
 $planPath = Join-Path $Folder 'plan.md'
 $reviewPath = Join-Path $Folder 'review.md'
 $requiredPaths = if ($Verify -or $Squash) { @($planPath) } else { @($planPath, $reviewPath) }
@@ -170,7 +93,7 @@ if (-not ($planLines | Where-Object { $_ -match "^### Cycle $cycle\s*$" })) {
 }
 
 $problems = [Collections.Generic.List[string]]::new()
-$isLastCycle = -not ($planLines | Where-Object { $_ -match "^### Cycle $($cycle + 1)\s*$" })
+$isLastCycle = Test-LastCycle $planLines $cycle
 if ($isLastCycle) {
   foreach ($heading in @($planLines | Where-Object { $_ -match '^### Cycle \d+\s*$' })) {
     $cycleNumber = [int][regex]::Match($heading, '\d+').Value
@@ -216,8 +139,7 @@ foreach ($fixup in $fixups) {
   }
 }
 
-$changed = @(Invoke-Git @('diff', '--name-only', '--no-renames', 'HEAD')) + @(Invoke-Git @('ls-files', '--others', '--exclude-standard'))
-$changed = @($changed | Where-Object { $_ } | ForEach-Object { $_ -replace '\\', '/' } | Select-Object -Unique)
+$changed = @(Get-ChangedPaths $Repo 'HEAD')
 $fixupEntries = [Collections.Generic.List[object]]::new()
 $claimedPaths = [Collections.Generic.HashSet[string]]::new()
 foreach ($fixup in $fixups) {
@@ -241,24 +163,8 @@ foreach ($group in $GroupOrder) {
     else { $problems.Add("the Commit $group line has no changed files.") }
   }
 }
+foreach ($text in @(Get-RunNeedProblems $cycle @(Get-AreaRunNeeds $Repo $featureBase $isLastCycle))) { $problems.Add($text) }
 if ($problems.Count -gt 0) { Stop-WithLines $problems }
-
-function Save-Paths([string[]] $Paths, [string[]] $CommitArguments) {
-  $listFile = Join-Path ([IO.Path]::GetTempPath()) "hf-commit-cycle-$([Guid]::NewGuid().ToString('N')).txt"
-  $addFile = Join-Path ([IO.Path]::GetTempPath()) "hf-commit-cycle-$([Guid]::NewGuid().ToString('N')).txt"
-  try {
-    # A path that is gone from the work tree and the index (the old path of "git mv") has nothing to add: its deletion
-    # is already staged, and "git commit --only" commits it.
-    $toAdd = @($Paths | Where-Object {
-        (Test-Path -LiteralPath (Join-Path $Repo $_)) -or @(Invoke-Git @('ls-files', '--', $_)).Count -gt 0 })
-    [IO.File]::WriteAllLines($listFile, [string[]]$Paths)
-    [IO.File]::WriteAllLines($addFile, [string[]]$toAdd)
-    if ($toAdd.Count -gt 0) { [void](Invoke-Git @('add', '-A', "--pathspec-from-file=$addFile")) }
-    [void](Invoke-Git (@('commit', '-q') + $CommitArguments + @('--only', "--pathspec-from-file=$listFile")))
-  } finally {
-    Remove-Item -LiteralPath $listFile, $addFile -Force -ErrorAction SilentlyContinue
-  }
-}
 
 $committedSubjects = [Collections.Generic.List[string]]::new()
 foreach ($entry in $fixupEntries) {
