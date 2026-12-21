@@ -54,6 +54,15 @@ export class RichTextEditor implements FormValueControl<string | null> {
   protected readonly isInvalidShown = computed(() => this.invalid() && this.touched());
   protected readonly length = computed(() => visibleTextLength(this.value()));
   protected readonly isTooLong = computed(() => this.length() > (this.characterLimit() ?? Infinity));
+  /**
+   * The HTML that the editor shows. While the form value is the normalized form of the last emitted HTML, it stays that
+   * emitted HTML. Any other HTML makes PrimeNG reload the content: the reload drops a space at the end of a line and
+   * moves the caret.
+   */
+  protected readonly editorHtml = computed(() => {
+    const emitted = this._emitted();
+    return emitted !== null && emitted.value === this.value() ? emitted.html : this.value();
+  });
   protected readonly pendingUploads = signal(0);
   /** The editor is read-only for the whole upload; the spinner shows only after the delay of the shared spinner. */
   protected readonly showUploadSpinner = delayedLoading(computed(() => this.pendingUploads() > 0));
@@ -78,10 +87,13 @@ export class RichTextEditor implements FormValueControl<string | null> {
   private readonly _destroyRef = inject(DestroyRef);
   private readonly _handled = new WeakSet<Element>();
   private readonly _claimed = new WeakSet<Element>();
+  private readonly _emitted = signal<{ html: string | null; value: string | null } | null>(null);
   private _quill: Quill | null = null;
 
   protected onEditorChange(html: string | null): void {
-    this.value.set(html === null || html === '' || html === EMPTY_EDITOR_HTML ? null : normalizeRichTextHtml(html));
+    const value = html === null || html === '' || html === EMPTY_EDITOR_HTML ? null : normalizeRichTextHtml(html);
+    this._emitted.set({ html, value });
+    this.value.set(value);
   }
 
   protected onInit(event: EditorInitEvent): void {

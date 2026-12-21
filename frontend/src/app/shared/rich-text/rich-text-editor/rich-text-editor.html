@@ -2,7 +2,7 @@
   <p-editor
     [pt]="{ content: { class: 'h-64' } }"
     [modules]="modules"
-    [ngModel]="value()"
+    [ngModel]="editorHtml()"
     [readonly]="readonly() || disabled() || pendingUploads() > 0"
     [placeholder]="placeholder()"
     [invalid]="isInvalidShown()"

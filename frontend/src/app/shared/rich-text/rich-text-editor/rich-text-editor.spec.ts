@@ -15,6 +15,9 @@ interface Internals {
   _quill: {
     root: HTMLElement;
     getModule(name: 'uploader'): { upload(range: { index: number }, files: readonly File[]): void };
+    getText(): string;
+    insertText(index: number, text: string, source: 'user'): void;
+    setContents(delta: unknown): unknown;
   } | null;
   _upload(range: { index: number } | null, files: readonly File[]): void;
 }
@@ -113,5 +116,38 @@ describe('RichTextEditor', { tags: ['Platform'] }, () => {
     await vi.waitFor(() => expect(internals._quill?.root.querySelector('img')?.getAttribute('src')).toBe(LINK));
     expect(resolve).toHaveBeenCalledWith([FILE_ID]);
     expect(editor.value()).toBe(HTML);
+  });
+
+  it.each([
+    { typedAt: 'the end', start: '<p>Verify</p>', index: 6, text: 'Verify \n', value: '<p>Verify </p>' },
+    { typedAt: 'the middle', start: '<p>Verifypump</p>', index: 6, text: 'Verify pump\n', value: '<p>Verify pump</p>' },
+  ])('typeSpace_InAText_KeepsTheSpaceAndNeverReloadsTheContent ($typedAt)', async ({ start, index, text, value }) => {
+    const { editor, internals, fixture } = await setup();
+    fixture.componentRef.setInput('value', start);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const quill = internals._quill!;
+    const setContents = vi.spyOn(quill, 'setContents');
+
+    quill.insertText(index, ' ', 'user');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(quill.getText()).toBe(text);
+    expect(setContents).not.toHaveBeenCalled();
+    expect(editor.value()).toBe(value);
+  });
+
+  it('setValue_AfterTyping_ShowsTheNewValue', async () => {
+    const { internals, fixture } = await setup();
+    internals._quill!.insertText(0, 'a b', 'user');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    fixture.componentRef.setInput('value', '<p>other</p>');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(internals._quill!.getText()).toBe('other\n');
   });
 });
